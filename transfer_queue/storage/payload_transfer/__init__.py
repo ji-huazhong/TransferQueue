@@ -30,6 +30,29 @@ from .errors import (
 )
 from .zmq import ZmqPayloadTransfer
 
+
+def create_payload_transfer(config, *, owner_id, pool=None) -> PayloadTransfer:
+    """Create the configured data transport; native TCP is an explicit opt-in."""
+    backend = config.get("backend", "zmq")
+    if backend == "zmq":
+        return ZmqPayloadTransfer(owner_id=owner_id, pool=pool)
+    if backend == "tcp":
+        try:
+            from .tcp import TcpPayloadTransfer
+        except ImportError as error:
+            raise ImportError(
+                "TCP payload transport requires the TransferQueue Rust extension; rebuild the package."
+            ) from error
+        return TcpPayloadTransfer(
+            owner_id=owner_id,
+            pool=pool,
+            max_inflight_per_peer=config.get("max_inflight_per_peer", 4),
+            io_workers=config.get("io_workers", 64),
+            receive_lowat=config.get("receive_lowat", 0),
+        )
+    raise ValueError(f"Unknown SimpleStorage payload transport: {backend!r}")
+
+
 __all__ = [
     "Operation",
     "PayloadPeerInfo",
@@ -41,4 +64,5 @@ __all__ = [
     "TransferError",
     "TransferTimeout",
     "ZmqPayloadTransfer",
+    "create_payload_transfer",
 ]

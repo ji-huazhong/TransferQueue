@@ -13,12 +13,14 @@ permissions:
 
 jobs:
   wheel:
-    name: Linux wheel (${{ matrix.arch }})
+    name: Linux wheel (${{ matrix.arch }}, Python 3.${{ matrix.python-minor }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
+        arch: [x86_64, aarch64]
+        python-minor: ['10', '11', '12', '13', '14']
         include:
           - arch: x86_64
             runner: ubuntu-24.04
@@ -30,11 +32,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Build and repair the abi3 wheel
+          python-version: '3.${{ matrix.python-minor }}'
+      - name: Build and repair the CPython wheel
         uses: pypa/cibuildwheel@v3.3.1
         env:
-          CIBW_BUILD: cp310-manylinux_${{ matrix.arch }}
+          CIBW_BUILD: cp3${{ matrix.python-minor }}-manylinux_${{ matrix.arch }}
           CIBW_ARCHS_LINUX: ${{ matrix.arch }}
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
@@ -44,24 +46,33 @@ jobs:
             "$HOME/.cargo/bin/rustup" show active-toolchain
           CIBW_ENVIRONMENT_LINUX: PATH="$HOME/.cargo/bin:$PATH"
           CIBW_REPAIR_WHEEL_COMMAND_LINUX: auditwheel repair --plat manylinux_2_28_${{ matrix.arch }} -w {dest_dir} {wheel}
-      - name: Test the installed wheel with Ray and ZMQ
+      - name: Test both native extensions in the installed wheel
         env:
           WHEEL_ARCH: ${{ matrix.arch }}
+          PYTHON_TAG: cp3${{ matrix.python-minor }}
           OMP_NUM_THREADS: '1'
           RAY_USAGE_STATS_ENABLED: '0'
         run: |
           wheels=(wheelhouse/*.whl)
-          if [[ ${#wheels[@]} != 1 || ! -f "${wheels[0]}" || "${wheels[0]}" != *-cp310-abi3-*manylinux_2_28_"$WHEEL_ARCH"*.whl ]]; then
-            echo 'Expected one repaired cp310-abi3 manylinux wheel for this architecture.' >&2
+          if [[ ${#wheels[@]} != 1 || ! -f "${wheels[0]}" || "${wheels[0]}" != *-"$PYTHON_TAG"-"$PYTHON_TAG"-*manylinux_2_28_"$WHEEL_ARCH"*.whl ]]; then
+            echo 'Expected one repaired CPython wheel for this interpreter and architecture.' >&2
             exit 1
           fi
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install "${wheels[0]}[test]"
           cd "$RUNNER_TEMP"
           python -c 'from transfer_queue._controller_engine import ControllerEngine'
-          python -m pytest -q --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_rust_controller.py"
+          python -c 'from transfer_queue._native_io import transfer'
+          python -m pytest -q --import-mode=importlib \
+            "$GITHUB_WORKSPACE/tests/test_rust_controller.py" \
+            "$GITHUB_WORKSPACE/tests/test_native_payload_io.py" \
+            "$GITHUB_WORKSPACE/tests/test_native_receive_coalescing.py" \
+            "$GITHUB_WORKSPACE/tests/test_tcp_payload_transfer.py" \
+            "$GITHUB_WORKSPACE/tests/test_tcp_storage_manager.py"
+          TQ_TEST_BACKEND=SimpleStorage TQ_TEST_PAYLOAD_TRANSPORT=tcp TQ_CONTROLLER_BACKEND=python \
+            python -m pytest -q --import-mode=importlib "$GITHUB_WORKSPACE/tests/e2e/test_kv_interface_e2e.py"
       - uses: actions/upload-artifact@v4
         with:
-          name: wheel-${{ matrix.arch }}
+          name: wheel-${{ matrix.arch }}-cp3${{ matrix.python-minor }}
           path: wheelhouse/*.whl
           if-no-files-found: error

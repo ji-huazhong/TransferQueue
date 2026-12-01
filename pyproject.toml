@@ -15,6 +15,15 @@ path = "crates/controller-py/Cargo.toml"
 binding = "PyO3"
 args = ["--locked"]
 optional = true
+py-limited-api = true
+
+[[tool.setuptools-rust.ext-modules]]
+target = "transfer_queue._native_io"
+path = "crates/payload-io-py/Cargo.toml"
+binding = "PyO3"
+args = ["--locked"]
+optional = true
+py-limited-api = false
 
 # -------------------------------
 # project (PEP 621 metadata)

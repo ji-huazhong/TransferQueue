@@ -19,6 +19,7 @@ import time
 import warnings
 from collections import defaultdict
 from collections.abc import Mapping
+from math import prod
 from operator import itemgetter
 from pathlib import Path
 from typing import Any, Callable, NamedTuple
@@ -39,7 +40,7 @@ from transfer_queue.storage.payload_transfer import (
     StorageRejected,
     TransferError,
     TransferTimeout,
-    ZmqPayloadTransfer,
+    create_payload_transfer,
 )
 from transfer_queue.utils.common import log_heavy_operation
 from transfer_queue.utils.logging_utils import get_logger
@@ -53,6 +54,24 @@ from transfer_queue.utils.zmq_utils import (
 )
 
 logger = get_logger(__name__)
+
+_PUT_SPLIT_MIN_BYTES = 64 * 1024 * 1024
+
+
+async def _run_chunks(count, chunk_size, operation, parallelism=1):
+    """Let completed requests take the next chunk without queueing payload copies."""
+    starts = iter(range(0, count, chunk_size))
+
+    async def worker():
+        for start in starts:
+            await operation(start, start + chunk_size)
+
+    workers = min(parallelism, (count + chunk_size - 1) // chunk_size)
+    results = await asyncio.gather(*(worker() for _ in range(workers)), return_exceptions=True)
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+
 
 TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT = int(os.environ.get("TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT", 200))  # seconds
 
@@ -195,6 +214,10 @@ class AsyncSimpleStorageManager(StorageManager):
     instances using ZMQ communication and dynamic socket management.
     """
 
+    _parts_per_unit = 1
+    _chunk_bytes = 0
+    _direct_receive = False
+
     def __init__(
         self,
         controller_info: ZMQServerInfo,
@@ -240,7 +263,16 @@ class AsyncSimpleStorageManager(StorageManager):
 
         self.storage_unit_infos = self._register_servers(server_infos)
         self._payload_peers = self._resolve_payload_peers(config.get("payload_peers"))
-        self.payload_transfer = ZmqPayloadTransfer(owner_id=self.storage_manager_id, pool=self.storage_rpc_pool)
+        payload_config = config.get("payload_transfer") or {}
+        self._direct_receive = payload_config.get("backend", "zmq") == "tcp"
+        if self._direct_receive:
+            self._parts_per_unit = int(payload_config.get("max_inflight_per_peer", 4))
+            self._chunk_bytes = int(payload_config.get("chunk_bytes", 256 * 1024 * 1024))
+            if self._parts_per_unit < 1 or self._chunk_bytes < 1:
+                raise ValueError("TCP concurrency and chunk_bytes must be positive")
+        self.payload_transfer = create_payload_transfer(
+            payload_config, owner_id=self.storage_manager_id, pool=self.storage_rpc_pool
+        )
         self._warn_if_pool_can_exhaust_context(len(self.storage_unit_infos))
 
     def _resolve_payload_peers(self, raw_peers: Any) -> dict[str, PayloadPeerInfo]:
@@ -492,19 +524,43 @@ class AsyncSimpleStorageManager(StorageManager):
 
         field_schema = extract_field_schema(data)
 
+        dense_cpu = data_parser is None and all(
+            isinstance(value, torch.Tensor)
+            and not value.is_nested
+            and value.layout == torch.strided
+            and value.device.type == "cpu"
+            for value in data.values()
+        )
+        bytes_per_row = 0
+        if dense_cpu:
+            bytes_per_row = sum(value.numel() * value.element_size() for value in data.values()) // batch_size
+
         routing = self._group_by_hash(metadata.global_indexes)
-        tasks = []
-        for su_id, group in routing.items():
-            storage_data = {f: self._select_by_positions(data[f], group.batch_positions) for f in data.keys()}
-            tasks.append(
-                self._put_to_single_storage_unit(
-                    group.global_indexes,
+
+        async def put_unit(su_id, group):
+            count = len(group.global_indexes)
+            # Parsers observe the complete unit batch. Repeated indexes must keep
+            # their original write order instead of racing across connections.
+            split = (
+                dense_cpu and count * bytes_per_row >= _PUT_SPLIT_MIN_BYTES and len(set(group.global_indexes)) == count
+            )
+            chunk_size = (count + self._parts_per_unit - 1) // self._parts_per_unit if split else count
+            if split and self._chunk_bytes and bytes_per_row:
+                chunk_size = max(1, self._chunk_bytes // bytes_per_row)
+
+            async def put_chunk(start, stop):
+                positions = group.batch_positions[start:stop]
+                storage_data = {f: self._select_by_positions(data[f], positions) for f in data.keys()}
+                await self._put_to_single_storage_unit(
+                    group.global_indexes[start:stop],
                     storage_data,
                     target_storage_unit=su_id,
                     data_parser=data_parser,
                 )
-            )
 
+            await _run_chunks(count, chunk_size, put_chunk, self._parts_per_unit)
+
+        tasks = [put_unit(su_id, group) for su_id, group in routing.items()]
         try:
             await asyncio.gather(*tasks)
         except Exception as e:
@@ -609,6 +665,7 @@ class AsyncSimpleStorageManager(StorageManager):
         params: dict[str, Any],
         *,
         data: dict[str, Any] | None = None,
+        destinations: dict[str, torch.Tensor] | None = None,
         max_attempts: int = 1,
     ) -> PayloadReply:
         """Send one payload request to ``target``, retrying transient transport errors up to ``max_attempts``."""
@@ -625,7 +682,10 @@ class AsyncSimpleStorageManager(StorageManager):
             started = time.perf_counter()
             try:
                 peer = self._payload_peers[target]
-                reply = await self.payload_transfer.request(peer, header, send=data)
+                if destinations is None:
+                    reply = await self.payload_transfer.request(peer, header, send=data)
+                else:
+                    reply = await self.payload_transfer.request_into(peer, header, send=data, destinations=destinations)
                 break
             except StorageRejected as exc:
                 error_type = StorageKeyNotFoundError if operation == Operation.GET and exc.missing_key else RuntimeError
@@ -736,6 +796,56 @@ class AsyncSimpleStorageManager(StorageManager):
             return _pack_tensor_values(values, logger)
         return NonTensorStack(*values)
 
+    @classmethod
+    def _assemble_field(cls, pieces: list[tuple[list[_ReadMapping], Any]], size: int):
+        """Restore batch order, keeping uniform received columns out of the row-list codec."""
+        first = pieces[0][1]
+        dense = (
+            isinstance(first, torch.Tensor)
+            and not first.is_nested
+            and first.layout == torch.strided
+            and (first.ndim == 1 or first.shape[1] > 0)
+        )
+        for rows, values in pieces:
+            if len(rows) != len(values):
+                raise ValueError("Storage response row count does not match the request")
+            dense = dense and (
+                isinstance(values, torch.Tensor)
+                and not values.is_nested
+                and values.layout == torch.strided
+                and values.shape[1:] == first.shape[1:]
+                and values.dtype == first.dtype
+                and values.device == first.device
+                and all(len(row.output_positions) == 1 for row in rows)
+            )
+        if dense:
+            output = first.new_empty((size, *first.shape[1:]))
+            for rows, values in pieces:
+                positions = [row.output_positions[0] for row in rows]
+                step = positions[1] - positions[0] if len(positions) > 1 else 1
+                if step > 0 and positions == list(range(positions[0], positions[-1] + 1, step)):
+                    output[positions[0] : positions[-1] + 1 : step].copy_(values)
+                else:
+                    output.index_copy_(0, torch.tensor(positions, device=output.device), values)
+            if output.ndim == 1:
+                return output
+            # A dense input lets jagged packing reuse the completed column. Lists
+            # would allocate and copy the entire payload again inside torch.cat.
+            return torch.nested.as_nested_tensor(output, layout=torch.jagged)
+
+        ordered = [None] * size
+        for rows, values in pieces:
+            for row, value in zip(rows, values, strict=True):
+                for pos in row.output_positions:
+                    ordered[pos] = value
+        return cls._pack_field_values(ordered)
+
+    @staticmethod
+    def _copy_received_columns(copies: list[tuple[torch.Tensor, torch.Tensor]]) -> None:
+        """Copy one unit's columns while other units are still sending."""
+        for destination, values in copies:
+            destination.copy_(values)
+
     async def get_data(
         self,
         metadata: BatchMeta,
@@ -786,24 +896,118 @@ class AsyncSimpleStorageManager(StorageManager):
                     rows_by_fields[fields].append(linked_rows[linked])
                 linked_rows[linked].output_positions.append(pos)
 
-        requests = []
+        field_pieces: dict[str, list] = {field: [] for field in metadata.field_names}
+        outputs: dict[str, torch.Tensor | None] = {}
+
+        async def receive(fields, rows, target):
+            positions = [row.output_positions[0] for row in rows]
+            step = positions[1] - positions[0] if len(positions) > 1 else 1
+            regular = (
+                all(len(row.output_positions) == 1 for row in rows)
+                and step > 0
+                and positions == list(range(positions[0], positions[-1] + 1, step))
+            )
+            destinations = None
+            if regular and data_parser is None and self._direct_receive:
+                destinations = {}
+                for field in fields:
+                    schema = metadata.field_schema.get(field, {})
+                    if (
+                        not isinstance(schema.get("dtype"), torch.dtype)
+                        or schema.get("shape") is None
+                        or schema.get("is_nested")
+                        or schema.get("is_non_tensor")
+                    ):
+                        continue
+                    if field not in outputs:
+                        outputs[field] = torch.empty((metadata.size, *schema["shape"]), dtype=schema["dtype"])
+                    if outputs[field] is not None:
+                        destinations[field] = outputs[field][positions[0] : positions[-1] + 1 : step]
+            _, received = await self._get_from_single_storage_unit(
+                [row.global_index for row in rows],
+                list(fields),
+                target_storage_unit=target,
+                data_parser=data_parser,
+                parser_args=None if parser_args is None else [row.parser_arg for row in rows],
+                **({"destinations": destinations} if destinations is not None else {}),
+            )
+            copies = []
+            copied_pieces = []
+            for field in fields:
+                values = received[field]
+                if len(values) != len(rows):
+                    raise ValueError("Storage response row count does not match the request")
+                pieces = field_pieces[field]
+                pieces.append((rows, values))
+                dense = (
+                    regular
+                    and isinstance(values, torch.Tensor)
+                    and not values.is_nested
+                    and values.layout == torch.strided
+                    and (values.ndim == 1 or values.shape[1] > 0)
+                )
+                if field not in outputs:
+                    outputs[field] = values.new_empty((metadata.size, *values.shape[1:])) if dense else None
+                output = outputs[field]
+                if (
+                    not dense
+                    or output is None
+                    or (
+                        values.shape[1:] != output.shape[1:]
+                        or values.dtype != output.dtype
+                        or values.device != output.device
+                    )
+                ):
+                    outputs[field] = None
+                    continue
+                destination = output[positions[0] : positions[-1] + 1 : step]
+                if values is (destinations or {}).get(field):
+                    continue
+                copies.append((destination, values))
+                copied_pieces.append((pieces, len(pieces) - 1, destination))
+            if copies:
+                await asyncio.to_thread(self._copy_received_columns, copies)
+                # Retain views of completed output for a later irregular-response fallback,
+                # so each received network buffer can be released before the last unit arrives.
+                for pieces, index, destination in copied_pieces:
+                    pieces[index] = (rows, destination)
+
+        async def get_unit(fields, unit_rows, su_id):
+            # Schema is only a scheduling hint; receive still validates actual rows.
+            # Parsers retain their whole-unit batch even when chunks are enabled.
+            chunk_size = (
+                max(1, (len(unit_rows) + self._parts_per_unit - 1) // self._parts_per_unit)
+                if data_parser is None
+                else len(unit_rows)
+            )
+            schema = [metadata.field_schema.get(field, {}) for field in fields]
+            if (
+                self._chunk_bytes
+                and data_parser is None
+                and all(
+                    isinstance(field.get("dtype"), torch.dtype)
+                    and field.get("shape") is not None
+                    and not field.get("is_nested")
+                    and not field.get("is_non_tensor")
+                    for field in schema
+                )
+            ):
+                row_bytes = sum(prod(field["shape"]) * field["dtype"].itemsize for field in schema)
+                if row_bytes:
+                    chunk_size = max(1, self._chunk_bytes // row_bytes)
+
+            async def get_chunk(start, stop):
+                await receive(fields, unit_rows[start:stop], su_id)
+
+            await _run_chunks(len(unit_rows), chunk_size, get_chunk, self._parts_per_unit)
+
         tasks = []
         for fields, rows in rows_by_fields.items():
             routing = self._group_by_hash([row.global_index for row in rows])
             for su_id, group in routing.items():
-                unit_rows = [rows[p] for p in group.batch_positions]
-                requests.append((fields, unit_rows))
-                tasks.append(
-                    self._get_from_single_storage_unit(
-                        group.global_indexes,
-                        list(fields),
-                        target_storage_unit=su_id,
-                        data_parser=data_parser,
-                        parser_args=None if parser_args is None else [row.parser_arg for row in unit_rows],
-                    )
-                )
+                tasks.append(get_unit(fields, [rows[p] for p in group.batch_positions], su_id))
         try:
-            results = await asyncio.gather(*tasks)
+            await asyncio.gather(*tasks)
         except Exception as e:
             # The offending unit is named in the error itself; the full routing list can run to
             # hundreds of ids, which buries it.
@@ -812,21 +1016,19 @@ class AsyncSimpleStorageManager(StorageManager):
                 f"[{self.storage_manager_id}]: get_data failed. "
                 f"partition_id={metadata.partition_ids[0]}, "
                 f"num_samples={metadata.size}, "
-                f"num_requests={len(requests)}, "
+                f"num_requests={len(tasks)}, "
                 f"error={type(e).__name__}: {e}"
             )
             raise
 
-        ordered_data: dict[str, list[Any]] = {field: [None] * metadata.size for field in metadata.field_names}
-        for (fields, rows), (_, su_data) in zip(requests, results, strict=True):
-            for field in fields:
-                for row, value in zip(rows, su_data[field], strict=True):
-                    for pos in row.output_positions:
-                        ordered_data[field][pos] = value
+        async def finish(field):
+            output = outputs[field]
+            if output is None:
+                return await asyncio.to_thread(self._assemble_field, field_pieces[field], metadata.size)
+            return output if output.ndim == 1 else torch.nested.as_nested_tensor(output, layout=torch.jagged)
 
-        tensor_data = {field: self._pack_field_values(v) for field, v in ordered_data.items()}
-
-        return TensorDict(tensor_data, batch_size=len(metadata))
+        columns = await asyncio.gather(*(finish(field) for field in metadata.field_names))
+        return TensorDict(dict(zip(metadata.field_names, columns, strict=True)), batch_size=len(metadata))
 
     async def _get_from_single_storage_unit(
         self,
@@ -835,6 +1037,7 @@ class AsyncSimpleStorageManager(StorageManager):
         target_storage_unit: str,
         data_parser: Callable[[Any, Any], Any] | None = None,
         parser_args: list | None = None,
+        destinations: dict[str, torch.Tensor] | None = None,
     ):
         """Get data from a single SU by global index keys."""
         # Parser-backed gets are not replayed, matching put: the public API does not constrain parser side effects.
@@ -848,6 +1051,7 @@ class AsyncSimpleStorageManager(StorageManager):
                 "parser_args": parser_args,
             },
             max_attempts=1 if data_parser is not None else TQ_SIMPLE_STORAGE_MAX_ATTEMPTS,
+            **({"destinations": destinations} if destinations is not None else {}),
         )
         return fields, reply.payload
 

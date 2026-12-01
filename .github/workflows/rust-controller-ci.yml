@@ -28,3 +28,5 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test -p tq-controller --locked
+          cargo fmt --manifest-path crates/payload-io-py/Cargo.toml --check
+          cargo clippy --manifest-path crates/payload-io-py/Cargo.toml --all-targets --locked -- -D warnings

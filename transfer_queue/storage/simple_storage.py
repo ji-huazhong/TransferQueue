@@ -61,6 +61,7 @@ from transfer_queue.storage.payload_transfer import (
     RequestHeader,
     StorageRejected,
     ZmqPayloadTransfer,
+    create_payload_transfer,
 )
 from transfer_queue.storage.payload_transfer.zmq import KEY_NOT_FOUND_MARKER as KEY_NOT_FOUND_MARKER
 from transfer_queue.utils import compact_pickle
@@ -975,7 +976,9 @@ class SimpleStorageUnit:
         self._metrics: TQMetricsExporter | None = None
         self._perf_monitor = IntervalPerfMonitor(caller_name=self.storage_unit_id)
 
-        self.payload_transfer = ZmqPayloadTransfer(owner_id=self.storage_unit_id)
+        self.payload_transfer = create_payload_transfer(
+            config.get("payload_transfer") or {}, owner_id=self.storage_unit_id
+        )
         self._init_zmq_socket()
         self.payload_peer_info = self.payload_transfer.listen(
             address=self.zmq_server_info,

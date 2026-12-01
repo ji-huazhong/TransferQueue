@@ -133,6 +133,22 @@ class PayloadTransfer(ABC):
               in-flight native operations until safe.
         """
 
+    async def request_into(
+        self,
+        peer_info: PayloadPeerInfo,
+        header: RequestHeader,
+        *,
+        send: dict[str, Any] | None = None,
+        destinations: dict[str, Any] | None = None,
+    ) -> PayloadReply:
+        """Optionally receive GET columns into caller-owned buffers.
+
+        Backends may return independent columns when the supplied layout does not
+        match. Callers must use the returned payload and retain destinations until
+        the request finishes, including cancellation.
+        """
+        return await self.request(peer_info, header, send=send)
+
     # ==================== Shared Lifecycle ====================
 
     @abstractmethod

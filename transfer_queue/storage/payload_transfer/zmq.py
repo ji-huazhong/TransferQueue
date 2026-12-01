@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import errno
 from threading import Event, Lock
 
@@ -35,6 +36,7 @@ from transfer_queue.storage.payload_transfer.errors import (
     TransferError,
     TransferTimeout,
 )
+from transfer_queue.utils.tensor_utils import coalesce_tensor_rows
 from transfer_queue.utils.zmq_utils import (
     ZMQMessage,
     ZMQMessageDecodeError,
@@ -121,7 +123,9 @@ class ZmqPayloadTransfer(PayloadTransfer):
                         receiver_id=address.id,
                         body=body,
                     )
-                    frames = request.serialize()
+                    # Strided PUT columns need a contiguous copy. Keep that work off
+                    # the event loop so other units can send and receive concurrently.
+                    frames = await asyncio.to_thread(request.serialize) if send is not None else request.serialize()
                     if send is not None:
                         wire_bytes = sum(len(frame) for frame in frames)
                     await socket.send_multipart(frames, copy=False)
@@ -180,7 +184,9 @@ class ZmqPayloadTransfer(PayloadTransfer):
                 reply = self._handle(RequestHeader(operation, params), data)
             result = dict(reply.meta)
             if reply.payload is not None:
-                result["data"] = reply.payload
+                # PUT retains row views into received columns; return those columns in a
+                # single frame each instead of serializing every row independently.
+                result["data"] = {field: coalesce_tensor_rows(values) for field, values in reply.payload.items()}
             reply_type = response_type
         except StorageRejected as exc:
             marker = f"[{KEY_NOT_FOUND_MARKER}] " if exc.missing_key else ""

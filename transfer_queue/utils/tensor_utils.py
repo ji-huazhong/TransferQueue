@@ -27,6 +27,39 @@ logger = logging.getLogger(__name__)
 logger.setLevel(os.getenv("TQ_LOGGING_LEVEL", logging.WARNING))
 
 
+def coalesce_tensor_rows(values: Any) -> Any:
+    """Expose consecutive row views as one tensor without copying their storage."""
+    if not isinstance(values, list) or not values:
+        return values
+    first = values[0]
+    if not isinstance(first, Tensor) or first.is_nested or first.is_quantized or first.layout != torch.strided:
+        return values
+    if not first.is_contiguous() or first.numel() == 0:
+        return values
+    storage = first.untyped_storage()
+    storage_ptr = storage.data_ptr()
+    offset, row_size = first.storage_offset(), first.numel()
+    # Separate tensor wrappers can share an address but expose different buffer extents.
+    if (offset + len(values) * row_size) * first.element_size() > storage.nbytes():
+        return values
+    for index, row in enumerate(values):
+        if (
+            not isinstance(row, Tensor)
+            or row.is_nested
+            or row.layout != torch.strided
+            or row.shape != first.shape
+            or row.dtype != first.dtype
+            or row.device != first.device
+            or row.is_conj() != first.is_conj()
+            or row.is_neg() != first.is_neg()
+            or not row.is_contiguous()
+            or row.untyped_storage().data_ptr() != storage_ptr
+            or row.storage_offset() != offset + index * row_size
+        ):
+            return values
+    return first.as_strided((len(values), *first.shape), (row_size, *first.stride()))
+
+
 def _pack_tensor_values(values: list[Any], fallback_logger: logging.Logger | None = None) -> Tensor | NonTensorStack:
     """Stack scalars, otherwise try jagged, strided, then object storage."""
     if all(isinstance(v, Tensor) for v in values) and all(v.dim() == 0 for v in values):

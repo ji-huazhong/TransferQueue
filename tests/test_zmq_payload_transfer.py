@@ -52,6 +52,7 @@ from transfer_queue.storage.simple_storage import (
 )
 from transfer_queue.utils.enum_utils import Role
 from transfer_queue.utils.perf_utils import IntervalPerfMonitor
+from transfer_queue.utils.tensor_utils import coalesce_tensor_rows
 from transfer_queue.utils.zmq_utils import (
     STORAGE_MANAGER_IDENTITY_PREFIX,
     ZMQMessage,
@@ -331,6 +332,64 @@ def _in_memory_unit() -> SimpleStorageUnit:
     unit._metrics = None
     unit._perf_monitor = IntervalPerfMonitor("unit")
     return unit
+
+
+@pytest.mark.parametrize("shape", [(256, 64), (256, 3, 4), (256,)])
+def test_get_coalesces_stored_column_views_without_changing_values(shape):
+    data = torch.arange(np.prod(shape), dtype=torch.float32).reshape(shape)
+    unit = _in_memory_unit()
+    unit.storage_data.put_data({"x": data}, list(range(shape[0])))
+    server = ZmqPayloadTransfer(owner_id="unit")
+    server.listen(handle=unit._handle_payload)
+    response = server.handle_request(
+        ZMQMessage.create(
+            request_type=ZMQRequestType.GET_DATA,
+            sender_id="client",
+            body={"fields": ["x"], "global_indexes": list(range(shape[0]))},
+        )
+    )
+    assert response.body["data"]["x"].untyped_storage().data_ptr() == data.untyped_storage().data_ptr()
+    frames = response.serialize()
+    assert len(frames) == 2
+    received = ZMQMessage.deserialize(frames).body["data"]["x"]
+    torch.testing.assert_close(received, data, rtol=0, atol=0)
+    packed = AsyncSimpleStorageManager._pack_field_values(list(received))
+    for actual, expected in zip(packed.unbind(), data, strict=True):
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("indexes", [[3, 1, 2], [1, 1, 2], [0, 2]])
+def test_get_preserves_reordered_repeated_and_updated_rows(indexes):
+    data = torch.arange(32, dtype=torch.float32).reshape(4, 8)
+    unit = _in_memory_unit()
+    unit.storage_data.put_data({"x": data}, [0, 1, 2, 3])
+    replacement = torch.full((8,), -7.0)
+    unit.storage_data.put_data({"x": [replacement]}, [2])
+    server = ZmqPayloadTransfer(owner_id="unit")
+    server.listen(handle=unit._handle_payload)
+    response = server.handle_request(
+        ZMQMessage.create(
+            request_type=ZMQRequestType.GET_DATA,
+            sender_id="client",
+            body={"fields": ["x"], "global_indexes": indexes},
+        )
+    )
+    received = ZMQMessage.deserialize(response.serialize()).body["data"]["x"]
+    for actual, index in zip(received, indexes, strict=True):
+        torch.testing.assert_close(actual, replacement if index == 2 else data[index], rtol=0, atol=0)
+
+
+def test_coalescing_preserves_differently_conjugated_row_views():
+    data = torch.tensor([[1 + 2j, 3 + 4j], [5 + 6j, 7 + 8j]])
+    rows = [data[0], data[1].conj()]
+    assert coalesce_tensor_rows(rows) is rows
+
+
+def test_coalescing_preserves_rows_with_different_storage_extents():
+    data = np.arange(8, dtype=np.float32)
+    rows = [torch.from_numpy(data[:4]), torch.from_numpy(data)[4:]]
+    assert rows[0].untyped_storage().data_ptr() == rows[1].untyped_storage().data_ptr()
+    assert coalesce_tensor_rows(rows) is rows
 
 
 @pytest.mark.asyncio

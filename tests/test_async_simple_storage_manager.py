@@ -323,7 +323,7 @@ async def test_get_data_routes_from_hash():
 
     async def fake_get(global_indexes, fields, target_storage_unit=None, **kwargs):
         su = target_storage_unit
-        called_with[su] = list(global_indexes)
+        called_with.setdefault(su, []).extend(global_indexes)
         tensors = [torch.zeros(2) for _ in global_indexes]
         return fields, {"f": tensors}
 
@@ -333,8 +333,8 @@ async def test_get_data_routes_from_hash():
 
     assert "storage_0" in called_with, "storage_0 was not called by get"
     assert "storage_1" in called_with, "storage_1 was not called by get"
-    assert set(called_with["storage_0"]) == {0, 2}
-    assert set(called_with["storage_1"]) == {1, 3}
+    assert sorted(called_with["storage_0"]) == [0, 2]
+    assert sorted(called_with["storage_1"]) == [1, 3]
 
 
 @pytest.mark.asyncio
@@ -665,6 +665,34 @@ class TestSelectByPositions:
         result = AsyncSimpleStorageManager._select_by_positions(t, [2, 1, 0])
         expected = torch.tensor([[5.0, 6.0], [3.0, 4.0], [1.0, 2.0]])
         assert torch.equal(result, expected)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("shape", [(), (7,), (2, 3), (0,)])
+@pytest.mark.parametrize("indexes", [[0, 1, 2, 3, 4, 5], [5, 1, 0, 4, 3, 2], [5, 1, 5, 0, 4, 3, 2]])
+async def test_get_assembles_batched_columns_in_requested_order(shape, indexes):
+    manager = AsyncSimpleStorageManager.__new__(AsyncSimpleStorageManager)
+    manager.storage_manager_id = "test_columns"
+    manager.storage_unit_infos = {"storage_0": None, "storage_1": None}
+    count = 6 * int(np.prod(shape))
+    source = torch.arange(count, dtype=torch.float32).reshape(6, *shape)
+    metadata = BatchMeta(
+        global_indexes=indexes,
+        partition_ids=["p"] * len(indexes),
+        field_schema={"f": {"dtype": torch.float32, "shape": shape, "is_nested": False, "is_non_tensor": False}},
+        production_status=np.ones(len(indexes), dtype=np.int8),
+    )
+
+    async def receive(global_indexes, fields, **kwargs):
+        return fields, {"f": source[global_indexes]}
+
+    manager._get_from_single_storage_unit = receive
+    result = await manager.get_data(metadata)
+    assert result["f"].is_nested is bool(shape)
+    for actual, index in zip(result["f"].unbind(), indexes, strict=True):
+        torch.testing.assert_close(actual, source[index], rtol=0, atol=0)
+    result["f"].unbind()[0].fill_(-1)
+    torch.testing.assert_close(source, torch.arange(count, dtype=torch.float32).reshape_as(source), rtol=0, atol=0)
 
 
 class TestPackFieldValues:

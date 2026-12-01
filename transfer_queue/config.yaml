@@ -36,6 +36,15 @@ backend:
     # Payload backend discovery information (automatically generated during init)
     payload_peers: null
 
+    # TCP uses the optional Rust extension for dense CPU tensor payloads.
+    payload_transfer:
+      backend: zmq
+      max_inflight_per_peer: 4
+      chunk_bytes: 268435456
+      io_workers: 64
+      # Disabled until receive batching is validated on the target network.
+      receive_lowat: 0
+
     # SSD offload stores large field values on local SSD to reduce long-lived host-memory use.
     # See docs/ssd_offload.md for configuration and cleanup details.
     ssd_offload:

@@ -985,7 +985,7 @@ def test_storage_unit_get_data_parser_parses_each_field_without_changing_stored_
     assert response.body["data"]["images"] == [["j1"], ["i2", "i0"]]
 
     response = client.send_get(0, [0, 1], ["tokens", "images"])
-    torch.testing.assert_close(response.body["data"]["tokens"], [tokens[0], tokens[1]])
+    torch.testing.assert_close(list(response.body["data"]["tokens"]), [tokens[0], tokens[1]])
     assert response.body["data"]["images"] == images
 
     def drop_one(data, _args):
@@ -1004,7 +1004,7 @@ def test_storage_unit_get_data_parser_parses_each_field_without_changing_stored_
     assert response.request_type == ZMQRequestType.GET_ERROR
     assert "failed to serialize response" in response.body["message"]
     response = client.send_get(0, [0], ["tokens"])
-    torch.testing.assert_close(response.body["data"]["tokens"], [tokens[0]])
+    torch.testing.assert_close(list(response.body["data"]["tokens"]), [tokens[0]])
 
     client.close()
 

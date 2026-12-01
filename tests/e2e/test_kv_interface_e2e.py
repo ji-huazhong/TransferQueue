@@ -139,8 +139,16 @@ def tq_system(ray_init, backend_name):
     if backend_name not in BACKEND_CONFIGS:
         raise ValueError(f"Unknown backend: {backend_name}. Available: {list(BACKEND_CONFIGS.keys())}")
 
-    config = BACKEND_CONFIGS[backend_name]
-    tq.init(OmegaConf.create(config))
+    config = OmegaConf.create(BACKEND_CONFIGS[backend_name])
+    transport = os.environ.get("TQ_TEST_PAYLOAD_TRANSPORT", "zmq")
+    if backend_name == "SimpleStorage":
+        if transport == "tcp":
+            pytest.importorskip("transfer_queue._native_io")
+        config.backend.SimpleStorage.payload_transfer = {"backend": transport, "chunk_bytes": 1024}
+    tq.init(config)
+    if backend_name == "SimpleStorage":
+        peers = tq.get_client().storage_manager._payload_peers.values()
+        assert peers and all(peer.backend == transport for peer in peers)
     yield
     tq.close()
 

@@ -1,2 +1,4 @@
 include Cargo.toml Cargo.lock rust-toolchain.toml
+include crates/payload-io-py/Cargo.lock
 recursive-include crates *.toml *.rs
+prune crates/payload-io-py/target
