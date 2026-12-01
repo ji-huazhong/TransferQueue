@@ -22,6 +22,7 @@ visible actor failure.
 """
 
 import errno
+import inspect
 import runpy
 import threading
 from unittest.mock import MagicMock, patch
@@ -71,8 +72,10 @@ def test_abort_is_silent_during_shutdown():
 def test_opt_out_keeps_the_process_alive_for_inspection():
     unit = _unit()
 
+    # Ray can restore actor methods with copied globals after serialization.
+    # Override the namespace read by the method, including after an earlier actor test.
     with (
-        patch.object(simple_storage, "TQ_STORAGE_EXIT_ON_WORKER_DEATH", False),
+        patch.dict(inspect.unwrap(unit._abort_process).__globals__, TQ_STORAGE_EXIT_ON_WORKER_DEATH=False),
         patch.object(simple_storage.os, "_exit") as exit_call,
     ):
         unit._abort_process("the worker thread died")
