@@ -126,6 +126,8 @@ unsafe extern "C" {
 pub struct Connection {
     channel: Arc<Channel>,
     output_windows: Vec<registered::RegisteredRegion<'static>>,
+    receive_cache: Option<Arc<BufferPool>>,
+    receive_window: Option<Box<receive::CachedReceive>>,
     window_bytes: usize,
     timeout: Duration,
     control: TcpStream,
@@ -305,6 +307,8 @@ impl Connection {
         let mut connection = Self {
             channel: Arc::new(channel),
             output_windows: vec![],
+            receive_cache: None,
+            receive_window: None,
             window_bytes: 0,
             timeout,
             control: stream,
@@ -613,7 +617,7 @@ impl Connection {
         self.receive_shared_layout(layout).map(Some)
     }
 
-    fn receive_shared_layout(&self, layout: Layout) -> Result<Vec<Frame>> {
+    fn receive_shared_layout(&mut self, layout: Layout) -> Result<Vec<Frame>> {
         // Metadata-only requests do not need registration or a shared slab.
         if unsafe { tq_ucx_explicit_registration_supported() } == 0 {
             return self
@@ -627,7 +631,23 @@ impl Connection {
             packet.extend(layout.logical.iter().skip(1).map(|_| Frame::Owned(vec![])));
             return Ok(packet);
         }
-        let (header, owner) = receive::receive_payload(&self.channel, &layout.wire, self.timeout)?;
+        let required = layout.wire.iter().skip(1).copied().max().unwrap_or(0);
+        if let Some(pool) = &self.receive_cache {
+            if self.receive_window.as_ref().is_some_and(|w| {
+                w.capacity() < required || w.capacity() > required.saturating_mul(2)
+            }) {
+                self.receive_window = None;
+            }
+            if self.receive_window.is_none() {
+                self.receive_window =
+                    receive::CachedReceive::new(&self.channel, pool, required)?.map(Box::new);
+            }
+        }
+        let (header, owner) = if let Some(window) = &mut self.receive_window {
+            window.receive(&self.channel, &layout.wire, self.timeout)?
+        } else {
+            receive::receive_payload(&self.channel, &layout.wire, self.timeout)?
+        };
         let mut offset = 0;
         let mut packet = vec![Frame::Owned(header)];
         packet.extend(layout.logical.into_iter().skip(1).map(|length| {
@@ -729,6 +749,7 @@ pub fn serve(
                                 return;
                             }
                         };
+                        connection.receive_cache = Some(Arc::clone(&buffers));
                         while !stopping.load(Ordering::Acquire) {
                             let _exchange = connection.exchange_context();
                             match connection.receive_shared(Duration::from_millis(100)) {
@@ -856,6 +877,17 @@ mod tests {
     use std::{sync::mpsc, time::Instant};
 
     fn partial_packet(payload: Option<&'static [u8]>, shared: bool, coalesced: bool) {
+        for cached in [false, true] {
+            partial_packet_with_cache(payload, shared, coalesced, cached);
+        }
+    }
+
+    fn partial_packet_with_cache(
+        payload: Option<&'static [u8]>,
+        shared: bool,
+        coalesced: bool,
+        cached: bool,
+    ) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
         let (release, waiting) = mpsc::channel();
@@ -878,6 +910,9 @@ mod tests {
         let mut connection = Connection::connect(&endpoint, Duration::from_secs(3)).unwrap();
         if coalesced {
             connection.receive_target = 4;
+        }
+        if cached {
+            connection.receive_cache = Some(Arc::new(BufferPool::new("test.pool", 16)));
         }
         connection.timeout = Duration::from_millis(200);
         let started = Instant::now();
@@ -1120,6 +1155,10 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut connection =
                 Connection::handshake(stream, Duration::from_secs(5), true).unwrap();
+            let cache = Arc::new(BufferPool::new("test.pool", sizes[0]));
+            connection.receive_cache = Some(Arc::clone(&cache));
+            let mut first_receive = None;
+            let mut retained = vec![];
             for (index, size) in sizes.into_iter().enumerate() {
                 let packet = connection
                     .receive_shared(Duration::from_secs(5))
@@ -1128,7 +1167,16 @@ mod tests {
                 assert_eq!(packet.len(), 2);
                 assert_eq!(packet[1].len(), size);
                 assert!(packet[1].iter().all(|byte| *byte == index as u8 + 11));
+                let window = connection.receive_window.as_ref().unwrap();
+                let address = window.address();
+                assert_eq!(*first_receive.get_or_insert(address), address);
                 connection.send_frames(&packet).unwrap();
+                retained.push(packet);
+            }
+            drop(connection);
+            assert!(cache.reserve(sizes[0]).is_some());
+            for (index, packet) in retained.iter().enumerate() {
+                assert!(packet[1].iter().all(|byte| *byte == index as u8 + 11));
             }
         });
         let mut connection = Connection::connect(&endpoint, Duration::from_secs(5)).unwrap();

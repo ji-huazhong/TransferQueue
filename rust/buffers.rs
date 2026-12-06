@@ -110,6 +110,24 @@ struct Idle {
     bytes: usize,
     entries: usize,
     closed: bool,
+    reserved: usize,
+}
+
+/// Persistent transport windows share the idle-buffer budget. Their reservation
+/// ends only after the owner drains DMA, unmaps and frees the window.
+#[cfg(any(feature = "ucx", test))]
+pub(crate) struct CacheReservation {
+    pool: Arc<BufferPool>,
+    bytes: usize,
+}
+
+#[cfg(any(feature = "ucx", test))]
+impl Drop for CacheReservation {
+    fn drop(&mut self) {
+        if self.pool.pid == std::process::id() {
+            self.pool.idle.lock().unwrap().reserved -= self.bytes;
+        }
+    }
 }
 
 impl Idle {
@@ -172,6 +190,29 @@ impl BufferPool {
         result
     }
 
+    #[cfg(any(feature = "ucx", test))]
+    pub(crate) fn reserve(self: &Arc<Self>, bytes: usize) -> Option<CacheReservation> {
+        if bytes == 0 || self.pid != std::process::id() {
+            return None;
+        }
+        let mut idle = self.idle.lock().unwrap();
+        if idle.closed || bytes > self.max_bytes - idle.reserved {
+            return None;
+        }
+        idle.reserved += bytes;
+        let mut discarded = vec![];
+        while idle.bytes > self.max_bytes - idle.reserved {
+            let capacity = *idle.by_capacity.last_key_value().unwrap().0;
+            discarded.push(idle.remove(capacity));
+        }
+        drop(idle);
+        drop(discarded);
+        Some(CacheReservation {
+            pool: Arc::clone(self),
+            bytes,
+        })
+    }
+
     pub fn recycle(&self, mut bytes: Vec<u8>) {
         const MAX_ENTRIES: usize = 4096;
         let capacity = bytes.capacity();
@@ -184,7 +225,8 @@ impl BufferPool {
             return;
         }
         let mut discarded = vec![];
-        while idle.entries >= MAX_ENTRIES || capacity > self.max_bytes - idle.bytes {
+        let limit = self.max_bytes - idle.reserved;
+        while idle.entries >= MAX_ENTRIES || capacity > limit - idle.bytes {
             // Keep reusable addresses in the current size class; evict only
             // incompatible classes when a workload changes its buffer sizes.
             let Some((&smallest, _)) = idle.by_capacity.first_key_value() else {
@@ -200,7 +242,7 @@ impl BufferPool {
             };
             discarded.push(idle.remove(victim));
         }
-        if idle.entries < MAX_ENTRIES && capacity <= self.max_bytes - idle.bytes {
+        if idle.entries < MAX_ENTRIES && capacity <= limit - idle.bytes {
             idle.bytes += capacity;
             idle.entries += 1;
             idle.by_capacity.entry(capacity).or_default().push(bytes);
@@ -212,13 +254,17 @@ impl BufferPool {
     }
 
     pub fn close(&self) {
+        let mut idle = self.idle.lock().unwrap();
+        let reserved = idle.reserved;
         let discarded = std::mem::replace(
-            &mut *self.idle.lock().unwrap(),
+            &mut *idle,
             Idle {
                 closed: true,
+                reserved,
                 ..Default::default()
             },
         );
+        drop(idle);
         drop(discarded);
     }
 }
@@ -226,6 +272,27 @@ impl BufferPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn registered_windows_share_cache_credit_and_survive_pool_close() {
+        let pool = Arc::new(BufferPool::new("test.pool", 128));
+        pool.recycle(Vec::with_capacity(96));
+        let first = pool.reserve(80).unwrap();
+        assert_eq!(pool.idle.lock().unwrap().bytes, 0);
+        assert!(pool.reserve(49).is_none());
+        pool.recycle(Vec::with_capacity(64));
+        assert_eq!(pool.idle.lock().unwrap().bytes, 0);
+        pool.recycle(Vec::with_capacity(48));
+        assert_eq!(pool.idle.lock().unwrap().bytes, 48);
+        let second = pool.reserve(48).unwrap();
+        assert_eq!(pool.idle.lock().unwrap().bytes, 0);
+        drop(first);
+        assert_eq!(pool.idle.lock().unwrap().reserved, 48);
+        pool.close();
+        assert!(pool.reserve(1).is_none());
+        drop(second);
+        assert_eq!(pool.idle.lock().unwrap().reserved, 0);
+    }
 
     #[test]
     fn snapshot_ranges_recycle_only_after_the_last_alias_is_released() {

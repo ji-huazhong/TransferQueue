@@ -5,6 +5,114 @@
 //! Receive into spare capacity; publish bytes only after exact-length completion.
 use super::*;
 
+pub(super) struct CachedReceive {
+    // Field order releases registered storage before returning cache credit.
+    region: registered::RegisteredRegion<'static>,
+    reservation: Option<crate::buffers::CacheReservation>,
+    length: usize,
+}
+
+impl CachedReceive {
+    pub(super) fn new(
+        channel: &Arc<Channel>,
+        pool: &Arc<BufferPool>,
+        length: usize,
+    ) -> Result<Option<Self>> {
+        let Some(reservation) = pool.reserve(length) else {
+            return Ok(None);
+        };
+        let bytes = Arc::new(vec![0; length]);
+        Ok(Some(Self {
+            region: registered::RegisteredRegion::owned(Arc::clone(channel), bytes, 0..length)?,
+            reservation: Some(reservation),
+            length,
+        }))
+    }
+
+    #[cfg(test)]
+    pub(super) fn address(&self) -> usize {
+        self.region.send_buffer(0..1).unwrap().data as usize
+    }
+
+    pub(super) fn capacity(&self) -> usize {
+        self.length
+    }
+
+    pub(super) fn receive(
+        &mut self,
+        channel: &Channel,
+        lengths: &[usize],
+        timeout: Duration,
+    ) -> Result<(Vec<u8>, Arc<Vec<u8>>)> {
+        let (&header_size, payload) = lengths.split_first().ok_or("missing receive header")?;
+        let total = payload
+            .iter()
+            .try_fold(0usize, |n, &size| n.checked_add(size))
+            .ok_or("receive byte overflow")?;
+        if payload.iter().any(|&size| size > self.length) {
+            return Err("receive exceeds registered window".into());
+        }
+        let allocation = trace::Span::new("ucx.receive_alloc_init", (total + header_size) as u64);
+        let mut header = vec![0; header_size];
+        let mut bytes: Vec<u8> = Vec::new();
+        bytes.try_reserve_exact(total).map_err(|e| e.to_string())?;
+        allocation.finish(0);
+        let mut offset = 0;
+        for (index, &length) in lengths.iter().enumerate() {
+            let buffer = if index == 0 {
+                Buffer {
+                    data: header.as_mut_ptr().cast(),
+                    length,
+                    region: std::ptr::null_mut(),
+                }
+            } else {
+                self.region.bytes_mut()?;
+                self.region.send_buffer(0..length)?
+            };
+            let mut diagnostic = TransferTrace::new(1);
+            let status = unsafe {
+                tq_ucx_recvv(
+                    channel.as_ptr(),
+                    &buffer,
+                    1,
+                    timeout.as_secs_f64(),
+                    diagnostic.frames_ptr(),
+                    diagnostic.progress_ptr(),
+                )
+            };
+            diagnostic.emit_at(true, (index > 0).then_some(0), [length], status, index);
+            check(status)?;
+            if index > 0 {
+                let copying = trace::Span::new("ucx.receive_window_copy", length as u64);
+                // SAFETY: this receive completed exactly and drained. Its slot
+                // is exclusively held until copying to the private slab ends.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        buffer.data.cast::<u8>(),
+                        bytes.as_mut_ptr().add(offset),
+                        length,
+                    );
+                }
+                offset += length;
+                copying.finish(0);
+            }
+        }
+        // No payload bytes become readable after a short/failed receive.
+        unsafe { bytes.set_len(total) };
+        Ok((header, Arc::new(bytes)))
+    }
+}
+
+impl Drop for CachedReceive {
+    fn drop(&mut self) {
+        if let Err(error) = self.region.unmap() {
+            // Failed unmap retains the allocation; retain its credit as well.
+            std::mem::forget(self.reservation.take());
+            eprintln!("UCX receive window retained after unmap failure: {error}");
+        }
+    }
+}
+
 /// Receive-only ownership is deliberately separate from RegisteredRegion: an
 /// uninitialized allocation must never provide a send buffer or a byte slice.
 struct ReceiveSlab<'a> {
@@ -81,7 +189,7 @@ pub(super) fn receive_payload(
     // covers allocation and the small header initialization, not payload zeroing.
     let allocation = trace::Span::new("ucx.receive_alloc_init", (total + header_size) as u64);
     let mut header = vec![0; header_size];
-    let mut bytes = Vec::new();
+    let mut bytes: Vec<u8> = Vec::new();
     bytes.try_reserve_exact(total).map_err(|e| e.to_string())?;
     allocation.finish(0);
     let mut slab = ReceiveSlab {
