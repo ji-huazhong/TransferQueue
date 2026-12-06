@@ -753,3 +753,19 @@ GET 输出复制并集为 0.483、0.456、0.464、0.466 秒，最终释放约 0.
 UCX 1.23 的 SERIALIZED worker 支持由应用串行调用，即使库未编译 MULTI worker。
 后续应在内部逐次锁住 worker API，保留等待、复制和轮询间隙的并发，并验证实际共享、
 回调发布、请求回收及 owner 隔离。不能更换 UCX 构建、增加预热或排除首轮来隐藏成本。
+
+## 兼容 SERIALIZED worker 的共享修复
+
+worker 改为请求 SERIALIZED，并以同一个 mutex 保护每次 native worker API 调用，
+包括提交、progress、取消、请求回收、endpoint 与 remote key 操作。context 仍查询
+实际 MULTI 支持；仅 SINGLE worker 不能共享。等待、休眠、数据复制和整个 RPC 均不
+持有该锁，原有 owner 数、逻辑请求并发、错误边界、缓存与在途额度保持不变。
+
+完成回调只原子发布状态；请求重置和回收在 worker 锁内，确保其他线程的 callback
+已返回，才允许池条目复用。新增回归要求支持 MULTI 的 context 能成功共享 SERIALIZED
+worker，防止仅因不支持 MULTI worker 又静默回退。既有并发收发、RMA 和失败隔离
+用例继续覆盖实际共享路径。progress 观测区间包含取得 worker 锁的等待，不能将其
+全部解读为网络耗时。
+
+开发侧 Rust 161 passed、4 ignored，compileall、C 严格语法检查、Linux UCX Rust
+类型检查通过。完整 Python 回归正在运行；真实 UCX 与 E2E 收益仍待验证。

@@ -28,7 +28,7 @@ typedef struct {
 // Existing TAG channels remain unchanged; no NONE-mode product fallback.
 int tq_ucx_rma_supported(void);
 // All peers created this way share one serialized RPC owner and worker.
-// Independent owners may share the worker only when it supports MULTI.
+// Independent owners share a SERIALIZED worker through a per-call mutex.
 // Bootstrap exchanges each local receive tag before connecting the endpoint.
 tq_ucx *tq_ucx_open_peer(tq_ucx *existing, const char **error);
 uint64_t tq_ucx_receive_tag(tq_ucx *channel);

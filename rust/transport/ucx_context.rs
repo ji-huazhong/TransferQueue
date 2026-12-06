@@ -18,8 +18,8 @@ struct Context {
     pid: u32,
 }
 
-// SAFETY: construction accepts only MULTI contexts and workers. Each RPC owner
-// keeps its own endpoints and state; callbacks publish completion atomically.
+// SAFETY: contexts are MULTI; C serializes worker calls with one mutex. Each RPC
+// owner keeps its own state; callbacks publish completion atomically.
 // C retains native resources until all owners and registrations have drained.
 unsafe impl Send for Context {}
 unsafe impl Sync for Context {}
@@ -151,6 +151,29 @@ impl Channel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multi_context_shares_a_worker_without_multi_worker_support() {
+        let mut error = std::ptr::null();
+        let native = NonNull::new(unsafe { tq_ucx_shared_context_open(&mut error, 0) });
+        let Some(native) = native else {
+            assert!(error.is_null(), "context initialization failed");
+            return;
+        };
+        let context = Context {
+            native,
+            pid: std::process::id(),
+        };
+        // SERIALIZED is supported even in builds lacking MULTI workers. A
+        // successful context must not silently lose its shared cache here.
+        assert_ne!(
+            unsafe { tq_ucx_shared_worker_open(native.as_ptr(), &mut error) },
+            0
+        );
+        let first = context.open_channel().unwrap();
+        let second = context.open_channel().unwrap();
+        assert_eq!(first.worker_identity(), second.worker_identity());
+    }
 
     #[test]
     fn concurrent_owners_keep_tags_and_completions_separate() {

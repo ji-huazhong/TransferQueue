@@ -9,22 +9,24 @@
 #include <stdint.h>
 #include <math.h>
 #include <stdatomic.h>
+#include <pthread.h>
 #include "ucx_trace.h"
 #include "ucx_rma.h"
 #include "ucx_control.h"
 
-// Shared resources require MULTI support from both context and worker. Each
-// serialized RPC owner retains a reference, including failed-unmap leaks.
+// Context calls require MULTI; worker calls are serialized explicitly, including
+// on UCX builds without MULTI workers. Owners retain failed-unmap references.
 typedef struct {
     ucp_context_h handle;
     ucp_worker_h worker;
+    pthread_mutex_t worker_lock;
     atomic_size_t references;
     atomic_uint_fast64_t next_tag;
     int tracing, rma;
 } tq_context;
 
 // One serialized I/O owner, possibly with several peer endpoints. It is never
-// accessed by two RPC threads at once. Independent owners may share a MULTI
+// accessed by two RPC threads at once. Independent owners may share a locked
 // worker; callbacks publish completion/error only, never mutate owner queues.
 struct tq_owner {
     tq_context *context;
@@ -75,6 +77,22 @@ static ucs_status_t request_status(void *request) {
     completion *c = request;
     return atomic_load_explicit(&c->done, memory_order_acquire) ? c->status : UCS_INPROGRESS;
 }
+static void cancel_request(tq_ucx *channel, void *request) {
+    tq_context *context = channel->owner->context;
+    pthread_mutex_lock(&context->worker_lock);
+    if (request_status(request) == UCS_INPROGRESS)
+        ucp_request_cancel(context->worker, request);
+    pthread_mutex_unlock(&context->worker_lock);
+}
+static void release_request(tq_ucx *channel, void *request) {
+    tq_context *context = channel->owner->context;
+    pthread_mutex_lock(&context->worker_lock);
+    // UCX initializes extensions only on allocation. Reset after the completing
+    // callback has returned, before another owner can reuse this pool entry.
+    request_init(request);
+    ucp_request_free(request);
+    pthread_mutex_unlock(&context->worker_lock);
+}
 static void send_done(void *request, ucs_status_t status, void *arg) {
     (void)arg;
     completion *c = request;
@@ -107,9 +125,12 @@ static void outside_progress(tq_ucx_progress *p, uint64_t begin, uint64_t end, u
 }
 static unsigned progress(tq_ucx *channel) {
     tq_ucx_progress *p = channel->progress;
-    if (!p) return ucp_worker_progress(channel->owner->worker);
-    uint64_t begin = now_ns();
-    unsigned made = ucp_worker_progress(channel->owner->worker);
+    tq_context *context = channel->owner->context;
+    uint64_t begin = p ? now_ns() : 0;
+    pthread_mutex_lock(&context->worker_lock);
+    unsigned made = ucp_worker_progress(context->worker);
+    pthread_mutex_unlock(&context->worker_lock);
+    if (!p) return made;
     uint64_t end = now_ns(), elapsed = end - begin;
     outside_progress(p, p->calls ? p->last_return : p->start, begin, p->calls ? 1 : 0);
     if (p->last && begin - p->last > p->max_gap) p->max_gap = begin - p->last;
@@ -230,6 +251,7 @@ static void *post_datatype(tq_ucx *channel, void *data, size_t count, size_t len
         goto posted;
 #endif
     }
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
     if (receiving) {
         // Retain a request even for an already matched message so wait_request
         // can validate its actual length. Callback may still run inside post.
@@ -240,6 +262,7 @@ static void *post_datatype(tq_ucx *channel, void *data, size_t count, size_t len
         params.cb.send = channel->tracing ? traced_send_done : send_done;
         request = ucp_tag_send_nbx(channel->endpoint, data, count, channel->send_tag, &params);
     }
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
 posted:
     if (t) {
         t->post_end = now_ns();
@@ -275,12 +298,13 @@ static void close_endpoint(tq_ucx *channel) {
     params.op_attr_mask = UCP_OP_ATTR_FIELD_FLAGS | UCP_OP_ATTR_FIELD_CALLBACK;
     params.flags = UCP_EP_CLOSE_FLAG_FORCE;
     params.cb.send = send_done;
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
     void *request = ucp_ep_close_nbx(endpoint, &params);
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
     if (request != NULL && !UCS_PTR_IS_ERR(request)) {
         while (request_status(request) == UCS_INPROGRESS)
             progress(channel);
-        request_init(request);
-        ucp_request_free(request);
+        release_request(channel, request);
     }
 }
 
@@ -315,8 +339,7 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
                 close_endpoint(channel);
             }
             // Cancellation must complete before the Rust buffer is released or reused.
-            if (request_status(request) == UCS_INPROGRESS)
-                ucp_request_cancel(channel->owner->worker, request);
+            cancel_request(channel, request);
             while (request_status(request) == UCS_INPROGRESS) progress(channel);
             status = request_status(request);
             if (status == UCS_ERR_CANCELED) status = UCS_ERR_TIMED_OUT;
@@ -347,9 +370,7 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
             t->kind = c->completed ? 1 : 4;
         }
     }
-    // UCX invokes request_init only on allocation, not on every pool reuse.
-    request_init(request);
-    ucp_request_free(request);
+    release_request(channel, request);
     return status;
 }
 
@@ -357,6 +378,7 @@ void tq_ucx_context_release(tq_context *context) {
     if (atomic_fetch_sub_explicit(&context->references, 1, memory_order_acq_rel) == 1) {
         if (context->worker) ucp_worker_destroy(context->worker);
         ucp_cleanup(context->handle);
+        pthread_mutex_destroy(&context->worker_lock);
         free(context);
     }
 }
@@ -364,6 +386,9 @@ void tq_ucx_context_release(tq_context *context) {
 static tq_context *open_context(const char **error, int tracing, int rma, int shared) {
     tq_context *context = calloc(1, sizeof(*context));
     if (!context) { *error = "UCX context allocation failed"; return NULL; }
+    if (pthread_mutex_init(&context->worker_lock, NULL) != 0) {
+        free(context); *error = "UCX worker mutex initialization failed"; return NULL;
+    }
     atomic_init(&context->references, 1);
     atomic_init(&context->next_tag, 0x5451);
     context->tracing = tracing;
@@ -402,17 +427,18 @@ static tq_context *open_context(const char **error, int tracing, int rma, int sh
     return context;
 fail:
     *error = ucs_status_string(status);
+    pthread_mutex_destroy(&context->worker_lock);
     free(context);
     return NULL;
 }
 
-// Called before publishing the context to other owners. An unsupported MULTI
-// worker is a private-resource fallback, not an initialization failure.
+// No worker call may overlap another owner's call, but waits/copies stay outside
+// the mutex. SERIALIZED supports thread handoff without requiring UCX MULTI.
 static int open_worker(tq_context *context, int shared, const char **error) {
     ucp_worker_params_t params;
     memset(&params, 0, sizeof(params));
     params.field_mask = UCP_WORKER_PARAM_FIELD_THREAD_MODE;
-    params.thread_mode = shared ? UCS_THREAD_MODE_MULTI : UCS_THREAD_MODE_SERIALIZED;
+    params.thread_mode = UCS_THREAD_MODE_SERIALIZED;
     ucs_status_t status = ucp_worker_create(context->handle, &params, &context->worker);
     if (status != UCS_OK) { *error = ucs_status_string(status); return 0; }
     if (shared) {
@@ -420,7 +446,7 @@ static int open_worker(tq_context *context, int shared, const char **error) {
         memset(&attr, 0, sizeof(attr));
         attr.field_mask = UCP_WORKER_ATTR_FIELD_THREAD_MODE;
         status = ucp_worker_query(context->worker, &attr);
-        if (status != UCS_OK || attr.thread_mode != UCS_THREAD_MODE_MULTI) {
+        if (status != UCS_OK || attr.thread_mode == UCS_THREAD_MODE_SINGLE) {
             ucp_worker_destroy(context->worker);
             context->worker = NULL;
             *error = status == UCS_OK ? NULL : ucs_status_string(status);
@@ -521,10 +547,15 @@ tq_ucx *tq_ucx_open_rma(const char **error, int tracing) {
 }
 
 int tq_ucx_address(tq_ucx *channel, void **address, size_t *length) {
-    return ucp_worker_get_address(channel->owner->worker, (ucp_address_t **)address, length);
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
+    int status = ucp_worker_get_address(channel->owner->worker, (ucp_address_t **)address, length);
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
+    return status;
 }
 void tq_ucx_release_address(tq_ucx *channel, void *address) {
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
     ucp_worker_release_address(channel->owner->worker, address);
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
 }
 int tq_ucx_connect(tq_ucx *channel, const void *address) {
     if (channel->owner->error != UCS_OK) return channel->owner->error;
@@ -535,7 +566,10 @@ int tq_ucx_connect(tq_ucx *channel, const void *address) {
     params.err_mode = UCP_ERR_HANDLING_MODE_PEER;
     params.err_handler.cb = peer_error;
     params.err_handler.arg = channel;
-    return ucp_ep_create(channel->owner->worker, &params, &channel->endpoint);
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
+    int status = ucp_ep_create(channel->owner->worker, &params, &channel->endpoint);
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
+    return status;
 }
 int tq_ucx_send(tq_ucx *channel, const void *data, size_t length, double timeout,
                 tq_ucx_frame *t, tq_ucx_progress *p) {
@@ -584,8 +618,7 @@ static void finish_receive(tq_ucx_receive *operation) {
 
 static void abort_receive(tq_ucx_receive *operation, ucs_status_t error) {
     fail_owner(operation->channel, error);
-    if (request_status(operation->request) == UCS_INPROGRESS)
-        ucp_request_cancel(operation->channel->owner->worker, operation->request);
+    cancel_request(operation->channel, operation->request);
     while (request_status(operation->request) == UCS_INPROGRESS)
         progress(operation->channel);
     finish_receive(operation);
@@ -722,8 +755,7 @@ static int transfer_frames(tq_ucx *channel, const tq_buffer *buffers, size_t cou
     // All submitted operations must finish before Rust can release any buffer.
     // Cancel the remaining requests together, then drain and free each one.
     for (size_t i = 0; i < posted; ++i) {
-        if (requests[i] != NULL && request_status(requests[i]) == UCS_INPROGRESS)
-            ucp_request_cancel(channel->owner->worker, requests[i]);
+        if (requests[i] != NULL) cancel_request(channel, requests[i]);
     }
     for (size_t i = 0; i < posted; ++i) {
         if (requests[i] != NULL) {
@@ -827,7 +859,9 @@ int tq_ucx_remote_unpack(tq_ucx *channel, const void *key, uint64_t address,
     if (!channel->endpoint) return UCS_ERR_NOT_CONNECTED;
     tq_remote_region *value = calloc(1, sizeof(*value));
     if (!value) return UCS_ERR_NO_MEMORY;
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
     ucs_status_t status = ucp_ep_rkey_unpack(channel->endpoint, key, &value->key);
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
     if (status != UCS_OK) { free(value); return status; }
     value->channel = channel; value->address = address; value->length = length;
     *remote = value;
@@ -836,7 +870,9 @@ int tq_ucx_remote_unpack(tq_ucx *channel, const void *key, uint64_t address,
 
 void tq_ucx_remote_release(tq_remote_region *remote) {
     if (!remote) return;
+    pthread_mutex_lock(&remote->channel->owner->context->worker_lock);
     ucp_rkey_destroy(remote->key);
+    pthread_mutex_unlock(&remote->channel->owner->context->worker_lock);
     free(remote);
 }
 
@@ -975,9 +1011,11 @@ static void *post_read(tq_ucx *channel, const tq_ucx_read *read, tq_ucx_frame *t
     params.cb.send = channel->tracing ? traced_send_done : send_done;
     params.memh = read->local->memh;
     if (trace) trace->start = now_ns();
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
     void *request = ucp_get_nbx(read->remote->channel->endpoint, read->target, read->length,
                                read->remote->address + read->source_offset,
                                read->remote->key, &params);
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
     if (trace) {
         trace->post_end = now_ns();
         if (UCS_PTR_IS_ERR(request)) {
@@ -1003,8 +1041,7 @@ static void release_read(tq_ucx *channel, void *request, size_t length,
         trace->kind = 4; // polling observes completion, without a callback timestamp
     }
     if (trace) { trace->actual = status == UCS_OK ? length : 0; trace->status = status; }
-    request_init(request);
-    ucp_request_free(request);
+    release_request(channel, request);
 }
 #endif
 

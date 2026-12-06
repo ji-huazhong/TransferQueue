@@ -141,8 +141,8 @@ pub struct Connection {
     rma_budget: Option<rma::Budget>,
     read_snapshots: Option<crate::read_snapshot::Session>,
 }
-// A connection has exclusive Rust ownership. Private workers are SERIALIZED;
-// shared workers are MULTI and callbacks publish only atomic completion/error.
+// A connection has exclusive Rust ownership. C serializes worker API calls;
+// shared-worker callbacks publish only atomic completion/error.
 unsafe impl Send for Connection {}
 
 // Own native resources before TCP exists, including the failed-connect path.
