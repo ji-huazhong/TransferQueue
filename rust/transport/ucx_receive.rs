@@ -58,6 +58,9 @@ impl CachedReceive {
         bytes.try_reserve_exact(total).map_err(|e| e.to_string())?;
         allocation.finish(0);
         let mut offset = 0;
+        let deadline = Instant::now()
+            .checked_add(timeout)
+            .ok_or("receive deadline overflow")?;
         for (index, &length) in lengths.iter().enumerate() {
             let buffer = if index == 0 {
                 Buffer {
@@ -69,13 +72,17 @@ impl CachedReceive {
                 self.region.bytes_mut()?;
                 self.region.send_buffer(0..length)?
             };
+            let remaining = deadline
+                .checked_duration_since(Instant::now())
+                .filter(|time| !time.is_zero())
+                .ok_or("UCX receive window timeout")?;
             let mut diagnostic = TransferTrace::new(1);
             let status = unsafe {
                 tq_ucx_recvv(
                     channel.as_ptr(),
                     &buffer,
                     1,
-                    timeout.as_secs_f64(),
+                    remaining.as_secs_f64(),
                     diagnostic.frames_ptr(),
                     diagnostic.progress_ptr(),
                 )
