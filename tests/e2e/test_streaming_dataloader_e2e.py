@@ -32,7 +32,7 @@ from transfer_queue.dataloader.streaming_dataset import StreamingDataset, defaul
 @pytest.fixture(scope="module")
 def tq_system():
     """Run the rank-aware loader against two SimpleStorage units."""
-    if os.environ.get("TQ_CONTROLLER_BACKEND") == "rust":
+    if os.environ.get("TQ_RUST_BACKEND") == "1":
         pytest.skip("RankAwareSampler requires the Python controller")
     owns_ray = not ray.is_initialized()
     if owns_ray:

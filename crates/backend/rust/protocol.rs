@@ -220,7 +220,7 @@ impl Field {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct Request {
     pub version: u32,
     pub op: String,
@@ -233,6 +233,9 @@ pub struct Request {
     pub select_fields: Option<Vec<String>>,
     pub tags: Option<Vec<Value>>,
     pub callback: Option<Value>,
+    pub held: Option<std::collections::BTreeMap<String, Vec<bool>>>,
+    pub path: Option<String>,
+    pub capacity: Option<usize>,
     pub parser_args: Option<Vec<Value>>,
     #[serde(default = "default_finalize")]
     pub finalize: bool,

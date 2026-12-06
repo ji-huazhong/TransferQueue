@@ -5,9 +5,9 @@
 use crate::{
     Result,
     buffers::{BufferPool, Frame},
-    storage_index::StorageIndex,
     protocol::{self, Packet, Request, Response, ResponsePacket},
     simple_storage::{ColumnReadLease, SimpleStorage, StorageUsage},
+    storage_index::StorageIndex,
 };
 use rmpv::Value;
 use std::{
@@ -75,6 +75,9 @@ impl PreparedReply {
     }
 }
 
+mod checkpoint;
+mod metrics;
+
 #[derive(Default)]
 struct Partition {
     storage_index: StorageIndex,
@@ -84,6 +87,8 @@ struct Partition {
 #[derive(Default)]
 pub struct Service {
     partitions: RwLock<BTreeMap<String, Arc<RwLock<Partition>>>>,
+    capacity: RwLock<Option<usize>>,
+    metrics: std::sync::Mutex<metrics::Metrics>,
     pub(crate) read_snapshots: Arc<crate::read_snapshot::Registry>,
     #[cfg(test)]
     pub(crate) column_groups: std::sync::OnceLock<bounded_column_put_probe::wire::Registry>,
@@ -112,6 +117,10 @@ impl Service {
         }
         Ok(protocol::map([
             ("partitions".into(), partitions.len().into()),
+            (
+                "requests".into(),
+                self.metrics.lock().map_err(|e| e.to_string())?.snapshot(),
+            ),
             ("keys".into(), keys.into()),
             (
                 "active_read_snapshots".into(),
@@ -140,6 +149,7 @@ impl Service {
         packet: ResponsePacket,
         buffers: Option<&BufferPool>,
     ) -> ResponsePacket {
+        let request_metrics = self.request_metrics(&packet);
         let _context = packet
             .first()
             .and_then(|header| crate::trace::packet_context(header))
@@ -151,6 +161,7 @@ impl Service {
         let result = self
             .prepare_frames(packet)
             .and_then(|reply| reply.into_frames(buffers));
+        request_metrics.finish(&result);
         handling.finish(i32::from(result.is_err()));
         match result {
             Ok(packet) => packet,
@@ -202,6 +213,41 @@ impl Service {
     }
 
     fn dispatch(&self, mut request: Request, mut payload: ResponsePacket) -> Result<PreparedReply> {
+        match request.op.as_str() {
+            "configure" => {
+                if !self
+                    .partitions
+                    .read()
+                    .map_err(|e| e.to_string())?
+                    .is_empty()
+                {
+                    return Err("storage capacity must be configured before the first write".into());
+                }
+                *self.capacity.write().map_err(|e| e.to_string())? = request.capacity;
+                return Ok(protocol::reply(Response::default(), vec![]).into());
+            }
+            "save" | "load" => {
+                let path = request
+                    .path
+                    .as_deref()
+                    .ok_or("checkpoint path is required")?;
+                let capacity = if request.op == "save" {
+                    self.save_checkpoint(path)?;
+                    *self.capacity.read().map_err(|e| e.to_string())?
+                } else {
+                    self.load_checkpoint(path)?
+                };
+                return Ok(protocol::reply(
+                    Response {
+                        data: capacity.map_or(Value::Nil, Value::from),
+                        ..Default::default()
+                    },
+                    vec![],
+                )
+                .into());
+            }
+            _ => {}
+        }
         if request.op == "stats" {
             return Ok(protocol::reply(
                 Response {
@@ -263,6 +309,15 @@ impl Service {
             .get(&request.partition)
             .cloned();
         if matches!(request.op.as_str(), "put" | "update") {
+            if let Some(held) = &request.held
+                && (held.len() != request.fields.len()
+                    || request.fields.iter().any(|field| {
+                        held.get(&field.name)
+                            .is_none_or(|rows| rows.len() != request.keys.len())
+                    }))
+            {
+                return Err("held must describe every update field and row".into());
+            }
             SimpleStorage::validate(&request, &payload)?;
             StorageIndex::default().validate_put(&request)?;
             if request.op == "put" && request.callback.is_some() {
@@ -294,6 +349,17 @@ impl Service {
                 .map_err(|e| e.to_string())?;
             lock_wait.finish(0);
             let _lock_hold = crate::trace::Span::new("server.write_lock_hold", 0);
+            if let Some(capacity) = *self.capacity.read().map_err(|e| e.to_string())? {
+                let added = request
+                    .keys
+                    .iter()
+                    .filter(|key| !state.storage_index.rows.contains_key(*key))
+                    .collect::<BTreeSet<_>>()
+                    .len();
+                if state.storage_index.rows.len().saturating_add(added) > capacity {
+                    return Err("Storage capacity exceeded".into());
+                }
+            }
             if request.op == "update" {
                 let Some(Value::Binary(callback)) = &request.callback else {
                     return Err("update requires a serialized merge callback".into());
@@ -306,23 +372,37 @@ impl Service {
                     let rows: Vec<_> = request
                         .keys
                         .iter()
-                        .map(|key| {
-                            state
+                        .enumerate()
+                        .map(|(position, key)| {
+                            let row = state
                                 .storage_index
                                 .rows
                                 .get(key)
-                                .filter(|row| row.fields.contains(&field.name))
+                                .filter(|row| row.fields.contains(&field.name));
+                            match request
+                                .held
+                                .as_ref()
+                                .map(|held| held[&field.name][position])
+                            {
+                                Some(false) => Ok(None),
+                                Some(true) if row.is_none() => Err(format!(
+                                    "held field does not exist: {} at {key}",
+                                    field.name
+                                )),
+                                _ => Ok(row),
+                            }
                         })
-                        .collect();
+                        .collect::<Result<_>>()?;
                     let ids: Vec<_> = rows
                         .iter()
                         .filter_map(|row| row.map(|row| row.id))
                         .collect();
                     held.push(rows.iter().map(|row| row.is_some()).collect());
-                    let (kind, dtype) = state
-                        .storage_index
-                        .schema
-                        .get(&field.name)
+                    let (kind, dtype) = rows
+                        .iter()
+                        .flatten()
+                        .next()
+                        .and_then(|row| row.schema.get(&field.name))
                         .map(|(kind, dtype)| (kind.as_str(), dtype.as_str()))
                         .unwrap_or((&field.kind, &field.dtype));
                     let (layout, bytes) =
@@ -366,6 +446,7 @@ impl Service {
                         .map(|key| state.storage_index.rows[key].tags.clone())
                         .collect(),
                     data: protocol::strings(names),
+                    fields: request.fields.clone(),
                     ..Default::default()
                 },
                 vec![],
@@ -401,6 +482,7 @@ impl Service {
                         let row = state.storage_index.rows.get_mut(key).unwrap();
                         for field in fields {
                             row.fields.remove(field);
+                            row.schema.remove(field);
                             row.unfinalized.remove(field);
                         }
                     } else {
@@ -408,16 +490,6 @@ impl Service {
                     }
                 }
             }
-            let remaining: BTreeSet<_> = state
-                .storage_index
-                .rows
-                .values()
-                .flat_map(|row| row.fields.iter().cloned())
-                .collect();
-            state
-                .storage_index
-                .schema
-                .retain(|name, _| remaining.contains(name));
             return Ok(protocol::reply(Response::default(), vec![]).into());
         }
         let lock_wait = crate::trace::Span::new("server.read_lock_wait", 0);
@@ -454,6 +526,45 @@ impl Service {
             })
             .collect::<Result<Vec<_>>>()?;
         lookup.finish(0);
+        if request.op == "get_rows" {
+            let names = request
+                .select_fields
+                .as_ref()
+                .ok_or("get_rows requires fields")?;
+            let mut remaining = protocol::MAX_BYTES;
+            let mut snapshots = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let mut columns = Vec::with_capacity(names.len());
+                for name in names {
+                    let (kind, dtype) = row
+                        .schema
+                        .get(name)
+                        .ok_or_else(|| format!("field does not exist: {name}"))?;
+                    if row.unfinalized.contains(name) {
+                        return Err(format!("field does not exist: {name}"));
+                    }
+                    let column =
+                        state
+                            .storage
+                            .read_lease(&[row.id], name, kind, dtype, remaining)?;
+                    remaining -= column.payload_bytes;
+                    columns.push(column);
+                }
+                snapshots.push(columns);
+            }
+            drop(state);
+            lock_hold.finish(0);
+            let payload = crate::python::read_rows(&request, snapshots)?;
+            let packet = protocol::reply(
+                Response {
+                    keys: request.keys,
+                    ..Default::default()
+                },
+                vec![payload.into()],
+            );
+            protocol::validate_packet(&packet)?;
+            return Ok(packet.into());
+        }
         match request.op.as_str() {
             "describe" => Ok(protocol::reply(
                 Response {
@@ -517,7 +628,11 @@ impl Service {
                     {
                         return Err(format!("field does not exist: {name}"));
                     }
-                    let (kind, dtype) = &state.storage_index.schema[&name];
+                    let schema = &rows[0].schema[&name];
+                    let (kind, dtype) = schema;
+                    if rows.iter().any(|row| row.schema.get(&name) != Some(schema)) {
+                        return Err(format!("incompatible row types for field {name}"));
+                    }
                     if request.op == "layout" {
                         response
                             .fields

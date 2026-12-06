@@ -11,21 +11,17 @@ pub struct Row {
     pub fields: BTreeSet<String>,
     pub unfinalized: BTreeSet<String>,
     pub tags: Value,
+    pub schema: BTreeMap<String, (String, String)>,
 }
 
 #[derive(Default)]
 pub struct StorageIndex {
     pub rows: BTreeMap<String, Row>,
-    pub schema: BTreeMap<String, (String, String)>,
     next_id: u64,
 }
 
 impl StorageIndex {
     pub fn validate_put(&self, request: &Request) -> Result<()> {
-        let unique: BTreeSet<_> = request.keys.iter().collect();
-        if unique.len() != request.keys.len() {
-            return Err("duplicate keys".into());
-        }
         if request.fields.is_empty() && request.tags.is_none() {
             return Err("put requires fields or tags".into());
         }
@@ -39,22 +35,11 @@ impl StorageIndex {
             if !names.insert(&field.name) || field.name.is_empty() {
                 return Err("duplicate or empty field name".into());
             }
-            if let Some((kind, dtype)) = self.schema.get(&field.name)
-                && (kind != &field.kind || dtype != &field.dtype)
-            {
-                return Err(format!("schema conflict for {}", field.name));
-            }
         }
         Ok(())
     }
 
     pub fn publish(&mut self, request: &Request) -> Vec<u64> {
-        for field in &request.fields {
-            self.schema.insert(
-                field.name.clone(),
-                (field.kind.clone(), field.dtype.clone()),
-            );
-        }
         request
             .keys
             .iter()
@@ -68,11 +53,16 @@ impl StorageIndex {
                         fields: BTreeSet::new(),
                         unfinalized: BTreeSet::new(),
                         tags: Value::Map(vec![]),
+                        schema: BTreeMap::new(),
                     }
                 });
                 row.fields
                     .extend(request.fields.iter().map(|f| f.name.clone()));
                 for field in &request.fields {
+                    row.schema.insert(
+                        field.name.clone(),
+                        (field.kind.clone(), field.dtype.clone()),
+                    );
                     if request.finalize {
                         row.unfinalized.remove(&field.name);
                     } else {

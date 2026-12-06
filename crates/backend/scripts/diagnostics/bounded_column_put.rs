@@ -367,7 +367,7 @@ fn shared_capacity_is_charged_once_and_cancellation_releases_frames_before_credi
 }
 
 #[test]
-fn schema_conflict_at_commit_is_revalidated_without_partial_publication() {
+fn storage_replacement_publishes_its_schema_with_all_columns() {
     let original = request(&[vec![2; 2], vec![2; 2]]);
     let layout = Layout::new(original.clone(), 8, 4).unwrap();
     let budget = Budget::new(8, 1, 1.0).unwrap();
@@ -380,22 +380,22 @@ fn schema_conflict_at_commit_is_revalidated_without_partial_publication() {
     service
         .dispatch(conflicting, vec![vec![1; 4].into(), vec![2; 4].into()])
         .unwrap();
-    assert!(group.commit(&service).is_err());
+    group.commit(&service).unwrap();
     let packet = read(&service, &original).into_frames(None).unwrap();
-    assert_eq!(&*packet[1], &[1; 4]);
-    assert_eq!(&*packet[2], &[2; 4]);
+    assert_eq!(&*packet[1], &[7; 4]);
+    assert_eq!(&*packet[2], &[8; 4]);
     assert_eq!(budget.usage().unwrap(), (0, 0));
 }
 
 #[test]
-fn callbacks_invalid_sizes_and_duplicate_keys_fail_before_reserving() {
+fn callbacks_invalid_sizes_and_duplicate_fields_fail_before_reserving() {
     let mut original = request(&[vec![2; 2], vec![2; 2]]);
     assert!(Layout::new(original.clone(), 3, 4).is_err());
     assert!(Layout::new(original.clone(), 8, 1).is_err());
     original.callback = Some(Value::Binary(vec![]));
     assert!(Layout::new(original.clone(), 8, 4).is_err());
     original.callback = None;
-    original.keys[1] = original.keys[0].clone();
+    original.fields[1].name = original.fields[0].name.clone();
     assert!(Layout::new(original, 8, 4).is_err());
 }
 

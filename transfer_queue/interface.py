@@ -94,7 +94,8 @@ def _initialize_client(conf: DictConfig) -> TransferQueueClient:
             client_id=f"TransferQueueClient_{os.getpid()}", controller_info=conf.controller.zmq_info
         )
         backend_name = conf.backend.storage_backend
-        _TQ_CLIENT.initialize_storage_manager(manager_type=backend_name, config=conf.backend[backend_name])
+        config = OmegaConf.merge(conf.backend[backend_name], {"rust_backend": conf.rust_backend})
+        _TQ_CLIENT.initialize_storage_manager(manager_type=backend_name, config=config)
     return _TQ_CLIENT
 
 
@@ -180,44 +181,52 @@ def init(conf: DictConfig | None = None) -> DictConfig | None:
     final_conf = OmegaConf.merge(final_conf, default_conf)
     if conf:
         final_conf = OmegaConf.merge(final_conf, conf)
-    if env_controller_backend := os.environ.get("TQ_CONTROLLER_BACKEND"):
-        final_conf.controller.backend = env_controller_backend
+    if "backend" in final_conf.controller or "TQ_CONTROLLER_BACKEND" in os.environ:
+        raise ValueError(
+            "Use rust_backend or TQ_RUST_BACKEND=0/1; controller.backend and TQ_CONTROLLER_BACKEND were removed"
+        )
+    if "TQ_RUST_BACKEND" in os.environ:
+        value = os.environ["TQ_RUST_BACKEND"]
+        if value not in ("0", "1"):
+            raise ValueError("TQ_RUST_BACKEND must be 0 or 1")
+        final_conf.rust_backend = value == "1"
+    if type(final_conf.rust_backend) is not bool:
+        raise ValueError("rust_backend must be a boolean")
+    if final_conf.rust_backend:
+        from transfer_queue import _rust
+
+        if final_conf.backend.storage_backend != "SimpleStorage":
+            raise ValueError("rust_backend requires SimpleStorage")
+        if final_conf.backend.SimpleStorage.ssd_offload.enabled:
+            raise ValueError("rust_backend does not support SSD offload")
+        if final_conf.backend.SimpleStorage.transport not in _rust.available_backends():
+            raise ValueError("The requested native transport is unavailable in this Rust build")
     # TODO(0.2.1): Remove with `controller.polling_mode` deprecation above.
     if has_legacy_polling_mode:
         with open_dict(final_conf.controller):
             del final_conf.controller["polling_mode"]
 
-    controller_backend = final_conf.controller.backend
     controller_cls: Any
     sampler: Any = final_conf.controller.sampler
-    if controller_backend == "python":
-        # TODO(hz): support load custom sampler class from external module.
-        try:
-            if isinstance(sampler, BaseSampler):
-                # user pass a pre-initialized sampler instance
-                sampler = sampler
-            elif isinstance(sampler, type) and issubclass(sampler, BaseSampler):
-                # user pass a sampler class
-                sampler = sampler()
-            elif isinstance(sampler, str):
-                # user pass a sampler name str
-                # try to convert as sampler class
-                sampler = globals()[final_conf.controller.sampler]
-        except KeyError:
-            raise ValueError(f"Could not find sampler {final_conf.controller.sampler}") from None
-        controller_cls = TransferQueueController
-    elif controller_backend == "rust":
+    if final_conf.rust_backend:
+        from transfer_queue.rust.controller import RustControllerActor
+
         if sampler is not None:
             logger.warning(
                 f"Rust Controller does not support custom sampler configuration (got {sampler!r}); "
                 "using the built-in default FIFO sampling instead."
             )
         sampler = None
-        from transfer_queue.rust.controller import RustControllerActor
-
         controller_cls = RustControllerActor
     else:
-        raise ValueError(f"Unknown controller.backend {controller_backend!r}; expected 'python' or 'rust'")
+        if isinstance(sampler, str):
+            try:
+                sampler = globals()[sampler]
+            except KeyError:
+                raise ValueError(f"Could not find sampler {sampler}") from None
+        if not (isinstance(sampler, BaseSampler) or isinstance(sampler, type) and issubclass(sampler, BaseSampler)):
+            raise TypeError("sampler must be an instance or subclass of BaseSampler")
+        controller_cls = TransferQueueController
     lock_settings = _lock_settings()
 
     try:
@@ -1519,9 +1528,9 @@ def save_checkpoint(
 
     try:
         client = _maybe_create_tq_client()
-        controller_backend = ray.get(_TQ_CONTROLLER.get_config.remote()).controller.backend
+        rust = ray.get(_TQ_CONTROLLER.get_config.remote()).rust_backend
 
-        controller_file = _RUST_CONTROLLER_FILE if controller_backend == "rust" else _CONTROLLER_FILE
+        controller_file = _RUST_CONTROLLER_FILE if rust else _CONTROLLER_FILE
         controller_path = tmp_dir / controller_file
         client.save_controller_checkpoint(str(controller_path))
         logger.info("Controller state saved.")
@@ -1615,9 +1624,8 @@ def load_checkpoint(
 
     client = _maybe_create_tq_client()
     conf = ray.get(_TQ_CONTROLLER.get_config.remote())
-    controller_backend = conf.controller.backend
-
-    rust = controller_backend == "rust"
+    rust = conf.rust_backend
+    controller_backend = "rust" if rust else "python"
     controller_file = _RUST_CONTROLLER_FILE if rust else _CONTROLLER_FILE
     controller_path = checkpoint_dir / controller_file
     if not controller_path.exists():

@@ -139,6 +139,7 @@ impl ReadBatch {
             compact_fields: true,
             read_lease: None,
             trace: None,
+            ..Default::default()
         };
         let layout = trace::Span::new("batch_read.layout", 0);
         let mut lease = None;

@@ -238,12 +238,18 @@ Prebuilt Linux (`x86_64` and `aarch64`) wheels bundle the compiled Rust Controll
    pip install .
    ```
 
-3. Enable the Rust Controller (uses built-in FIFO sampling; custom `controller.sampler` is not yet supported):
+3. Enable the complete Rust backend (controller and native SimpleStorage):
    ```python
    import transfer_queue as tq
 
-   tq.init({"controller": {"backend": "rust"}})
+   tq.init({"rust_backend": True})
    ```
+
+   `TQ_RUST_BACKEND=1` enables the same backend; `0` selects Python and overrides
+   the configuration. The Rust controller retains its existing FIFO behavior
+   and warns that custom `controller.sampler` settings are ignored.
+   The former controller-only selectors have been removed. See
+   [Rust backend](docs/rust_backend.md) for builds, transport selection and validation.
 
 ### Build wheel package from source code
 

@@ -197,6 +197,13 @@ class StorageUnitData:
         return len(self._active_keys)
 
     @property
+    def field_count(self) -> int:
+        return len(self.field_data)
+
+    def request_stats(self) -> dict:
+        return {}
+
+    @property
     def ssd_offload_enabled(self) -> bool:
         """Whether this storage data offloads values to SSD."""
         return False
@@ -939,7 +946,11 @@ class SimpleStorageUnit:
         self.storage_data: StorageUnitData
 
         ssd_config = config.get("ssd_offload")
-        if ssd_config is not None and ssd_config.get("enabled", False):
+        if config.get("rust_backend", False):
+            from transfer_queue.rust.storage import NativeStorageData
+
+            self.storage_data = NativeStorageData(self.storage_unit_size, config)
+        elif ssd_config is not None and ssd_config.get("enabled", False):
             ssd_path = ssd_config.get("path")
             if not ssd_path:
                 raise ValueError("SimpleStorage SSD offload requires backend.SimpleStorage.ssd_offload.path")
@@ -982,6 +993,8 @@ class SimpleStorageUnit:
             # The finalizer retains the transfer, so its handler must not retain this unit.
             handle=partial(type(self)._handle_payload, weakref.proxy(self)),
         )
+        if config.get("rust_backend", False):
+            self.payload_peer_info = self.storage_data.peer_info
         self._start_process_put_get()
 
         # Register finalizer for graceful cleanup when garbage collected
@@ -1371,6 +1384,16 @@ class SimpleStorageUnit:
             process_rss = 0
 
         with self._storage_lock:
+            native_stats = self.storage_data.request_stats()
+            if self._metrics is not None:
+                for operation, stats in native_stats.items():
+                    self._metrics.request_total.labels(op_type=operation)._value.set(stats["count"])
+                    self._metrics.request_errors_total.labels(op_type=operation)._value.set(stats["errors"])
+                    self._metrics.request_samples_total.labels(op_type=operation)._value.set(stats["samples"])
+                    histogram = self._metrics.request_duration.labels(op_type=operation)
+                    histogram._sum.set(stats["seconds"])
+                    for bucket, count in zip(histogram._buckets, stats["buckets"], strict=True):
+                        bucket.set(count)
             metrics = {
                 "storage_unit_id": self.storage_unit_id,
                 "capacity": self.storage_unit_size,
@@ -1381,8 +1404,11 @@ class SimpleStorageUnit:
                 "ssd_active_bytes": self.storage_data.ssd_active_bytes,
                 "ssd_fallback_values_total": self.storage_data.ssd_fallback_values_total,
                 # Counted on arrival; op_stats below only advances on completion.
-                "requests_arrived": self._requests_arrived,
-                "arrivals_by_op": dict(self._arrivals_by_op),
+                "requests_arrived": self._requests_arrived + sum(stats["count"] for stats in native_stats.values()),
+                "arrivals_by_op": {
+                    **self._arrivals_by_op,
+                    **{name: stats["count"] for name, stats in native_stats.items()},
+                },
             }
         if self._accept_probe is not None:
             stats = self._accept_probe.stats
@@ -1443,7 +1469,8 @@ class SimpleStorageUnit:
             with open(path, "wb") as f:
                 for index in sorted(fields_by_index):
                     # Reused global indexes can retain fields no longer present in metadata.
-                    fields = {name: self.storage_data.field_data[name][index] for name in fields_by_index[index]}
+                    values = self.storage_data.get_data(fields_by_index[index], [index])
+                    fields = {name: rows[0] for name, rows in values.items()}
                     # Controller metadata can trail the stored values, so report what each
                     # row actually holds; only type metadata leaves the unit.
                     row_schema[index] = {
@@ -1505,7 +1532,7 @@ class SimpleStorageUnit:
             previous_key_count = self.storage_data.active_key_count
             checkpoint_size = self.storage_data.load_checkpoint(path)
             active_key_count = self.storage_data.active_key_count
-            field_count = len(self.storage_data.field_data)
+            field_count = self.storage_data.field_count
 
         if checkpoint_size != self.storage_unit_size:
             logger.warning(

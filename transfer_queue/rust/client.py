@@ -76,15 +76,15 @@ def _plain(value):
         return [_plain(v) for v in value]
     if type(value) is dict and all(type(k) is str for k in value):
         return {k: _plain(v) for k, v in value.items()}
-    raise ValueError("metadata and object values must use native MessagePack types")
+    return msgpack.ExtType(42, cloudpickle.dumps(value))
 
 
-def _parser_arg(value):
-    if isinstance(value, (list, tuple)):
-        return [_parser_arg(item) for item in value]
-    if isinstance(value, dict):
-        return {key: _parser_arg(item) for key, item in value.items()}
-    return value
+def _unpack_object(value):
+    return msgpack.unpackb(
+        value,
+        raw=False,
+        ext_hook=lambda code, data: cloudpickle.loads(data) if code == 42 else msgpack.ExtType(code, data),
+    )
 
 
 def _tensor_bytes(tensor):
@@ -121,14 +121,17 @@ def _packed_jagged(column, count):
     if not values.is_contiguous():
         return None
     offsets = column.offsets().tolist()
-    if (len(offsets) != count + 1 or offsets[0] != 0 or offsets[-1] != values.shape[0]
-            or any(a > b for a, b in zip(offsets, offsets[1:]))):
+    if (
+        len(offsets) != count + 1
+        or offsets[0] != 0
+        or offsets[-1] != values.shape[0]
+        or any(a > b for a, b in zip(offsets, offsets[1:], strict=False))
+    ):
         return None
     tail = list(values.shape[1:])
     stride = prod(tail) * values.element_size()
-    lengths = [b - a for a, b in zip(offsets, offsets[1:])]
-    layout = dict(format="jagged", lengths=lengths, tail=tail,
-                  sizes=[length * stride for length in lengths])
+    lengths = [b - a for a, b in zip(offsets, offsets[1:], strict=False)]
+    layout = dict(format="jagged", lengths=lengths, tail=tail, sizes=[length * stride for length in lengths])
     return layout, _VariableColumn(_tensor_view(values), [offset * stride for offset in offsets])
 
 
@@ -150,8 +153,14 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
             if not column.is_nested:
                 row_bytes = column.numel() * column.element_size() // count
                 if compact:
-                    schema.append(dict(name=name, kind=kind, dtype=dtype,
-                                       layout=dict(format="dense", shape=list(column.shape[1:]), size=row_bytes)))
+                    schema.append(
+                        dict(
+                            name=name,
+                            kind=kind,
+                            dtype=dtype,
+                            layout=dict(format="dense", shape=list(column.shape[1:]), size=row_bytes),
+                        )
+                    )
                     columns.append(_tensor_view(column))
                     continue
                 schema.append(
@@ -166,9 +175,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                 # Borrow one byte view for the whole contiguous column. Each
                 # chunk only slices it; Rust still owns the per-shard snapshot
                 # before network waits. Keep strided normalization chunk-bound.
-                columns.append(
-                    _DenseColumn(_tensor_view(column), row_bytes) if column.is_contiguous() else column
-                )
+                columns.append(_DenseColumn(_tensor_view(column), row_bytes) if column.is_contiguous() else column)
                 continue
             with tracing.stage("python.prepare.nested_metadata"):
                 packed = _packed_jagged(column, count)
@@ -180,8 +187,9 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                         # Avoid creating one temporary Python shape list per row.
                         field["layout"] = layout
                     else:
-                        field.update(shapes=[[length, *layout["tail"]] for length in layout["lengths"]],
-                                     sizes=layout["sizes"])
+                        field.update(
+                            shapes=[[length, *layout["tail"]] for length in layout["lengths"]], sizes=layout["sizes"]
+                        )
                     schema.append(field)
                     columns.append(encoded)
                     continue
@@ -198,8 +206,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                     encoded = _rust._StringColumn(values)
                     sizes = encoded.sizes()
                     scope.set_bytes(sum(sizes))
-                    schema.append(dict(name=name, kind=kind, dtype=dtype,
-                                       shapes=[()] * len(sizes), sizes=sizes))
+                    schema.append(dict(name=name, kind=kind, dtype=dtype, shapes=[()] * len(sizes), sizes=sizes))
                     columns.append(encoded)
                     continue
                 encoded = [msgpack.packb(_plain(value), use_bin_type=True) for value in values]
@@ -348,7 +355,7 @@ def _decode_fields(schema, payload, count, native=None):
                 raw = blob[offset : offset + size]
                 offset += size
                 if field["kind"] == "object":
-                    rows.append(msgpack.unpackb(raw, raw=False))
+                    rows.append(_unpack_object(raw))
                 else:
                     dtype = getattr(torch, field["dtype"])
                     rows.append(
@@ -385,8 +392,13 @@ def _decode_packed_jagged(field, blob):
 def _decode_jagged_layout(field, blob, count):
     layout = field["layout"]
     tail, lengths, sizes = layout["tail"], layout["lengths"], layout["sizes"]
-    if (field["kind"] != "tensor" or len(tail) >= 32 or len(lengths) != count or len(sizes) != count
-            or any(type(n) is not int or n < 0 for values in (tail, lengths, sizes) for n in values)):
+    if (
+        field["kind"] != "tensor"
+        or len(tail) >= 32
+        or len(lengths) != count
+        or len(sizes) != count
+        or any(type(n) is not int or n < 0 for values in (tail, lengths, sizes) for n in values)
+    ):
         raise RuntimeError("invalid payload layout in server response")
     dtype = getattr(torch, field["dtype"])
     stride = prod(tail) * torch.empty((), dtype=dtype).element_size()
@@ -396,8 +408,7 @@ def _decode_jagged_layout(field, blob, count):
     # behavior even when a caller provides the alternative compact encoding.
     if lengths and all(length == lengths[0] for length in lengths):
         shape = [count, lengths[0], *tail]
-        return (torch.from_numpy(blob).view(dtype).reshape(shape) if len(blob)
-                else torch.empty(shape, dtype=dtype))
+        return torch.from_numpy(blob).view(dtype).reshape(shape) if len(blob) else torch.empty(shape, dtype=dtype)
     return _jagged_tensor(blob, dtype, tail, lengths)
 
 
@@ -407,8 +418,11 @@ def _jagged_tensor(blob, dtype, tail, lengths):
     offsets = [0]
     for length in lengths:
         offsets.append(offsets[-1] + length)
-    values = (torch.from_numpy(blob).view(dtype).reshape(offsets[-1], *tail) if len(blob)
-              else torch.empty((offsets[-1], *tail), dtype=dtype))
+    values = (
+        torch.from_numpy(blob).view(dtype).reshape(offsets[-1], *tail)
+        if len(blob)
+        else torch.empty((offsets[-1], *tail), dtype=dtype)
+    )
     return torch.nested.nested_tensor_from_jagged(values, torch.tensor(offsets, dtype=torch.int64))
 
 
@@ -416,9 +430,19 @@ class Client:
     """Concurrent native client backed by bounded, persistent RPC workers."""
 
     def __init__(
-        self, endpoint, backend="zmq", concurrency=8, timeout=5.0, chunk_bytes=64 * 1024**2,
-        *, pipeline_depth=None, inflight_bytes=None, connection_budget=None, copy_concurrency=None,
-        cache_bytes=None, connection_mode="lazy",
+        self,
+        endpoint,
+        backend="zmq",
+        concurrency=8,
+        timeout=5.0,
+        chunk_bytes=64 * 1024**2,
+        *,
+        pipeline_depth=None,
+        inflight_bytes=None,
+        connection_budget=None,
+        copy_concurrency=None,
+        cache_bytes=None,
+        connection_mode="lazy",
     ):
         started = perf_counter()
         if connection_mode not in ("lazy", "ready"):
@@ -435,7 +459,10 @@ class Client:
             connection_budget = max(len(endpoints), concurrency)
         connections = concurrency
         if connection_budget is not None:
-            if type(connection_budget) is not int or not len(endpoints) <= connection_budget <= len(endpoints) * concurrency:
+            if (
+                type(connection_budget) is not int
+                or not len(endpoints) <= connection_budget <= len(endpoints) * concurrency
+            ):
                 raise ValueError("connection_budget must be an integer in endpoint_count..endpoint_count*concurrency")
             # Cover every endpoint without multiplying UCX contexts/workers by
             # the number of chunks. Additional chunks queue on persistent pools.
@@ -450,8 +477,7 @@ class Client:
         enabled = backend == "ucx" or pipeline_depth is not None or inflight_bytes is not None
         if pipeline_depth is None:
             pipeline_depth = (
-                min(concurrency, max(1, _rust.available_parallelism() // len(endpoints)))
-                if backend == "ucx" else 1
+                min(concurrency, max(1, _rust.available_parallelism() // len(endpoints))) if backend == "ucx" else 1
             )
         if type(pipeline_depth) is not int or not 1 <= pipeline_depth <= concurrency:
             raise ValueError("pipeline_depth must be an integer in 1..concurrency")
@@ -465,7 +491,13 @@ class Client:
             raise ValueError("cache_bytes must be a nonnegative integer fitting a signed 64-bit size")
         self._cache_bytes = cache_bytes
         self._native = _rust.Client(
-            backend, endpoints, connections, timeout, copy_concurrency, concurrency, cache_bytes,
+            backend,
+            endpoints,
+            connections,
+            timeout,
+            copy_concurrency,
+            concurrency,
+            cache_bytes,
         )
         prepared = self._native.prepare_connections() if connection_mode == "ready" else 0
         self._startup_metrics = {
@@ -550,8 +582,6 @@ class Client:
         if data_parser is not None and not callable(data_parser):
             raise TypeError("data_parser must be callable")
         keys = _keys(keys)
-        if len(set(keys)) != len(keys):
-            raise ValueError("duplicate keys")
         if tags is not None:
             if len(tags) != len(keys) or any(type(tag) is not dict for tag in tags):
                 raise ValueError("one metadata dict is required per key")
@@ -559,10 +589,16 @@ class Client:
         # Only inputs already exposing a contiguous host column use the whole
         # batch entry. Other layouts retain chunk-bounded normalization. Default
         # ZMQ keeps its existing per-call sequential admission semantics.
-        native_batch = self._chunk_budget is not None and isinstance(partition_id, str) and (
-            fields is None or isinstance(fields, TensorDict) and all(
-                isinstance(column, torch.Tensor) and not column.is_nested and column.is_contiguous()
-                for column in fields.values()
+        native_batch = (
+            self._chunk_budget is not None
+            and isinstance(partition_id, str)
+            and (
+                fields is None
+                or isinstance(fields, TensorDict)
+                and all(
+                    isinstance(column, torch.Tensor) and not column.is_nested and column.is_contiguous()
+                    for column in fields.values()
+                )
             )
         )
         if native_batch:
@@ -570,13 +606,16 @@ class Client:
             if not layouts and tags is None:
                 raise ValueError("put requires fields or tags")
             return self._put_native_batch(keys, partition_id, layouts, sources, tags, data_parser)
-        schema, columns = _prepare(fields, len(keys), compact_jagged=(
-            self._chunk_budget is not None and isinstance(partition_id, str)))
+        schema, columns = _prepare(
+            fields, len(keys), compact_jagged=(self._chunk_budget is not None and isinstance(partition_id, str))
+        )
         if not schema and tags is None:
             raise ValueError("put requires fields or tags")
-        if (self._chunk_budget is not None and isinstance(partition_id, str)
-                and all(isinstance(column, (_DenseColumn, _VariableColumn, _rust._StringColumn))
-                        for column in columns)):
+        if (
+            self._chunk_budget is not None
+            and isinstance(partition_id, str)
+            and all(isinstance(column, (_DenseColumn, _VariableColumn, _rust._StringColumn)) for column in columns)
+        ):
             # Packed jagged values and immutable string owners already describe
             # every row without an eager whole-batch payload copy. Pass one
             # native plan, then snapshot only admitted rows under the GIL.
@@ -603,8 +642,9 @@ class Client:
             if "layout" in field:
                 layout = field["layout"]
                 schema[index] = {name: field[name] for name in ("name", "kind", "dtype")}
-                schema[index].update(shapes=[[length, *layout["tail"]] for length in layout["lengths"]],
-                                     sizes=layout["sizes"])
+                schema[index].update(
+                    shapes=[[length, *layout["tail"]] for length in layout["lengths"]], sizes=layout["sizes"]
+                )
         ranges = _chunks(schema, len(keys), self._chunk_bytes)
         callback = cloudpickle.dumps(data_parser) if data_parser is not None and schema else None
         if callback is not None and len(ranges) != 1:
@@ -626,16 +666,20 @@ class Client:
             names.update(response["data"])
 
         self._run_chunks(ranges, schema, put_chunk, consume, submitted=True)
-        return KVBatchMeta(keys, result_tags, partition_id, sorted(names))
+        return sorted(names)
 
     def _put_native_batch(self, keys, partition, layouts, sources, tags, parser):
         callback = cloudpickle.dumps(parser) if parser is not None and layouts else None
-        metadata = msgpack.packb(dict(keys=keys, partition=partition, columns=layouts,
-                                    tags=tags, callback=callback), use_bin_type=True)
-        result_tags, names = self._native.put_batch(
-            metadata, sources, self._chunk_budget._native, self._chunk_bytes,
+        metadata = msgpack.packb(
+            dict(keys=keys, partition=partition, columns=layouts, tags=tags, callback=callback), use_bin_type=True
         )
-        return KVBatchMeta(keys, msgpack.unpackb(result_tags, raw=False), partition, names)
+        result_tags, names = self._native.put_batch(
+            metadata,
+            sources,
+            self._chunk_budget._native,
+            self._chunk_bytes,
+        )
+        return names
 
     def kv_put(self, key, partition_id, fields=None, tag=None, data_parser=None):
         if fields is not None and not isinstance(fields, TensorDict):
@@ -708,8 +752,9 @@ class Client:
 
             groups = batch.execute_decoded(self._chunk_budget._native, decode_group)
             with tracing.stage("python.decode"):
-                return TensorDict({name: value for group in groups for name, value in group.items()},
-                                  batch_size=[len(keys)])
+                return TensorDict(
+                    {name: value for group in groups for name, value in group.items()}, batch_size=[len(keys)]
+                )
         # Layout, physical ordering, request metadata and output validation stay
         # native. Existing per-client credit still covers receive and final copy.
         if self._chunk_budget is None:
@@ -738,7 +783,7 @@ class Client:
         if len(ranges) != 1:
             raise ValueError("parser requests must fit one transfer block to preserve per-SU callback semantics")
         callback = cloudpickle.dumps(parser)
-        encoded_args = None if args is None else [cloudpickle.dumps(_parser_arg(value)) for value in args]
+        encoded_args = None if args is None else [cloudpickle.dumps(value) for value in args]
         response, payload = self._call(
             "get",
             partition,

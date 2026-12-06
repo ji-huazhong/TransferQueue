@@ -40,6 +40,45 @@ fn output_view(
     )
 }
 
+pub fn read_rows(
+    request: &crate::protocol::Request,
+    snapshots: Vec<Vec<crate::simple_storage::ColumnReadLease>>,
+) -> crate::Result<Vec<u8>> {
+    Python::attach(|py| -> PyResult<Vec<u8>> {
+        let mut schema = Vec::new();
+        let mut payload = Vec::new();
+        for columns in snapshots {
+            let mut fields = Vec::new();
+            let mut frames = Vec::new();
+            for column in columns {
+                let (field, bytes) = column.into_frame(None);
+                fields.push(field);
+                frames.push(bytes.into_owned().into_pyarray(py));
+            }
+            schema.push(fields);
+            payload.push(frames);
+        }
+        let schema =
+            rmp_serde::to_vec_named(&schema).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let arguments = rmp_serde::to_vec(&request.parser_args)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let callback = request.callback.as_ref().and_then(|value| match value {
+            rmpv::Value::Binary(bytes) => Some(PyBytes::new(py, bytes)),
+            _ => None,
+        });
+        py.import("transfer_queue.rust.callbacks")?
+            .getattr("read_rows")?
+            .call1((
+                PyBytes::new(py, &schema),
+                payload,
+                callback,
+                PyBytes::new(py, &arguments),
+            ))?
+            .extract()
+    })
+    .map_err(|e| e.to_string())
+}
+
 fn callback_result(
     result: Bound<'_, PyAny>,
 ) -> PyResult<(Vec<crate::protocol::Field>, crate::protocol::Packet)> {

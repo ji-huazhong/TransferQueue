@@ -2,13 +2,12 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-mod catalog;
 mod batch_budget;
 mod batch_put;
 mod batch_read;
 mod buffers;
+mod catalog;
 mod client;
-mod storage_index;
 mod copy_executor;
 mod copy_observation;
 mod object_column;
@@ -22,6 +21,7 @@ mod routing;
 mod row_values;
 mod server;
 mod simple_storage;
+mod storage_index;
 mod trace;
 mod transport;
 

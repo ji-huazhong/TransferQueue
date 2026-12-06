@@ -1,6 +1,9 @@
 # This is the default configuration of TransferQueue. Users may modify the default value
 # and use transfer_queue.init(conf) to overwrite the config entries.
 
+# Select the Rust controller and native SimpleStorage together. TQ_RUST_BACKEND=0/1 overrides this.
+rust_backend: false
+
 # Prometheus metrics exporter.
 metrics:
   enabled: false
@@ -8,8 +11,6 @@ metrics:
   port: 0
 
 controller:
-  # Select python or rust. The Rust controller uses built-in FIFO sampling and ignores controller.sampler.
-  backend: python
   # User-defined sampler. User can pass sampler instance to overwrite this string config.
   sampler: SequentialSampler
   # ZMQ Server IP & Ports (automatically generated during init)
@@ -22,6 +23,8 @@ backend:
 
   # SimpleStorage: ZMQ-based in-memory storage for out-of-the-box usage
   SimpleStorage:
+    # Native payload transport: zmq or ucx (requires a UCX-enabled Rust build).
+    transport: zmq
     # Maximum number of experience samples to hold across all storage units.
     # Set to null for unlimited capacity (no capacity check).
     total_storage_size: null

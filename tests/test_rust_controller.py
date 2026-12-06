@@ -49,25 +49,26 @@ def test_rust_controller_init_bridge_fifo_and_metrics(monkeypatch, ray_cluster, 
     monkeypatch.setenv("TQ_RAY_NAMESPACE", namespace)
     monkeypatch.delenv("TQ_ENABLE_KV_GLOBAL_LOCK", raising=False)
     try:
-        # TQ_CONTROLLER_BACKEND takes precedence over an explicit `controller.backend` in `conf`,
+        # The environment selects the complete backend; Rust keeps its existing FIFO sampler,
         # and custom sampler configuration logs a warning and falls back to built-in FIFO sampling.
-        monkeypatch.setenv("TQ_CONTROLLER_BACKEND", "rust")
+        monkeypatch.setenv("TQ_RUST_BACKEND", "1")
         with caplog.at_level(logging.WARNING, logger="transfer_queue.interface"):
             final_conf = tq.init(
                 OmegaConf.create(
                     {
-                        "controller": {"backend": "python", "sampler": tq.GRPOGroupNSampler},
+                        "rust_backend": False,
+                        "controller": {"sampler": tq.GRPOGroupNSampler},
                         "metrics": {"enabled": True},
                         "backend": {"SimpleStorage": {"num_data_storage_units": 1, "total_storage_size": 128}},
                     },
                     flags={"allow_objects": True},
                 )
             )
-        assert final_conf.controller.backend == "rust"
+        assert final_conf.rust_backend
         assert any("does not support custom sampler" in record.message for record in caplog.records)
 
         actor = ray.get_actor("TransferQueueController", namespace=namespace)
-        assert ray.get(actor.get_config.remote()).controller.backend == "rust"
+        assert ray.get(actor.get_config.remote()).rust_backend
 
         client = tq.get_client()
         assert client.get_production_status(["sample"], "absent") == (None, None)
@@ -120,7 +121,7 @@ def test_rust_controller_init_bridge_fifo_and_metrics(monkeypatch, ray_cluster, 
 
 
 def test_rust_checkpoint_validation_and_cross_backend_rejection(monkeypatch, ray_cluster, tmp_path):
-    monkeypatch.delenv("TQ_CONTROLLER_BACKEND", raising=False)
+    monkeypatch.delenv("TQ_RUST_BACKEND", raising=False)
     partition = "checkpoint"
     python_checkpoint = tmp_path / "python"
     rust_checkpoint = tmp_path / "rust"
@@ -132,7 +133,7 @@ def test_rust_checkpoint_validation_and_cross_backend_rejection(monkeypatch, ray
         tq.init(
             OmegaConf.create(
                 {
-                    "controller": {"backend": backend},
+                    "rust_backend": backend == "rust",
                     "backend": {"SimpleStorage": {"num_data_storage_units": 1, "total_storage_size": 8}},
                 }
             )

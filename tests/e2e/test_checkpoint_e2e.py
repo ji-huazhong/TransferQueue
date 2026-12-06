@@ -128,7 +128,7 @@ class TestCheckpointRoundtrip:
 
         # Check saved state: expected files exist
         assert (checkpoint_dir / "metadata.json").exists()
-        rust = ray.get(controller.get_config.remote()).controller.backend == "rust"
+        rust = ray.get(controller.get_config.remote()).rust_backend
         controller_state_file = "controller_state.msgpack" if rust else "controller_state.pkl"
         assert (checkpoint_dir / controller_state_file).exists()
         su_dir = checkpoint_dir / "simple_storage"
@@ -423,7 +423,7 @@ class TestCheckpointErrors:
             tags=[{"step": 2}],
         )
 
-        if ray.get(controller.get_config.remote()).controller.backend == "rust":
+        if ray.get(controller.get_config.remote()).rust_backend:
             ctrl_path = checkpoint_dir / "controller_state.msgpack"
             valid_bytes = ctrl_path.read_bytes()
             ctrl_path.write_bytes(valid_bytes[:8])

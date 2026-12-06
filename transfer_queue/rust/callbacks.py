@@ -5,7 +5,7 @@ import cloudpickle
 import msgpack
 import torch
 
-from .client import _decode, _plain, _tensor_bytes
+from .client import _decode, _plain, _tensor_bytes, _unpack_object
 
 
 def _rows(field, payload):
@@ -15,7 +15,7 @@ def _rows(field, payload):
     if field["kind"] == "object":
         result, offset = [], 0
         for size in field["sizes"]:
-            result.append(msgpack.unpackb(payload[offset : offset + size], raw=False))
+            result.append(_unpack_object(payload[offset : offset + size]))
             offset += size
         return result
     column = _decode([field], [payload], count)[field["name"]]
@@ -24,6 +24,9 @@ def _rows(field, payload):
 
 def merge_values(callback, schema, payload, previous_schema, previous_payload, held):
     merge = cloudpickle.loads(callback)
+    plan = None
+    if isinstance(merge, tuple):
+        merge, plan = merge
     if not callable(merge):
         raise TypeError("merge_fn must be callable")
     fields = msgpack.unpackb(schema, raw=False)
@@ -37,7 +40,28 @@ def merge_values(callback, schema, payload, previous_schema, previous_payload, h
         columns[field["name"]] = [
             merge(next(old_rows), value) if exists else value for value, exists in zip(new_rows, present, strict=True)
         ]
+        if plan is not None and plan[field["name"]]["is_non_tensor"] is not None:
+            from transfer_queue.storage.simple_storage import _check_value_type
+
+            column = plan[field["name"]]
+            for value in columns[field["name"]]:
+                _check_value_type(field["name"], value, not column["is_non_tensor"], column["dtype"])
     return _encode_columns(columns)
+
+
+def read_rows(schema, payload, callback, arguments):
+    """Linked rows can combine tensor and object values in the same logical column."""
+    from transfer_queue.storage.simple_storage import _apply_data_parser
+
+    data = {}
+    for fields, frames in zip(msgpack.unpackb(schema, raw=False), payload, strict=True):
+        for field, frame in zip(fields, frames, strict=True):
+            data.setdefault(field["name"], []).append(_rows(field, frame)[0])
+    if callback is not None:
+        args = msgpack.unpackb(arguments, raw=False)
+        args = None if args is None else [cloudpickle.loads(value) for value in args]
+        data = _apply_data_parser(data, cloudpickle.loads(callback), args)
+    return cloudpickle.dumps(data)
 
 
 def parse_values(callback, schema, payload, arguments, reading, count):

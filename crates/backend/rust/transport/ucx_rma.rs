@@ -718,6 +718,7 @@ impl Connection {
         packet: Vec<Frame>,
         buffers: &BufferPool,
     ) -> Result<()> {
+        let request_metrics = service.request_metrics(&packet);
         let prepare = trace::Span::new("server.prepare", 0);
         let response = service.prepare_transport_frames(packet, self.channel.1);
         prepare.finish(i32::from(response.is_err()));
@@ -733,16 +734,22 @@ impl Connection {
             Ok(PreparedReply::Read { request, columns })
                 if self.channel.1 && request.op == "get_rma" =>
             {
-                return self.send_export(&request, &columns.iter().collect::<Vec<_>>());
+                let result = self.send_export(&request, &columns.iter().collect::<Vec<_>>());
+                request_metrics.finish(&result);
+                return result;
             }
             Ok(PreparedReply::Snapshot { request, snapshot }) if self.channel.1 => {
-                return self.send_export(&request, &snapshot.select(&request)?);
+                let result = snapshot
+                    .select(&request)
+                    .and_then(|columns| self.send_export(&request, &columns));
+                request_metrics.finish(&result);
+                return result;
             }
             other => other,
         };
-        let packet = response
-            .and_then(|reply| reply.into_frames(Some(buffers)))
-            .unwrap_or_else(protocol::error);
+        let packet = response.and_then(|reply| reply.into_frames(Some(buffers)));
+        request_metrics.finish(&packet);
+        let packet = packet.unwrap_or_else(protocol::error);
         let result = self.send_frames(&packet);
         for frame in packet.into_iter().skip(1) {
             frame.recycle(buffers);

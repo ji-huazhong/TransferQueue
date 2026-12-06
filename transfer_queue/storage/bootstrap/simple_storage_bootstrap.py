@@ -50,6 +50,7 @@ def initialize_simple_storage(conf: DictConfig) -> dict[str, Any]:
 
     simple_storage_handles = {}
     simple_storage_config = dict(conf.backend.SimpleStorage)
+    simple_storage_config["rust_backend"] = conf.get("rust_backend", False)
     simple_storage_config["_run_id"] = uuid4().hex
     num_data_storage_units = simple_storage_config["num_data_storage_units"]
     required_node_resource = simple_storage_config.get("required_node_resource")

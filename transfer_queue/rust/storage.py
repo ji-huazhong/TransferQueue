@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Native payload execution behind the existing SimpleStorage routing contract."""
+
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+
+import cloudpickle
+import torch
+from tensordict import TensorDict
+
+from transfer_queue import _rust
+from transfer_queue.storage.payload_transfer import (
+    Operation,
+    PayloadPeerInfo,
+    PayloadReply,
+    PayloadTransfer,
+    StorageRejected,
+    TransferError,
+)
+from transfer_queue.storage.simple_storage import StorageUnitData
+from transfer_queue.utils.zmq_utils import get_node_ip_address
+
+from .client import Client, _encode, _prepare
+
+_PARTITION = "storage"
+
+
+def _batch(data, count):
+    from transfer_queue.storage.managers.simple_storage_manager import AsyncSimpleStorageManager
+
+    fields = {
+        name: values.cpu() if isinstance(values, torch.Tensor) else AsyncSimpleStorageManager._pack_field_values(values)
+        for name, values in data.items()
+    }
+    return TensorDict(fields, batch_size=[count])
+
+
+def _columns(batch, fields):
+    result = {}
+    for name in fields:
+        column = batch.get(name)
+        result[name] = list(column.unbind()) if isinstance(column, torch.Tensor) else column.tolist()
+    return result
+
+
+class NativeStorageData(StorageUnitData):
+    """The actor retains the native service; administrative work stays on its owner node."""
+
+    def __init__(self, storage_size, config):
+        self.storage_size = storage_size
+        backend = config.get("transport", "zmq")
+        ip = get_node_ip_address()
+        address = f"tcp://{ip}:*" if backend == "zmq" else f"ucx://{ip}:0"
+        self.server = _rust.Server(backend, address)
+        self.client = Client(self.server.endpoint, backend=backend)
+        try:
+            self.client._call("configure", capacity=storage_size)
+        except BaseException:
+            self.close()
+            raise
+        self.peer_info = PayloadPeerInfo("rust", {"endpoint": self.server.endpoint, "transport": backend})
+
+    @property
+    def _active_keys(self):
+        return {int(key) for key in self.client.kv_list(_PARTITION).get(_PARTITION, {})}
+
+    @property
+    def active_key_count(self):
+        return self.client._storage_stats()[0]["keys"]
+
+    @property
+    def field_count(self):
+        return self.client._storage_stats()[0]["fields"]
+
+    def request_stats(self):
+        return self.client._storage_stats()[0]["requests"]
+
+    def get_data(self, fields, global_indexes):
+        data = self.client.kv_batch_get([str(index) for index in global_indexes], _PARTITION, fields)
+        return _columns(data, fields)
+
+    def put_data(self, field_data, global_indexes):
+        self.client.kv_batch_put(
+            [str(index) for index in global_indexes], _PARTITION, _batch(field_data, len(global_indexes))
+        )
+
+    def clear(self, keys, fields=None):
+        if keys:
+            self.client.kv_clear([str(index) for index in keys], _PARTITION, fields)
+
+    def save_checkpoint(self, path, storage_unit_id):
+        self.client._call("save", path=str(path))
+
+    def load_checkpoint(self, path):
+        return self.client._call("load", path=str(path))[0]["data"]
+
+    def close(self):
+        try:
+            self.client.close()
+        finally:
+            self.server.close()
+
+
+class NativePayloadTransfer(PayloadTransfer):
+    def __init__(self, peers):
+        self._clients = {
+            peer.address["endpoint"]: Client(peer.address["endpoint"], backend=peer.address["transport"])
+            for peer in peers.values()
+        }
+        self._executor = ThreadPoolExecutor(max_workers=min(8, len(self._clients)), thread_name_prefix="tq-native")
+        self._closed = False
+
+    def listen(self, *, handle, address=None):
+        raise NotImplementedError("NativeStorageData owns the native listener")
+
+    async def request(self, peer_info, header, *, send=None):
+        if self._closed:
+            raise TransferError("native payload transfer is closed")
+        future = asyncio.get_running_loop().run_in_executor(self._executor, self._request, peer_info, header, send)
+        try:
+            return await asyncio.shield(future)
+        except asyncio.CancelledError:
+            # Source and output buffers remain owned until the native operation has drained.
+            while not future.done():
+                try:
+                    await asyncio.shield(future)
+                except asyncio.CancelledError:
+                    continue
+                except Exception:
+                    break
+            raise
+
+    def _request(self, peer, header, data):
+        if self._closed:
+            raise TransferError("native payload transfer is closed")
+        client = self._clients[peer.address["endpoint"]]
+        params = header.params
+        keys = [str(index) for index in params["global_indexes"]]
+        try:
+            if header.operation == Operation.GET:
+                try:
+                    result = client.kv_batch_get(
+                        keys, _PARTITION, params["fields"], params.get("data_parser"), params.get("parser_args")
+                    )
+                except (ValueError, RuntimeError) as error:
+                    # Layout validation precedes parser execution, so this path invokes it only once.
+                    if "incompatible row types for field" not in str(error):
+                        raise
+                    parser, args = params.get("data_parser"), params.get("parser_args")
+                    _, payload = client._call(
+                        "get_rows",
+                        _PARTITION,
+                        keys,
+                        select_fields=params["fields"],
+                        callback=None if parser is None else cloudpickle.dumps(parser),
+                        parser_args=None if args is None else [cloudpickle.dumps(value) for value in args],
+                    )
+                    return PayloadReply(payload=cloudpickle.loads(payload[0]))
+                return PayloadReply(payload=_columns(result, params["fields"]))
+            batch = _batch(data, len(keys))
+            if header.operation == Operation.PUT:
+                client.kv_batch_put(keys, _PARTITION, batch, data_parser=params.get("data_parser"))
+                return PayloadReply()
+            schema, columns = _prepare(batch, len(keys))
+            plan = params["merge_plan"]
+            response, _ = client._call(
+                "update",
+                _PARTITION,
+                keys,
+                _encode(columns, 0, len(keys), client._native),
+                fields=schema,
+                held={name: column["held"] for name, column in plan.items()},
+                callback=cloudpickle.dumps((params["merge_fn"], plan)),
+            )
+            shapes = {
+                field["name"]: {
+                    "dtype": getattr(torch, field["dtype"]) if field["kind"] == "tensor" else None,
+                    "shapes": field["shapes"] if field["kind"] == "tensor" else None,
+                }
+                for field in response["fields"]
+            }
+            return PayloadReply(meta={"stored_shapes": shapes})
+        except (ValueError, RuntimeError) as error:
+            missing = header.operation == Operation.GET and "does not exist" in str(error)
+            if missing:
+                raise StorageRejected(str(error), missing_key=True) from error
+            raise TransferError(str(error)) from error
+
+    def shutdown(self):
+        self._closed = True
+        self._executor.shutdown(wait=True, cancel_futures=True)
+        for client in self._clients.values():
+            client.close()

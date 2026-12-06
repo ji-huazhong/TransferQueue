@@ -6,10 +6,10 @@
 use crate::{
     Result,
     batch_budget::{Budget, Permit},
-    storage_index::StorageIndex,
     protocol::{self, ColumnLayout, Field, Request, Response},
     routing::{Client, PendingRequest, PreparedRequest, RequestProfile},
     row_values::RowValues,
+    storage_index::StorageIndex,
     trace,
 };
 use rmpv::Value;
@@ -124,6 +124,7 @@ impl PutPlan {
             compact_fields: false,
             read_lease: None,
             trace: None,
+            ..Default::default()
         };
         StorageIndex::default().validate_put(&request)?;
         let mut offsets = vec![];
@@ -216,6 +217,7 @@ impl PutPlan {
             compact_fields: false,
             read_lease: None,
             trace: Some(context),
+            ..Default::default()
         }
     }
 }
@@ -479,7 +481,7 @@ mod tests {
                 None,
                 4
             )
-            .is_err()
+            .is_ok()
         );
         assert!(
             PutPlan::new(

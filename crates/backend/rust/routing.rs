@@ -1356,6 +1356,7 @@ mod tests {
             compact_fields: false,
             read_lease: None,
             trace: None,
+            ..Default::default()
         }
     }
 
