@@ -13,6 +13,7 @@ import torch
 from omegaconf import OmegaConf
 
 import transfer_queue as tq
+from transfer_queue import interface
 
 
 @pytest.fixture(scope="module")
@@ -87,7 +88,7 @@ def test_owner_close_allows_fresh_init(runtime):
     conf, namespace = runtime
     owner = tq.get_client()
     controller = ray.get_actor("TransferQueueController", namespace=namespace)
-    storage = ray.get_actor("TransferQueueStorageUnit#0")
+    storage = next(iter(interface._TQ_STORAGE.handles.values()))
     tq.kv_put("previous", "lifecycle", fields={"value": torch.tensor([1])})
     assert tq.init(conf) is conf
     assert tq.get_client() is owner
