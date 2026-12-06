@@ -8,6 +8,7 @@ mod batch_read;
 mod buffers;
 mod catalog;
 mod client;
+mod controller;
 mod copy_executor;
 mod copy_observation;
 mod object_column;

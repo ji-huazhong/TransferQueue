@@ -5,10 +5,10 @@
 use std::fmt::Display;
 use std::net::IpAddr;
 
+use crate::controller::ControllerEngine as Engine;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
-use tq_controller::ControllerEngine as Engine;
 
 #[pyclass(module = "transfer_queue._rust")]
 struct ControllerEngine {

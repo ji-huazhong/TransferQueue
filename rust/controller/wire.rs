@@ -10,7 +10,7 @@ use rmp::encode as msgpack;
 use rmpv::Value;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::Result;
+use crate::controller::Result;
 
 // Matches `CUSTOM_TYPE_BATCH_META = 6` in `transfer_queue/utils/serial_utils.py`.
 pub(crate) const BATCH_META_EXT_CODE: i8 = 6;

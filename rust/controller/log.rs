@@ -83,25 +83,25 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 macro_rules! log_debug {
     ($id:expr, $($arg:tt)*) => {
-        $crate::log::emit($crate::log::Level::Debug, $id, format_args!($($arg)*))
+        $crate::controller::log::emit($crate::controller::log::Level::Debug, $id, format_args!($($arg)*))
     };
 }
 
 macro_rules! log_info {
     ($id:expr, $($arg:tt)*) => {
-        $crate::log::emit($crate::log::Level::Info, $id, format_args!($($arg)*))
+        $crate::controller::log::emit($crate::controller::log::Level::Info, $id, format_args!($($arg)*))
     };
 }
 
 macro_rules! log_warn {
     ($id:expr, $($arg:tt)*) => {
-        $crate::log::emit($crate::log::Level::Warning, $id, format_args!($($arg)*))
+        $crate::controller::log::emit($crate::controller::log::Level::Warning, $id, format_args!($($arg)*))
     };
 }
 
 macro_rules! log_error {
     ($id:expr, $($arg:tt)*) => {
-        $crate::log::emit($crate::log::Level::Error, $id, format_args!($($arg)*))
+        $crate::controller::log::emit($crate::controller::log::Level::Error, $id, format_args!($($arg)*))
     };
 }
 

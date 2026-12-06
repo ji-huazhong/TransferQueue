@@ -10,10 +10,10 @@ use std::thread::{self, JoinHandle};
 
 use rmpv::Value;
 
-use crate::Result;
-use crate::state::ControllerState;
-use crate::transport::Sockets;
-use crate::wire::encode_metadata_list;
+use crate::controller::Result;
+use crate::controller::state::ControllerState;
+use crate::controller::transport::Sockets;
+use crate::controller::wire::encode_metadata_list;
 
 pub(crate) fn lock_state(
     state: &Mutex<ControllerState>,

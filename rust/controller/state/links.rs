@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, BinaryHeap, HashSet};
 use super::{
     ControllerState, FieldSchema, GlobalIndex, PartitionState, StateResult, global_index, strings,
 };
-use crate::wire::{BatchMeta, Map, field, list, text};
+use crate::controller::wire::{BatchMeta, Map, field, list, text};
 use rmpv::Value;
 
 // Shared payloads live once in `PUBLIC_PARTITION` while consumer partitions store lightweight
@@ -485,7 +485,7 @@ impl ControllerState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::wire::Request;
+    use crate::controller::wire::Request;
 
     fn strs(items: &[&str]) -> Value {
         Value::Array(items.iter().copied().map(Value::from).collect())

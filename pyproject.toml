@@ -129,7 +129,7 @@ mooncake = [
 "" = "."
 
 [tool.setuptools.packages.find]
-exclude = ["target", "target.*", "crates", "crates.*"]
+exclude = ["target", "target.*", "rust", "rust.*"]
 
 # If you need to include specific non-Python data (like YAML files or version file):
 # This is the rough equivalent of package_data={'': ['version/*']}

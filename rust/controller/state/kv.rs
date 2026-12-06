@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use super::{
     ControllerState, LocalRow, PUBLIC_PARTITION, PartitionState, StateResult, flag, strings,
 };
-use crate::wire::{BatchMeta, Map, field, text};
+use crate::controller::wire::{BatchMeta, Map, field, text};
 use rmpv::Value;
 
 impl PartitionState {
@@ -374,7 +374,7 @@ impl ControllerState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::wire::{Body, Request};
+    use crate::controller::wire::{Body, Request};
 
     fn strs(items: &[&str]) -> Value {
         Value::Array(items.iter().copied().map(Value::from).collect())

@@ -10,7 +10,7 @@ setup(
     rust_extensions=[
         RustExtension(
             "transfer_queue._rust",
-            path="crates/backend/Cargo.toml",
+            path="Cargo.toml",
             binding=Binding.PyO3,
             features=["ucx"] if build_ucx else [],
             args=["--locked"],

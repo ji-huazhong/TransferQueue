@@ -12,11 +12,11 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::Result;
-use crate::engine::lock_state;
-use crate::log::{log_debug, log_error, log_info, log_warn};
-use crate::state::ControllerState;
-use crate::wire::{self, Body, Reply, Request};
+use crate::controller::Result;
+use crate::controller::engine::lock_state;
+use crate::controller::log::{log_debug, log_error, log_info, log_warn};
+use crate::controller::state::ControllerState;
+use crate::controller::wire::{self, Body, Reply, Request};
 
 const BATCH_DRAIN_LIMIT: usize = 256;
 // Spin briefly before sleeping in zmq::poll so back-to-back ping-pong RPCs avoid kernel wakeups.

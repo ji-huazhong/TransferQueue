@@ -36,16 +36,17 @@ or storage topologies.
 
 The optional `transfer_queue._rust` extension contains both native planes:
 
-- `crates/controller` owns queue metadata, allocation, links, readiness and consumption.
-- `crates/backend/rust/catalog.rs` binds that controller to Python.
-- `crates/backend/rust` contains the native client, column storage and ZMQ/UCX transports.
+- The root `Cargo.toml` and `build.rs` build one crate from `rust/lib.rs`, matching `tq_rust`.
+- `rust/controller.rs` and `rust/controller/` own queue metadata, allocation, links, readiness and consumption.
+- `rust/catalog.rs` binds that controller to Python.
+- `rust/` also contains the native client, column storage and ZMQ/UCX transports.
 - `storage_index.rs` indexes local payload columns; it does not schedule queue consumers.
 - `transfer_queue/rust` adapts native operations to Python metadata and tensor types.
 
 The data-plane implementation originates from
 [tq_rust](https://github.com/ji-huazhong/tq_rust), revision
 `bf17900fca021fab7ecb76f3217f1913efcc7888`. Its referenced Rust regression
-fixtures are included with the crate so `cargo test --workspace` remains self-contained.
+fixtures live in `scripts/diagnostics/` and `scripts/fixtures/`, so `cargo test` remains self-contained.
 
 Build with `python -m pip install -e .`. Rust is optional for the default Python
 backend; inspect build output and import `transfer_queue._rust` to verify the
@@ -56,10 +57,10 @@ For UCX, install UCX >= 1.23 headers and libraries, expose the RDMA devices to
 the process, then run `TQ_BUILD_UCX=1 python -m pip install -e .` with
 `PKG_CONFIG_PATH` pointing to that installation. An explicitly requested UCX
 build fails if its dependencies are unavailable. The direct Cargo invocation is
-`cargo build -p tq-backend --release --features ucx`. Payloads use RC with peer
+`cargo build --release --features ucx`. Payloads use RC with peer
 error handling; there is no TCP fallback in UCX mode.
 
-Run `cargo test --workspace` and `python -m pytest -q tests/test_rust_native.py`
+Run `cargo test --locked` and `python -m pytest -q tests/test_rust_native.py`
 to check the native build. Integration acceptance additionally requires the
 queue API, sampler, checkpoint and transport tests on the selected backend.
 
@@ -89,7 +90,7 @@ Integration validation on 2026-12-06 used TensorDict 0.14.3 and Torch 2.15.0:
 | --- | --- | --- |
 | `python -m pytest -q` | macOS arm64, Python 3.12 | 1028 passed, 18 skipped |
 | `TQ_RUST_BACKEND=1 python -m pytest -q tests/test_rust_config.py tests/test_rust_storage.py tests/test_rust_native.py tests/test_rust_controller.py tests/e2e` | Linux x86_64 Notebook, Python 3.13, ZMQ | 246 passed, 9 skipped |
-| `cargo test --workspace --locked` | macOS arm64 | 152 passed, 3 diagnostic tests ignored |
+| `cargo test --locked` | macOS arm64 | 152 passed, 3 diagnostic tests ignored |
 | UCX build and test compilation | Linux x86_64, UCX 1.23 | Extension and all test targets compiled; RDMA execution unverified |
 
 `compileall`, changed-file Ruff, workspace Clippy with warnings denied (default

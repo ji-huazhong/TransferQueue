@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use rmpv::Value;
 
 use super::{Bitmap, ControllerState, PUBLIC_PARTITION, StateResult, UNASSIGNED_SEQ, parse_dtype};
-use crate::engine::lock_state;
+use crate::controller::engine::lock_state;
 
 const HEADER: &[u8] = b"TQ-RUST\x01";
 
@@ -365,7 +365,7 @@ fn validate_bitmap(bitmap: &Bitmap, row_len: usize, label: &str) -> StateResult<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::wire::Request;
+    use crate::controller::wire::Request;
     use std::path::PathBuf;
     use uuid::Uuid;
 

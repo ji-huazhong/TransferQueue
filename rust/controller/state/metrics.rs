@@ -8,7 +8,7 @@ use std::time::Duration;
 use rmpv::Value;
 
 use super::ControllerState;
-use crate::wire::{Body, Map, Request, field};
+use crate::controller::wire::{Body, Map, Request, field};
 
 pub(super) struct Metrics {
     buckets: Vec<f64>,

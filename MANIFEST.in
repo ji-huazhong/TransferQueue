@@ -1,2 +1,4 @@
-include Cargo.toml Cargo.lock rust-toolchain.toml
-recursive-include crates *.toml *.rs *.c *.h *.json
+include Cargo.toml Cargo.lock rust-toolchain.toml build.rs
+recursive-include rust *.rs *.c *.h
+recursive-include scripts/diagnostics *.rs
+recursive-include scripts/fixtures *.json

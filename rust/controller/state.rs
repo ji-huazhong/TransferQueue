@@ -16,7 +16,9 @@ mod metrics;
 
 use links::PUBLIC_PARTITION;
 
-use crate::wire::{BatchMeta, Body, FieldSchemaWire, Map, RawMsgpack, Request, field, list, text};
+use crate::controller::wire::{
+    BatchMeta, Body, FieldSchemaWire, Map, RawMsgpack, Request, field, list, text,
+};
 
 type GlobalIndex = u64;
 type LocalRow = usize;
