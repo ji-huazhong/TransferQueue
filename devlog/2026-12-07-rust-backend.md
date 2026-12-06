@@ -129,3 +129,54 @@ UCX 1.23 头文件的 C 编译检查、compileall、Rust 格式和 diff 检查�
 节点分配和首次调用会掩盖小幅收益，不能凭单次总体波动断言某个优化有效或无效；
 也不能把多个重叠区间的下降直接累加为预计收益。联合查看完整生命周期与阶段证据，
 核对成本是否转移，保持既有负载、并发、内存预算、软件与网络设置。
+
+
+## 跨分区共享最终列
+
+候选由两项原子修改组成：`3cf03c4` 在同一 I/O owner 上按 peer 顺序执行多个请求，
+保留共享的最终列注册；`cab10b0` 按完整结果的字段字节数分组，让同一 native client
+下各逻辑分区直接写入最终列。列分组使用现有 owner 数量与 admission 字节额度，
+不依赖 SU 数量、行数、GPU 型号或 benchmark 名称。单列只在负责它的 owner 上注册一次。
+同一 peer 的请求仍遵守原逐请求 ACK 协议；不同 peer 可在同一 wave 推进。
+
+已完成 wave 的写授权仍由整个组持有，全部请求排空、ACK 和 unmap 成功后才标记完成。
+后续请求失败时，早先收到的数据也保持私有。独立 native client 的注册域保持分离，
+沿用紧凑接收与组装；本候选没有跨 client 共享原生内存句柄。
+
+本轮同时减少 SU 临时列、最终组装复制、重复注册和逐 SU 的 Python 执行调用。
+注册仍可能同步阻塞 owner，最终结果的分配与释放仍在 API 计时内，不能预先承诺总收益。
+基础 Rust 157 passed、4 ignored，存储 Python 21 passed、4 skipped；完整 Python
+1046 passed、22 skipped，compileall、Rust 格式和 diff 检查通过。UCX 1.23 下的真实
+原生收发 11 项、RMA 分组 6 项通过，包括重复 peer 注册复用和迟到失败不发布检查。
+
+首次组合任务在 Python 功能门禁失败，未执行吞吐测试：新增用例对 TensorDict 字符串列
+的公开索引结果调用了不存在的 `.tolist()`。`8ad1bda` 改为逐行索引比较，并让同一用例
+同时覆盖 ZMQ，使本地回归也能发现这类断言错误；1/3/8 分区各一项通过，三项 UCX
+参数等待真实后端验证。这些是功能用例，没有增加性能测量场景或修改负载。
+修正版继续按相同条件执行组合四轮 E2E，尚无新吞吐结果。
+
+补充检查上一组 `5b7b2e8` 的双端 trace：用请求上下文找到服务端处理，再按服务端
+自身的连接/交换编号关联接收事件，未相减跨主机时钟。热态三个 PUT 的接收缓冲注册
+并集为 1.241、1.272、1.260 秒，实际 payload 接收并集为 0.251、0.111、0.191 秒，
+对应完整 PUT 约 1.34 秒。注册每轮恰好覆盖 128 个接收块、一个完整 payload；单次
+最长约 186–218 ms，注册累计线程 CPU 约 7.5–8.3 秒。区间重叠，不能累加或当作
+可直接扣除的收益；证据把 PUT 的重点指向服务端接收准备，尚不能区分缺页、pin、
+provider 与旧注册清理各自所占比例。
+
+## 社区实现借鉴
+
+本轮重读以下公开的一手源码与文档，并结合当前 trace 判断适用范围。
+
+| 项目与来源 | 可借鉴机制 | 当前采用或下一步核对 |
+| --- | --- | --- |
+| [NCCL 网络推进](https://github.com/NVIDIA/nccl/blob/351f33fd087e0c4d0cfb99f1c61dc13da7996c28/src/transport/net.cc)、[注册引用](https://github.com/NVIDIA/nccl/blob/351f33fd087e0c4d0cfb99f1c61dc13da7996c28/src/transport/net_ib/reg.cc) | 有界 posted/inflight/done 阶段；注册引用与最后使用者释放 | 保持原 Read 字节/操作额度，组内复用注册，全部排空后发布；继续检查同步 map 对 progress 的阻塞 |
+| [NIXL 架构](https://docs.nvidia.com/nixl/getting-started/architecture/)、[UCX dedicated worker](https://github.com/ai-dynamo/nixl/blob/47321266fc1a1e03570a863088a1da9e04c9255f/src/plugins/ucx/ucx_thread_pool_engine.cpp) | 内存注册、描述符与异步传输分离；固定 worker 管理任务和在途集合 | 先在既有串行 owner 内复用；跨请求或跨 context 的长期 MR 共享需要单独解决失效、取消与存储释放合同 |
+| [Mooncake Transfer Engine](https://github.com/kvcache-ai/Mooncake/blob/8cdb4290380e2854cbb73b49fa0fccfcde93d497/docs/source/design/transfer-engine/index.md) | Segment 与 BatchTransfer 分离；地址范围批处理、NIC/内存亲和 | 合并共享最终列的请求；后续以实际可达设备核对资源利用，不按设备型号设固定分支 |
+| [DeepEP BufferAllocator](https://github.com/deepseek-ai/DeepEP/blob/091d508330867de3e77c00c2c1afda14bb6e1219/deep_ep/buffers/allocator.py) | 先规划最终布局，再分配/绑定存储 | GET 直接填最终列；复用元数据需绑定实际 layout 和生命周期，不能假定输入不变 |
+| [Arrow Columnar Format](https://arrow.apache.org/docs/format/Columnar.html) | 连续列、变长 offsets/values、元数据与 payload 分离 | 复用现有列描述和 Python buffer 所有权；结果继续独立可写，不能直接暴露可变 storage 别名 |
+| [Straw 设计](https://github.com/zhuzilin/straw/blob/1540874171009d8f363ad402d7bd07d497eaa2be/docs/DESIGN.md) | 不可变 extent、控制面/数据面分离、显式持有者 | 保留源快照直到实际 Read 完成；其共享文件系统实现提供生命周期参照，不作为 RDMA 性能证据 |
+
+这些材料提供机制依据；第三方吞吐不能代替本项目完整 API 测量。本轮保持现有 UCX
+与依赖集合。参考开发记录中已有负结果的简单预缺页、范围注册 LRU 和不受支持的
+memh 导入，不因本次联合优化而直接恢复。目标仍为普通 Medium 四轮含首轮的 PUT、GET
+分别达到 200 十进制 Gb/s；本负载约要求每次 0.322 秒，0.4 秒仅为中间目标。
