@@ -1,0 +1,610 @@
+{
+  "date": "2026-12-06",
+  "transport": "ucx-rdma",
+  "metric_unit": "decimal Gb/s",
+  "statistic": "arithmetic mean of four per-round rates, first round included",
+  "formulas": {
+    "put": "payload_bytes * 8 / put_seconds / 1e9",
+    "get": "payload_bytes * 8 / get_seconds / 1e9",
+    "e2e": "2 * payload_bytes * 8 / (put_seconds + get_seconds) / 1e9"
+  },
+  "e2e_scope": "PUT and GET public API time, including benchmark actor dispatch; excludes data creation, LIST, CLEAR and waits",
+  "topology": "two physical nodes; writer and reader on node 0, one storage service on node 1; all payload remote",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "server_workers": 64,
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912
+  },
+  "diagnostic_scope": "separate profiled calls outside acceptance rounds; stage unions may overlap; bytes are cumulative, not peak resident memory",
+  "runs": [
+    {
+      "environment": "A",
+      "integration_source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+      "cases": [
+        {
+          "implementation": "integration",
+          "source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+          "storage_units": 16,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.7114101387560368,
+              "get_seconds": 5.6838497668504715
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.1545263808220625,
+              "get_seconds": 5.0353886894881725
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.0989196747541428,
+              "get_seconds": 3.2510812766849995
+            },
+            {
+              "round": 4,
+              "put_seconds": 0.9991046562790871,
+              "get_seconds": 5.806117441505194
+            }
+          ]
+        },
+        {
+          "implementation": "integration",
+          "source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+          "storage_units": 16,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.452015010640025,
+              "get_seconds": 4.592359913513064
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.8495787680149078,
+              "get_seconds": 3.173905823379755
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.8505916316062212,
+              "get_seconds": 3.5023319236934185
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.6805747225880623,
+              "get_seconds": 3.1657358463853598
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 16,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.455724723637104,
+              "get_seconds": 2.8811572156846523
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.5051870830357075,
+              "get_seconds": 2.7704844437539577
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.5181781481951475,
+              "get_seconds": 2.6162764616310596
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.3035774230957031,
+              "get_seconds": 2.6587323751300573
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 16,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.003113977611065,
+              "get_seconds": 2.9533983655273914
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.360578155145049,
+              "get_seconds": 2.381899131461978
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.3210828974843025,
+              "get_seconds": 1.7876805253326893
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.2357067987322807,
+              "get_seconds": 1.6041411850601435
+            }
+          ]
+        }
+      ],
+      "diagnostics": [
+        {
+          "kind": "normal",
+          "storage_units": 16,
+          "get_seconds": 2.305092351511121,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 240,
+              "union_seconds": 1.1929890718311071,
+              "bytes": 8053063680
+            },
+            "ucx.rma.group_readv": {
+              "count": 128,
+              "union_seconds": 0.3882436156272888,
+              "bytes": 8053063680
+            },
+            "output.copy": {
+              "count": 16,
+              "union_seconds": 0.9304750896990299,
+              "bytes": 8053063680
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.0003501530736684799,
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "kind": "complex",
+          "storage_units": 16,
+          "get_seconds": 3.609634831547737,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 240,
+              "union_seconds": 2.4412630405277014,
+              "bytes": 6711029760
+            },
+            "ucx.rma.group_readv": {
+              "count": 128,
+              "union_seconds": 0.6483202036470175,
+              "bytes": 6711029760
+            },
+            "output.copy": {
+              "count": 16,
+              "union_seconds": 1.5402981210500002,
+              "bytes": 6711029760
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.6593125946819782,
+              "bytes": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "environment": "A",
+      "integration_source": "e4f3ac4",
+      "cases": [
+        {
+          "implementation": "integration",
+          "source": "e4f3ac4",
+          "storage_units": 16,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.7228748444467783,
+              "get_seconds": 6.831671686843038
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.4706061547622085,
+              "get_seconds": 7.001139169558883
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.5176563039422035,
+              "get_seconds": 22.890265779569745
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.3898767521604896,
+              "get_seconds": 23.16142902057618
+            }
+          ]
+        },
+        {
+          "implementation": "integration",
+          "source": "e4f3ac4",
+          "storage_units": 16,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.313453367911279,
+              "get_seconds": 6.586183414794505
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.9627223871648312,
+              "get_seconds": 6.895299571566284
+            },
+            {
+              "round": 3,
+              "put_seconds": 2.062534289434552,
+              "get_seconds": 6.701382071711123
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.8234158884733915,
+              "get_seconds": 6.710689477622509
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 16,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.530849485658109,
+              "get_seconds": 2.553927700035274
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.298231334425509,
+              "get_seconds": 2.8182296538725495
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.294625248759985,
+              "get_seconds": 2.4706229837611318
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.22943221218884,
+              "get_seconds": 2.632056905888021
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 16,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.2795823365449905,
+              "get_seconds": 2.488177706487477
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.1818755054846406,
+              "get_seconds": 2.401385674253106
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.2004665937274694,
+              "get_seconds": 1.7490519480779767
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.2465993715450168,
+              "get_seconds": 1.740206872113049
+            }
+          ]
+        },
+        {
+          "implementation": "integration",
+          "source": "e4f3ac4",
+          "storage_units": 8,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.802163377404213,
+              "get_seconds": 20.48101119324565
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.46690602786839,
+              "get_seconds": 24.158324832096696
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.4689056482166052,
+              "get_seconds": 25.38842401187867
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.437320213764906,
+              "get_seconds": 9.562358679249883
+            }
+          ]
+        },
+        {
+          "implementation": "integration",
+          "source": "e4f3ac4",
+          "storage_units": 8,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.4573671808466315,
+              "get_seconds": 19.234961519017816
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.8316512117162347,
+              "get_seconds": 15.978203253820539
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.8032590448856354,
+              "get_seconds": 15.32396567426622
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.860289242118597,
+              "get_seconds": 15.01413413323462
+            }
+          ]
+        }
+      ],
+      "diagnostics": [
+        {
+          "kind": "normal",
+          "storage_units": 16,
+          "get_seconds": 16.862026509828866,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 240,
+              "union_seconds": 16.700342641212046,
+              "bytes": 128849018880
+            },
+            "ucx.rma.group_readv": {
+              "count": 128,
+              "union_seconds": 0.1817212700843811,
+              "bytes": 8053063680
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.0007115481421351433,
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "kind": "complex",
+          "storage_units": 16,
+          "get_seconds": 4.049593780189753,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 240,
+              "union_seconds": 3.372992044314742,
+              "bytes": 107376476160
+            },
+            "ucx.rma.group_readv": {
+              "count": 128,
+              "union_seconds": 0.8074695896357298,
+              "bytes": 6711029760
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.5177850993350148,
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "kind": "normal",
+          "storage_units": 8,
+          "get_seconds": 22.32752663269639,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 120,
+              "union_seconds": 22.25086755491793,
+              "bytes": 64424509440
+            },
+            "ucx.rma.group_readv": {
+              "count": 64,
+              "union_seconds": 0.0996130844578147,
+              "bytes": 8053063680
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.0006993124261498451,
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "kind": "complex",
+          "storage_units": 8,
+          "get_seconds": 17.76195835042745,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 120,
+              "union_seconds": 17.050211389549077,
+              "bytes": 53688238080
+            },
+            "ucx.rma.group_readv": {
+              "count": 64,
+              "union_seconds": 0.08903726376593113,
+              "bytes": 6711029760
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.544408917427063,
+              "bytes": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "environment": "B",
+      "integration_source": "0dc7e2f",
+      "cases": [
+        {
+          "implementation": "integration",
+          "source": "0dc7e2f",
+          "storage_units": 16,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.6609336026012897,
+              "get_seconds": 7.957168341614306
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.175152599811554,
+              "get_seconds": 24.784883440472186
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.2354951407760382,
+              "get_seconds": 7.700822597369552
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.2049969621002674,
+              "get_seconds": 18.511299137957394
+            }
+          ]
+        },
+        {
+          "implementation": "integration",
+          "source": "0dc7e2f",
+          "storage_units": 16,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 7.070240953937173,
+              "get_seconds": 7.8593553099781275
+            },
+            {
+              "round": 2,
+              "put_seconds": 4.5987512562423944,
+              "get_seconds": 8.114660675637424
+            },
+            {
+              "round": 3,
+              "put_seconds": 5.4150622533634305,
+              "get_seconds": 8.277011631056666
+            },
+            {
+              "round": 4,
+              "put_seconds": 4.626470916904509,
+              "get_seconds": 8.30613893084228
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 16,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.0810469975695014,
+              "get_seconds": 2.971332870423794
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.4802471539005637,
+              "get_seconds": 2.9756897129118443
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.4543714905157685,
+              "get_seconds": 2.9545929646119475
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.3283211262896657,
+              "get_seconds": 2.8491504043340683
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 16,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.677909841760993,
+              "get_seconds": 3.1843799306079745
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.5035878950729966,
+              "get_seconds": 2.8617331320419908
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.4566097864881158,
+              "get_seconds": 1.9973715767264366
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.69752561673522,
+              "get_seconds": 2.1266056783497334
+            }
+          ]
+        }
+      ],
+      "diagnostics": []
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+# 2026-12-06：Rust backend 集成与 Medium 性能定位
+
+当前测量的集成源码为 `f1e2ed6a854803dd6b1330217b018a2a698fcdec`。
+**性能复现尚未成功，通用性和稳定性仍需验证。** 本记录中的历史结果、
+同节点参考对照和独立诊断分别列出，不能互相替代。
+基准条件曾未经对齐就被用于比较，不能据此证明可迁移性；后续遵守
+[固定条件与通用性约束](constraints.md)，不通过调整外部条件消除差距。
+
+## 开发进展
+
+| 变更 | 实现与原因 | 对应提交 |
+| --- | --- | --- |
+| 统一后端入口 | `rust_backend` 配置与 `TQ_RUST_BACKEND` 同时选择 controller 和数据面；环境变量优先，移除旧 controller 开关；保留既有 Rust FIFO sampler 行为 | `bbb4bee` |
+| 节点服务与逻辑 SU 分离 | 每节点一个 native 服务，同节点 SU 共享连接；保持逻辑 SU 的路由、容量、更新与 checkpoint 语义 | `bb5172a`、`027efd1` |
+| 调整源码结构 | 根目录 Cargo crate，controller 与数据面统一编译，Python 适配集中在 `transfer_queue/rust/` | `d4f0732`、`fac7263` |
+| 修复 nested tensor 打包 | 拷贝被选中的行，避免序列化整个 backing storage | `c1cedac` |
+| 默认使用 UCX direct RMA | 消除额外启用开关，使 UCX 默认走既有 direct RMA 路径 | `9b1a787` |
+| 优化跨行 PUT | 在 native 批次准入范围内生成拥有型快照，支持非连续行选择；路由分组复用输入行视图，减少重复 Python 对象构造 | `709032d`、`e4f3ac4` |
+| 修正 GET 接收路径 | 每个 SU 使用紧凑接收区，完成后由 Rust 按请求位置组装，再统一解码；修正早期共享输出被反复注册的问题 | `f1e2ed6`，替代 `0dc7e2f` 的接收方式 |
+| 补充 UCX 错误证据 | 记录服务端回复和完成确认错误，保留既有超时行为 | `56b11e5` |
+
+控制面继续负责元数据与调度，payload 经 storage manager、native client 和存储服务传输。
+上述优化没有改变 SU 路由，也没有按硬件型号、负载名称或固定 SU 数量添加专用路径。
+这不代表所有拓扑已通过性能验收。
+
+## 测量口径与固定条件
+
+使用 [原有性能脚本](../scripts/performance_test/perftest.py) 的完整公开 API 计时，
+包含脚本的 actor 调用等待。每个有效用例必须完成四轮，首轮计入，profiling 另起调用。
+保留 `PUT → LIST → GET → CLEAR` 顺序，数据创建、LIST、CLEAR 和轮间等待不计入吞吐时间。
+
+这里沿用脚本的 E2E/Total 定义：
+
+- PUT：`payload_bytes × 8 / put_seconds / 1e9`。
+- GET：`payload_bytes × 8 / get_seconds / 1e9`。
+- E2E：`2 × payload_bytes × 8 / (put_seconds + get_seconds) / 1e9`。
+
+三项均取各轮速率的算术平均，单位为十进制 **Gb/s**。
+E2E 是 PUT 与 GET 的合计有效吞吐，不是整个四步流程的耗时吞吐，也不是纯网络带宽。
+脚本原 CSV 使用 `GiB × 8 / 秒`，换算为十进制 Gb/s 的系数为 `1.073741824`。
+
+| 项目 | 当前固定条件 |
+| --- | --- |
+| 拓扑 | 两个物理节点；writer/reader 在节点 0，单个存储服务在节点 1；全部 payload 远端 |
+| Medium | batch 4096，15 个字段，sequence 32768 |
+| 数据 | 普通为 float32；complex 使用原脚本的 regular、nested、string 组合 |
+| 应用字节 | 普通 8,053,063,680；complex 6,710,927,360 |
+| 逻辑 SU | 正式对照 16；8 SU 为额外通用性检查 |
+| 执行资源 | client concurrency 8，copy worker 8，pipeline 8，server worker/session 名额 64 |
+| 内存与连接 | chunk 64 MiB，inflight payload credits 512 MiB，lazy connection |
+| 软件 | Linux x86_64，CPython 3.13，Torch 2.15.0+cpu，TensorDict 0.14.3，Ray 2.61.0，UCX 1.23.0 |
+| UCX 设置 | `rc,self`；RMA/RNDV rail 上限均为 8，最小 RMA chunk 1024 B；设备由运行时探测；host 非阻塞注册关闭 |
+| Read 设置 | `TQ_UCX_READ_BYTES=268435456`，`TQ_UCX_READ_OPERATIONS=256`，`TQ_UCX_COALESCE_BYTES=8388608` |
+| 数值库线程 | OMP、OpenBLAS、MKL 线程数均为 1 |
+
+这些是当前测量的完整关键条件，不是跨环境推荐配置或默认值证明。
+优化过程中保持这些条件不变；通用资源策略仍需内部改进，不能依赖用户逐机调参。
+
+## 最新完整 Medium 结果
+
+环境 A，同一节点对顺序运行集成版与参考实现。
+集成版 `f1e2ed6`；参考实现 `bf17900fca021fab7ecb76f3217f1913efcc7888`。
+以下四个用例均成功完成四轮；整组任务及其他环境的完成情况另行标注。
+
+| 数据 | 集成 PUT | 集成 GET | 集成 E2E | 参考 PUT | 参考 GET | 参考 E2E | E2E 比值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 普通 Medium | 50.67 | 13.76 | 21.18 | 40.22 | 23.62 | 29.49 | 0.72× |
+| Complex Medium | 26.38 | 15.22 | 19.23 | 35.36 | 26.05 | 29.77 | 0.65× |
+
+普通 PUT 的提升不能抵消 GET 的差距，两类 E2E 均未达到 0.9×。
+普通 GET 四轮约为 5.684、5.035、3.251、5.806 秒，仍有明显波动。
+逐轮字节数与耗时保存在 [脱敏数据](data/2026-12-06-medium.json)，可按上面的公式重算。
+
+环境 B 的同版本任务仍在等待执行，不能用旧版本数据表示本次修复效果。
+其最近一次完整旧版对照（`0dc7e2f`，16 SU）如下：
+
+| 数据 | 集成 PUT / GET / E2E | 参考 PUT / GET / E2E | E2E 比值 |
+| --- | ---: | ---: | ---: |
+| 普通 Medium | 44.51 / 5.64 / 9.25 | 39.31 / 21.94 / 27.57 | 0.34× |
+| Complex Medium | 10.20 / 6.60 / 7.95 | 31.06 / 21.94 / 25.52 | 0.31× |
+
+## 与历史文档基准的差距
+
+参考来源：[公开的六档复测记录](https://github.com/ji-huazhong/tq_rust/blob/b216bab/docs/results/cluster-a-general64-retest-six-workloads-20261206/README.md)。
+实测源码 `f04a2990533d393d60769d57473ba760d3aed8fb` 与当前参考版本的
+`rust/`、`transfer_queue/` 源码相同。
+
+| 历史数据 | 总 PUT | 总 GET | 远端 PUT | 远端 GET |
+| --- | ---: | ---: | ---: | ---: |
+| 普通 Medium | 484.40 | 463.56 | 242.20 | 231.78 |
+| Complex Medium | 371.61 | 210.66 | 185.81 | 105.33 |
+
+历史测量为 aarch64、每节点一个服务，本地/远端应用字节各半，copy worker 32、
+ready connection budget 16、server worker 16、三轮含首轮；Torch 2.10.0、Ray 2.55.1。
+远端和总吞吐使用同一个完整 API 时间，不能把总吞吐与当前全远端结果直接相除。
+这些差异尚未被证明是性能落差的原因，更不能通过改变当前条件消除差距。
+**即使追平当前较慢的同节点参考实现，也不能单独宣称历史文档性能已复现。**
+
+## GET 根因与修复证据
+
+独立诊断确认：旧共享输出路径在每个 SU 注册完整结果列，16 SU 导致累计注册字节为读取字节的 16 倍。
+`f1e2ed6` 将每个 SU 的接收范围缩小为其实际列数据，累计注册量降到 1 倍。
+
+| 源码 | 数据 | SU | native 读取 GiB | 累计注册 GiB | 注册倍数 | 注册活动区间并集（秒） |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `e4f3ac4` | 普通 | 16 | 7.500 | 120.000 | 16× | 16.700 |
+| `f1e2ed6` | 普通 | 16 | 7.500 | 7.500 | 1× | 1.193 |
+| `e4f3ac4` | Complex | 16 | 6.250 | 100.002 | 16× | 3.373 |
+| `f1e2ed6` | Complex | 16 | 6.250 | 6.250 | 1× | 2.441 |
+
+诊断不属于四轮验收，前后分配也不同；这证明注册放大的消除，不是严格的性能倍数实验。
+native 字节含列编码开销，与应用 payload 略有区别。累计注册量不等于同时驻留内存。
+阶段时间先按活动区间取并集，不把并发线程时间相加；不同阶段仍可重叠。
+
+新路径还有一次 native 组装复制。普通/complex 的复制区间并集分别约为 0.930/1.540 秒，
+complex 的最终 Python 解码约为 0.659 秒。它们和注册、Read 可能重叠，不能相加为 API 耗时。
+注册仍然昂贵，临时接收区与最终结果同时存在时的内存峰值也需要继续核实。
+
+旧版 `e4f3ac4` 的额外 8 SU 检查曾出现明显退化：
+
+| 数据 | 16 SU PUT / GET / E2E | 8 SU PUT / GET / E2E |
+| --- | ---: | ---: |
+| 普通 Medium | 39.07 / 6.06 / 9.81 | 38.90 / 3.77 / 6.77 |
+| Complex Medium | 24.76 / 7.99 / 11.95 | 25.87 / 3.31 / 5.85 |
+
+这些是旧路径结果，新路径的 8 SU 四轮数据尚未返回；不能提前宣称已解决 SU 数量变化时的退化。
+
+## 验证与后续工作
+
+`f1e2ed6` 已取得的验证结果：
+
+| 检查 | 结果 |
+| --- | --- |
+| `python -m compileall -q transfer_queue tutorial tests` | 通过 |
+| 完整 Python 回归，macOS arm64 | 1046 passed，19 skipped |
+| `cargo test --locked` | 152 passed，3 ignored |
+| Linux native storage smoke | 21 passed，1 skipped；额外局部失败不发布结果用例 1 passed |
+| Linux Rust-enabled 公开 KV/link E2E 子集，ZMQ | 136 passed，2 skipped |
+| Linux UCX release build | 通过；跨节点 preflight 与上表四轮用例通过 |
+
+优先继续在目标测试环境使用普通/complex Medium 定位完整 E2E，保持原验收条件。
+正确性检查覆盖不同 SU 数、重复/乱序 key、结果可写性及局部失败，但不替代跨环境性能验证。
+
+- 查明参考实现自身远低于历史文档的开销，按相同口径拆分注册、复制、解码与控制面等待。
+- 审核按物理 endpoint 重复创建 client 工作池、缓存和额度的行为，防止增加节点时资源成倍增长。
+- 核实紧凑接收区与最终输出的内存生命周期，避免临时内存随批次或 SU 分组无界扩张。
+- 完成新路径的 8/16 SU 对照及另一环境验证；持续推进能力与吞吐波动均需检查。
+- Small/Large、ZMQ/TCP 的当前版本完整矩阵仍待补齐；历史 Large GET 超时尚未定位，不视作已修复。
+
+本次记录只导出选定数值与公开源码引用，不包含运行平台原始产物。
