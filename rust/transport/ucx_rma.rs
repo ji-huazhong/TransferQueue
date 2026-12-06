@@ -770,7 +770,8 @@ impl Connection {
         self.send_frames(&packet)?;
         let mut ack = [0u8];
         let wait = trace::Span::new("ucx.rma.await_done", 0);
-        check(self.receive_bytes(&mut ack, self.timeout))?;
+        check(self.receive_bytes(&mut ack, self.timeout))
+            .map_err(|error| format!("RMA completion acknowledgement failed: {error}"))?;
         if ack != [0xd3] {
             return Err("invalid RMA completion acknowledgement".into());
         }

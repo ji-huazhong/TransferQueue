@@ -747,8 +747,9 @@ pub fn serve(
                                             [0; 4],
                                         );
                                     }
-                                    let result = connection.reply(&service, packet, &buffers);
-                                    if result.is_err() {
+                                    if let Err(error) = connection.reply(&service, packet, &buffers)
+                                    {
+                                        eprintln!("UCX server reply failed: {error}");
                                         break;
                                     }
                                 }
