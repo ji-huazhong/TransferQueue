@@ -213,6 +213,31 @@ cargo test --release --locked --lib batch_read::tests::merge_layout_metadata -- 
 这减少约 3 ms 的规划开销，不等于 GET 吞吐已达标。普通 Medium 在 200 Gb/s 下
 整个 PUT 或 GET 各只有约 322 ms；仍需解决注册和复制的秒级耗时。
 
+### 结果容器只构造一次
+
+SimpleStorage 适配层原先先构造 TensorDict，再把普通张量逐字段替换成 nested tensor。
+现在先解码到字段字典，完成原有 nested 包装，最后统一构造 TensorDict；保留标量、
+变长行、对象和结果独立可写语义。公开 native Client 的 dense 返回行为没有变化。
+`python.decode` 观测范围覆盖完整结果构造，包含 nested 包装与最终 TensorDict。
+
+[CPU 诊断](../scripts/diagnostics/get_decode_probe.py)以普通 Medium 的列数和 shape
+构造真实结果视图；输入缓冲在计时前分配，不读取 payload，不包含网络或公开 API。
+两种策略分别使用新进程，每组四轮含首轮，每轮 100 次；第一调用时间单独保留。
+Python 3.13.12、Torch 2.15.0+cpu、TensorDict 0.14.3，依赖与线程设置不变。
+
+| 构造方式 | 四轮每次平均 ms | 新进程第一调用 ms |
+| --- | ---: | ---: |
+| 先构造容器，再替换字段 | 1.641 | 6.457 |
+| 先处理字段，再构造容器 | 1.474 | 6.185 |
+
+观测到约 10.2% 的构造耗时下降，绝对值约 0.167 ms，不作为 E2E 提升的证据。
+[逐轮数据](data/2026-12-06-notebook-decode.json)与诊断一并保存：
+
+```sh
+PYTHONPATH=. python scripts/diagnostics/get_decode_probe.py container-first
+PYTHONPATH=. python scripts/diagnostics/get_decode_probe.py fields-first
+```
+
 ### 普通 Medium 的 Notebook CPU 筛选
 
 [可重跑的诊断](../scripts/diagnostics/get_assembly_probe.rs)直接调用生产

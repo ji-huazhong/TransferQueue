@@ -23,7 +23,8 @@ from transfer_queue.storage.simple_storage import StorageUnit, StorageUnitData
 from transfer_queue.utils.tensor_utils import _pack_tensor_values
 from transfer_queue.utils.zmq_utils import get_node_ip_address
 
-from .client import Client, _decode, _encode, _prepare
+from . import tracing
+from .client import Client, _decode_fields, _encode, _prepare
 
 
 def _client(endpoint, backend, *, concurrency=8):
@@ -233,15 +234,16 @@ class NativePayloadTransfer(PayloadTransfer):
                 if isinstance(result, BaseException):
                     raise result
             count = sum(len(indexes) for _, indexes, _ in requests)
-            batch = _decode(msgpack.unpackb(schema, raw=False), output.finish(), count, clients[0]._native)
-            # SimpleStorage returns non-scalar rows as nested tensors, even
-            # when all row shapes match. Wrap the final allocation without a copy.
-            for name, column in list(batch.items()):
-                if isinstance(column, torch.Tensor) and not column.is_nested and column.ndim > 1:
-                    batch[name] = torch.nested.nested_tensor_from_jagged(
-                        column.flatten(0, 1), torch.arange(count + 1) * column.shape[1]
-                    )
-            return batch
+            with tracing.stage("python.decode"):
+                columns = _decode_fields(msgpack.unpackb(schema, raw=False), output.finish(), count, clients[0]._native)
+                # SimpleStorage returns non-scalar rows as nested tensors, even
+                # when all row shapes match. Wrap the final allocation without a copy.
+                for name, column in columns.items():
+                    if isinstance(column, torch.Tensor) and not column.is_nested and column.ndim > 1:
+                        columns[name] = torch.nested.nested_tensor_from_jagged(
+                            column.flatten(0, 1), torch.arange(count + 1) * column.shape[1]
+                        )
+                return TensorDict(columns, batch_size=[count])
         except (ValueError, RuntimeError) as error:
             if "incompatible row types for field" in str(error) or str(error) == "incompatible read batch fields":
                 return None

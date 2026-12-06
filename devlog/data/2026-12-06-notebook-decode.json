@@ -1,0 +1,79 @@
+{
+  "baseline_source": "92afe16",
+  "candidate_change": "normalize decoded fields before constructing the final TensorDict",
+  "diagnostic": "scripts/diagnostics/get_decode_probe.py",
+  "scope": "CPU decode and return construction; buffers allocated before timing and never read; not API throughput",
+  "rows": 4096,
+  "fields": 15,
+  "field_width": 32768,
+  "dtype": "float32",
+  "process_policy": "one fresh process per strategy, four rounds including first, 100 calls per round; first call retained separately",
+  "baseline": [
+    {
+      "mode": "container-first",
+      "round": 1,
+      "calls": 100,
+      "first_call_seconds": 0.006457317969761789,
+      "seconds_per_call": 0.0016861408005934208,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    },
+    {
+      "mode": "container-first",
+      "round": 2,
+      "calls": 100,
+      "first_call_seconds": 0.001647692988626659,
+      "seconds_per_call": 0.0016373111261054874,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    },
+    {
+      "mode": "container-first",
+      "round": 3,
+      "calls": 100,
+      "first_call_seconds": 0.0016632649349048734,
+      "seconds_per_call": 0.0016210883355233818,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    },
+    {
+      "mode": "container-first",
+      "round": 4,
+      "calls": 100,
+      "first_call_seconds": 0.001646476099267602,
+      "seconds_per_call": 0.0016177718457765877,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    }
+  ],
+  "candidate": [
+    {
+      "mode": "fields-first",
+      "round": 1,
+      "calls": 100,
+      "first_call_seconds": 0.006184637080878019,
+      "seconds_per_call": 0.0015171897725667805,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    },
+    {
+      "mode": "fields-first",
+      "round": 2,
+      "calls": 100,
+      "first_call_seconds": 0.00147585803642869,
+      "seconds_per_call": 0.0014612448716070502,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    },
+    {
+      "mode": "fields-first",
+      "round": 3,
+      "calls": 100,
+      "first_call_seconds": 0.00147981196641922,
+      "seconds_per_call": 0.0014585908025037497,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    },
+    {
+      "mode": "fields-first",
+      "round": 4,
+      "calls": 100,
+      "first_call_seconds": 0.0014836069894954562,
+      "seconds_per_call": 0.001457248767837882,
+      "scope": "CPU decode and return construction; no payload touch, network or public API"
+    }
+  ]
+}
