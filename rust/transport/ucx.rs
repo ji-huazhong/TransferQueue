@@ -417,7 +417,6 @@ impl Connection {
         diagnostic.emit(true, None, [bytes.len()], status);
         status
     }
-    #[cfg(test)]
     fn send<T: AsRef<[u8]>>(&self, packet: &[T]) -> Result<()> {
         let buffers: Vec<_> = packet
             .iter()
@@ -468,6 +467,9 @@ impl Connection {
     }
 
     fn send_frames(&self, packet: &[Frame]) -> Result<()> {
+        if unsafe { tq_ucx_explicit_registration_supported() } == 0 {
+            return self.send(packet);
+        }
         let started = trace::enabled().then(trace::now);
         let (layout, runs) = packet_wire::plan(packet, self.send_target)?;
         if let Some(started) = started {
@@ -485,20 +487,70 @@ impl Connection {
                 ],
             );
         }
-        // Let the selected TAG protocol register only its required memory domains.
-        // Packet owners remain borrowed until send_buffers completes or drains.
+        // Map adjacent/overlapping views once. Never pin unrelated columns in
+        // gaps: the total mapped range is bounded by this packet's payload.
+        let mut spans = std::collections::BTreeMap::new();
+        for frame in packet.iter().skip(1) {
+            if let Frame::Shared { owner, range } = frame {
+                if range.is_empty() {
+                    continue;
+                }
+                let entry = spans
+                    .entry(Arc::as_ptr(owner) as usize)
+                    .or_insert_with(|| (Arc::clone(owner), vec![]));
+                entry.1.push(range.clone());
+            }
+        }
+        let mut mapped_bytes = 0usize;
+        let mut regions = std::collections::BTreeMap::new();
+        for (identity, (owner, ranges)) in spans {
+            let mut mapped = vec![];
+            for range in contiguous_ranges(ranges) {
+                if range.len() > protocol::MAX_BYTES - mapped_bytes {
+                    return Err("registered packet exceeds byte limit".into());
+                }
+                mapped_bytes += range.len();
+                let region = registered::RegisteredRegion::new(
+                    &self.channel,
+                    Arc::clone(&owner),
+                    range.clone(),
+                )?;
+                mapped.push((range, region));
+            }
+            regions.insert(identity, mapped);
+        }
         let buffers = runs
             .iter()
             .map(|run| {
+                if run.source > 0
+                    && let Frame::Shared { owner, .. } = &packet[run.source]
+                    && !run.range.is_empty()
+                    && let Some(mapped) = regions.get(&(Arc::as_ptr(owner) as usize))
+                {
+                    let (_, region) = mapped
+                        .iter()
+                        .find(|(span, _)| {
+                            span.start <= run.range.start && run.range.end <= span.end
+                        })
+                        .ok_or("packet view has no registered range")?;
+                    return region.send_buffer(run.range.clone());
+                }
                 let bytes = run.bytes(packet);
-                Buffer {
+                Ok(Buffer {
                     data: bytes.as_ptr().cast_mut().cast(),
                     length: bytes.len(),
                     region: std::ptr::null_mut(),
-                }
+                })
             })
-            .collect::<Vec<_>>();
-        self.send_buffers(&layout, &buffers)
+            .collect::<Result<Vec<_>>>()?;
+        let sent = self.send_buffers(&layout, &buffers);
+        // Drain precedes every unmap, including timeout and partial posting.
+        // A cleanup failure is fatal to this connection, not hidden by Drop.
+        let cleanup = regions
+            .values_mut()
+            .flatten()
+            .try_for_each(|(_, region)| region.unmap().map(|_| ()));
+        sent.and(cleanup)
     }
 
     fn receive_layout(&mut self, idle_timeout: Duration) -> Result<Option<Layout>> {
@@ -1072,7 +1124,7 @@ mod tests {
     }
 
     #[test]
-    fn request_slab_recycles_only_after_cancelled_send_drains() {
+    fn registered_request_slab_recycles_only_after_cancel_and_unmap() {
         let (mut connection, release, server) = stopped_receiver(8 * 1024 * 1024);
         let size = 48 * 1024 * 1024;
         let bytes = vec![7; size];
