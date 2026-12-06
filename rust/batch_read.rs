@@ -6,7 +6,7 @@
 use crate::{
     Result,
     batch_budget::{Budget, Permit},
-    output::{BatchOutput, ReadError, WriteGrant},
+    output::{BatchOutput, ReadError},
     output_allocation::OutputColumn,
     protocol::{self, ColumnLayout, Field, Packet, Request},
     read_plan,
@@ -30,10 +30,6 @@ enum DirectState {
 enum Destination {
     Direct(Mutex<DirectState>),
     Mapped(Arc<BatchOutput>),
-    Shared {
-        grants: Mutex<Vec<Option<WriteGrant>>>,
-        groups: Option<Vec<Range<usize>>>,
-    },
     Columns {
         // Each existing column group owns a complete independent output. A
         // finished group can transfer ownership while other groups still write;
@@ -114,10 +110,10 @@ struct PendingChunk {
 }
 
 impl ReadBatch {
-    /// Keep each partition's source lease and admission plan, but receive into
-    /// disjoint rows of one final output instead of copying completed batches.
-    pub fn merge(
-        batches: &mut [&mut Self],
+    /// Plan the final row order without changing any source lease, admission
+    /// plan or compact receive allocation.
+    pub fn merged_output(
+        batches: &[&Self],
         positions: &[Vec<usize>],
     ) -> Result<(Arc<BatchOutput>, Vec<u8>)> {
         if batches.is_empty() || batches.len() != positions.len() {
@@ -149,7 +145,6 @@ impl ReadBatch {
                         output.check_pending()?;
                     }
                 }
-                Destination::Shared { .. } => return Err("read batch is already mapped".into()),
             }
             if rows.len() != batch.keys.len() {
                 return Err("read batch positions do not match keys".into());
@@ -186,33 +181,28 @@ impl ReadBatch {
         }
         let schema = batches[0].export_schema(&fields)?;
         let output = Arc::new(BatchOutput::mapped(keys, fields, ranges, Some(order))?);
-        for (index, batch) in batches.iter_mut().enumerate() {
-            let groups = match &batch.destination {
-                Destination::Columns { groups, .. } => Some(groups.clone()),
-                _ => None,
-            };
-            let rows = if groups.is_some() {
-                vec![(0..batch.keys.len()).collect()]
-            } else {
-                batch
-                    .ranges
-                    .iter()
-                    .map(|&(a, b)| batch.order[a..b].to_vec())
-                    .collect()
-            };
-            let columns = groups.as_ref().map_or_else(
-                || vec![(0..batch.fields.len()).collect()],
-                |groups| groups.iter().map(|g| g.clone().collect()).collect(),
-            );
-            let grants = output
-                .begin(index, &batch.keys)?
-                .split_by(&rows, &columns)?;
-            batch.destination = Destination::Shared {
-                grants: Mutex::new(grants.into_iter().map(Some).collect()),
-                groups,
-            };
-        }
         Ok((output, schema))
+    }
+
+    pub fn write_output(
+        &self,
+        output: &Arc<BatchOutput>,
+        index: usize,
+        client: &Client,
+    ) -> std::result::Result<(), ReadError> {
+        let grant = output.begin(index, &self.keys)?;
+        let columns = self.finish_columns()?;
+        let response = protocol::Response {
+            keys: self.keys.clone(),
+            fields: self.fields.clone(),
+            ..Default::default()
+        };
+        let reply = (
+            (0..self.keys.len()).collect(),
+            response,
+            columns.iter().map(|column| &column[..]).collect(),
+        );
+        grant.write(&[reply], client.copy_executor())
     }
 
     pub fn prepare(
@@ -410,22 +400,6 @@ impl ReadBatch {
     ) -> std::result::Result<crate::routing::PreparedRead, ReadError> {
         let mut request = self.request(index)?;
         let grant = match &self.destination {
-            Destination::Shared { grants, groups } => {
-                if let Some(groups) = groups {
-                    request.select_fields = Some(
-                        self.fields[groups[index].clone()]
-                            .iter()
-                            .map(|f| f.name.clone())
-                            .collect(),
-                    );
-                }
-                grants
-                    .lock()
-                    .map_err(|_| "read batch grants poisoned".to_string())?
-                    .get_mut(index)
-                    .and_then(Option::take)
-                    .ok_or("read batch chunk already claimed".to_string())?
-            }
             Destination::Columns {
                 groups, outputs, ..
             } => {
@@ -555,12 +529,7 @@ impl ReadBatch {
 
     fn decode_order(&self) -> Vec<usize> {
         let mut order: Vec<_> = (0..self.weights.len()).collect();
-        if let Destination::Columns { groups, .. }
-        | Destination::Shared {
-            groups: Some(groups),
-            ..
-        } = &self.destination
-        {
+        if let Destination::Columns { groups, .. } = &self.destination {
             // Object columns must materialize Python values; tensor columns
             // can wrap a completed allocation. Start this CPU tail early while
             // other owners progress. Preserve contiguous source groups and
@@ -583,11 +552,9 @@ impl ReadBatch {
         self.check_process()?;
         client.check_process()?;
         match &self.destination {
-            Destination::Columns { .. } | Destination::Mapped(_) | Destination::Shared { .. } => {
-                client
-                    .submit_read(self.prepare_chunk(client, index)?)?
-                    .wait()
-            }
+            Destination::Columns { .. } | Destination::Mapped(_) => client
+                .submit_read(self.prepare_chunk(client, index)?)?
+                .wait(),
             Destination::Direct(state) => {
                 let request = self.request(index)?;
                 {
@@ -631,11 +598,13 @@ impl ReadBatch {
     }
 
     pub fn finish(&self) -> Result<(Vec<u8>, Vec<OutputColumn>)> {
+        let payload = self.finish_columns()?;
+        Ok((self.export_schema(&self.fields)?, payload))
+    }
+
+    fn finish_columns(&self) -> Result<Vec<OutputColumn>> {
         self.check_process()?;
         let payload = match &self.destination {
-            Destination::Shared { .. } => {
-                return Err("finish the shared output after all batches complete".into());
-            }
             Destination::Mapped(output) => output.finish()?,
             Destination::Columns {
                 outputs,
@@ -670,18 +639,11 @@ impl ReadBatch {
             }
         };
         self.release_lease()?;
-        Ok((self.export_schema(&self.fields)?, payload))
+        Ok(payload)
     }
 
     pub fn has_column_groups(&self) -> bool {
-        matches!(
-            &self.destination,
-            Destination::Columns { .. }
-                | Destination::Shared {
-                    groups: Some(_),
-                    ..
-                }
-        )
+        matches!(&self.destination, Destination::Columns { .. })
     }
 
     pub fn finish_group(&self, index: usize) -> Result<(Vec<u8>, Vec<OutputColumn>)> {

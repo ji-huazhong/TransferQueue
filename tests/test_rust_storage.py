@@ -112,7 +112,7 @@ def test_dense_row_preparation_borrows_strided_source():
 
 @pytest.mark.parametrize("chunk_bytes", [32, 64, 1024])
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
-def test_shared_read_output_maps_repeated_keys_and_publishes_only_when_complete(storage, chunk_bytes, pipeline_depth):
+def test_assembled_read_output_maps_repeated_keys_and_publishes_only_when_complete(storage, chunk_bytes, pipeline_depth):
     import msgpack
 
     from transfer_queue import _rust
@@ -130,15 +130,35 @@ def test_shared_read_output_maps_repeated_keys_and_publishes_only_when_complete(
             _rust.BatchOutput.from_batches(plans, [[0, 2], [1, 2, 4]])
         output, schema = _rust.BatchOutput.from_batches(plans, [[3, 0], [1, 2, 4]])
         credit = None if client._chunk_budget is None else client._chunk_budget._native
-        plans[0].execute_mapped(credit)
+        plans[0].execute_into(output, 0, credit)
         with pytest.raises(RuntimeError, match="incomplete"):
             output.finish()
-        plans[1].execute_mapped(credit)
+        plans[1].execute_into(output, 1, credit)
         result = _decode(msgpack.unpackb(schema, raw=False), output.finish(), 5)["x"]
         torch.testing.assert_close(result, torch.arange(24).reshape(6, 4)[[0, 1, 4, 4, 5]])
         result[2].fill_(-1)
         assert result[3, 0].item() == 16
         assert owner.get_data(["x"], [4])["x"][0][0].item() == 16
+    finally:
+        client.close()
+
+
+def test_assembled_read_output_rejects_partial_result_after_source_removal(storage):
+    from transfer_queue import _rust
+
+    owner = storage[0]
+    owner.put_data({"x": torch.arange(8).reshape(2, 4)}, [0, 1])
+    client = Client(owner.server.endpoint, pipeline_depth=2)
+    try:
+        plans = [client._native.prepare_get([key], owner.partition, ["x"], client._chunk_bytes) for key in ["0", "1"]]
+        output, _ = _rust.BatchOutput.from_batches(plans, [[0], [1]])
+        credit = client._chunk_budget._native
+        plans[0].execute_into(output, 0, credit)
+        owner.clear([1])
+        with pytest.raises((ValueError, RuntimeError), match="does not exist"):
+            plans[1].execute_into(output, 1, credit)
+        with pytest.raises(RuntimeError, match="incomplete"):
+            output.finish()
     finally:
         client.close()
 
@@ -313,8 +333,8 @@ def test_native_service_supports_admin_writer_and_reader(transport):
 
         reads = [reader._native.prepare_get([key], owner.partition, ["x"], reader._chunk_bytes) for key in ["1", "0"]]
         output, _ = _rust.BatchOutput.from_batches(reads, [[1], [0]])
-        for read in reads:
-            read.execute_mapped(None if reader._chunk_budget is None else reader._chunk_budget._native)
+        for index, read in enumerate(reads):
+            read.execute_into(output, index, None if reader._chunk_budget is None else reader._chunk_budget._native)
         restored = torch.from_numpy(output.finish()[0]).view(torch.int64).reshape(2, 3)
         torch.testing.assert_close(restored, batch["x"])
         assert owner.active_key_count == 2

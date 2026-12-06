@@ -507,7 +507,10 @@ impl WriteGrant {
         Ok(columns)
     }
 
-    fn plans<'a>(&self, replies: &'a [Reply]) -> std::result::Result<Vec<CopyPlan<'a>>, ReadError> {
+    fn plans<'a, B: AsRef<[u8]>>(
+        &self,
+        replies: &'a [Reply<B>],
+    ) -> std::result::Result<Vec<CopyPlan<'a>>, ReadError> {
         let rows = &self.rows;
         let mut seen = vec![false; rows.len()];
         let mut mappings = Vec::with_capacity(replies.len());
@@ -515,7 +518,7 @@ impl WriteGrant {
             mappings.push(self.validate_response(
                 positions,
                 response,
-                &blobs.iter().map(|b| b.len()).collect::<Vec<_>>(),
+                &blobs.iter().map(|b| b.as_ref().len()).collect::<Vec<_>>(),
             )?);
             for &row in positions {
                 if std::mem::replace(&mut seen[row], true) {
@@ -536,7 +539,7 @@ impl WriteGrant {
                 let mut offset = 0;
                 for (local, &row) in positions.iter().enumerate() {
                     let end = offset + response.fields[index].sizes[local];
-                    pieces[row] = &blobs[index][offset..end];
+                    pieces[row] = &blobs[index].as_ref()[offset..end];
                     offset = end;
                 }
             }
@@ -687,9 +690,9 @@ impl WriteGrant {
             .collect()
     }
 
-    pub fn write(
+    pub fn write<B: AsRef<[u8]>>(
         mut self,
-        replies: &[Reply],
+        replies: &[Reply<B>],
         executor: &CopyExecutor,
     ) -> std::result::Result<(), ReadError> {
         self.chunk.output.check_process()?;

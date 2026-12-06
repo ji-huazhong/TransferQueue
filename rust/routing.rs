@@ -1047,7 +1047,7 @@ fn split_plan<'a>(
     Ok((part, data))
 }
 
-pub(crate) type Reply = (Vec<usize>, Response, Vec<Frame>);
+pub(crate) type Reply<B = Frame> = (Vec<usize>, Response, Vec<B>);
 
 fn wait_replies(
     calls: Vec<(Vec<usize>, client::PendingReply)>,

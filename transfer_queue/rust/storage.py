@@ -220,9 +220,12 @@ class NativePayloadTransfer(PayloadTransfer):
             results = await asyncio.gather(
                 *(
                     self._run(
-                        plan.execute_mapped, None if client._chunk_budget is None else client._chunk_budget._native
+                        plan.execute_into,
+                        output,
+                        index,
+                        None if client._chunk_budget is None else client._chunk_budget._native,
                     )
-                    for client, plan in zip(clients, plans, strict=True)
+                    for index, (client, plan) in enumerate(zip(clients, plans, strict=True))
                 ),
                 return_exceptions=True,
             )

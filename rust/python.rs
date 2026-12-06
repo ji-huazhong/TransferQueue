@@ -927,7 +927,7 @@ impl Client {
     }
 }
 
-#[pyclass]
+#[pyclass(frozen)]
 struct ReadBatch {
     client: Arc<crate::routing::Client>,
     inner: crate::batch_read::ReadBatch,
@@ -935,13 +935,20 @@ struct ReadBatch {
 
 #[pymethods]
 impl ReadBatch {
-    fn execute_mapped(&self, py: Python<'_>, budget: Option<&ChunkBudget>) -> PyResult<()> {
+    fn execute_into(
+        &self,
+        py: Python<'_>,
+        output: &BatchOutput,
+        index: usize,
+        budget: Option<&ChunkBudget>,
+    ) -> PyResult<()> {
         detach_request(py, || {
             let transfer = match budget {
                 Some(budget) => self.inner.execute_all(&self.client, &budget.inner),
                 None => (0..self.inner.group_count())
                     .try_for_each(|index| self.inner.execute(&self.client, index)),
-            };
+            }
+            .and_then(|()| self.inner.write_output(&output.inner, index, &self.client));
             let release = self
                 .inner
                 .release_lease()
@@ -1065,12 +1072,12 @@ impl BatchOutput {
     #[staticmethod]
     fn from_batches(
         py: Python<'_>,
-        mut batches: Vec<PyRefMut<'_, ReadBatch>>,
+        batches: Vec<PyRef<'_, ReadBatch>>,
         positions: Vec<Vec<usize>>,
     ) -> PyResult<(Self, Py<PyBytes>)> {
-        let mut batches: Vec<_> = batches.iter_mut().map(|b| &mut b.inner).collect();
+        let batches: Vec<_> = batches.iter().map(|b| &b.inner).collect();
         let (inner, schema) = py
-            .detach(|| crate::batch_read::ReadBatch::merge(&mut batches, &positions))
+            .detach(|| crate::batch_read::ReadBatch::merged_output(&batches, &positions))
             .map_err(PyValueError::new_err)?;
         Ok((Self { inner }, PyBytes::new(py, &schema).unbind()))
     }
