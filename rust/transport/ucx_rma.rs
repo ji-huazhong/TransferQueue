@@ -419,6 +419,7 @@ impl Targets {
         channel: &Arc<Channel>,
         allocations: Vec<OutputAllocation>,
         bytes: usize,
+        buffers: Option<&Arc<BufferPool>>,
     ) -> Result<Self> {
         let total = allocations
             .iter()
@@ -432,12 +433,16 @@ impl Targets {
         let mut windows = vec![];
         if staged {
             // All windows together consume at most this group's held Read credit.
-            // They are reused across peers/waves, then freed inside the API call.
+            // Return them to the existing cache only after all DMA, copies and
+            // registrations drain. Final user outputs never alias these windows.
             for length in [bytes / 2, bytes - bytes / 2]
                 .into_iter()
                 .filter(|&n| n > 0)
             {
-                windows.push(Target::retain(channel, OutputAllocation::scratch(length)?));
+                windows.push(Target::retain(
+                    channel,
+                    OutputAllocation::scratch(length, buffers)?,
+                ));
             }
         }
         Ok(Self { columns, windows })
@@ -720,7 +725,7 @@ impl PeerRead {
 pub(super) fn call_group(
     peers: &mut [&mut Connection],
     requests: Vec<crate::transport::OutputRequest>,
-    buffers: Option<&BufferPool>,
+    buffers: Option<&Arc<BufferPool>>,
     owner_id: u64,
     copies: &CopyExecutor,
 ) -> std::result::Result<(), ReadError> {
@@ -743,7 +748,12 @@ pub(super) fn call_group(
         }
         queued[request.endpoint].push_back(request);
     }
-    let mut targets = Rc::new(Targets::new(&peers[0].channel, allocations, budget.bytes)?);
+    let mut targets = Rc::new(Targets::new(
+        &peers[0].channel,
+        allocations,
+        budget.bytes,
+        buffers,
+    )?);
     let mut completed = vec![];
     loop {
         let wave: Vec<_> = queued.iter_mut().filter_map(VecDeque::pop_front).collect();
@@ -753,7 +763,7 @@ pub(super) fn call_group(
         completed.extend(read_wave(
             peers,
             wave,
-            buffers,
+            buffers.map(Arc::as_ref),
             owner_id,
             &mut targets,
             budget,
@@ -1161,7 +1171,7 @@ impl Connection {
     pub(super) fn call_rma(
         &mut self,
         packet: Vec<Frame>,
-        buffers: Option<&BufferPool>,
+        buffers: Option<&Arc<BufferPool>>,
         grant: WriteGrant,
         copies: &CopyExecutor,
     ) -> std::result::Result<(), ReadError> {

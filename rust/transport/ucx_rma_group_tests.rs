@@ -377,6 +377,60 @@ fn server(
     (endpoint, release, worker)
 }
 
+#[test]
+fn staged_reads_recycle_windows_after_success_and_late_failure() {
+    const CREDIT: usize = 32768;
+    for malformed in [false, true] {
+        let (endpoint, release, worker) = server(0, None, malformed, 2);
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, CREDIT).unwrap();
+        let cache = Arc::new(BufferPool::new("test.pool", CREDIT));
+        let copies = CopyExecutor::new(2).unwrap();
+        let mut addresses = None;
+        let mut retained = vec![];
+        for index in 0..2 {
+            let keys = vec![format!("row-{index}")];
+            let output =
+                Arc::new(BatchOutput::new(keys.clone(), vec![field(1)], vec![(0, 1)]).unwrap());
+            let result = group.call_into(
+                vec![OutputRequest {
+                    endpoint: 0,
+                    packet: vec![Frame::Owned(b"request".to_vec())],
+                    grant: output.begin(0, &keys).unwrap(),
+                    context: trace::context(),
+                    read_bytes: None,
+                }],
+                Some(&cache),
+                &copies,
+            );
+            if malformed && index == 1 {
+                assert!(matches!(result, Err(ReadError::Invalid(_))));
+                assert!(output.finish().is_err());
+            } else {
+                result.unwrap();
+                let result = output.finish().unwrap();
+                assert_eq!(result[0], vec![index as u8 + 7; BYTES]);
+                retained.push(result);
+            }
+            // Both scratch owners returned only after the native/copy scope
+            // ended, while earlier user results remain independently readable.
+            let buffers = [cache.take(CREDIT / 2), cache.take(CREDIT / 2)];
+            let mut pointers: Vec<_> = buffers.iter().map(|b| b.as_ptr() as usize).collect();
+            pointers.sort_unstable();
+            assert_eq!(*addresses.get_or_insert(pointers.clone()), pointers);
+            for buffer in buffers {
+                assert!(buffer.is_empty());
+                cache.recycle(buffer);
+            }
+        }
+        drop(group);
+        release.send(()).unwrap();
+        worker.join().unwrap();
+        for (index, result) in retained.iter().enumerate() {
+            assert_eq!(result[0], vec![index as u8 + 7; BYTES]);
+        }
+    }
+}
+
 fn delayed_peer(malformed: bool, credit: Option<usize>) {
     let keys = vec!["row-0".to_string(), "row-1".to_string()];
     let output =

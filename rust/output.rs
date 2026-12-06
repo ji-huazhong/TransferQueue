@@ -357,9 +357,9 @@ pub(crate) struct OutputAllocation {
 }
 #[cfg(feature = "ucx")]
 impl OutputAllocation {
-    pub(crate) fn scratch(length: usize) -> Result<Self> {
+    pub(crate) fn scratch(length: usize, pool: Option<&Arc<BufferPool>>) -> Result<Self> {
         Ok(Self {
-            allocation: Allocation::new(length, None)?,
+            allocation: Allocation::new(length, pool)?,
         })
     }
 

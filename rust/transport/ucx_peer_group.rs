@@ -84,7 +84,7 @@ impl PeerGroup {
     pub fn call_into(
         &mut self,
         mut requests: Vec<OutputRequest>,
-        buffers: Option<&BufferPool>,
+        buffers: Option<&Arc<BufferPool>>,
         copies: &crate::copy_executor::CopyExecutor,
     ) -> std::result::Result<(), crate::output::ReadError> {
         if requests.is_empty() || requests.iter().any(|r| r.endpoint >= self.peers.len()) {

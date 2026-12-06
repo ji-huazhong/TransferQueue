@@ -666,7 +666,7 @@ fn worker(shared: Arc<Shared>, prepare: Option<Instant>) {
             let connection = connection.as_mut().unwrap();
             match job.request {
                 Work::Group(requests, copies) => connection
-                    .call_group(requests, shared.send_buffers.as_deref(), &copies)
+                    .call_group(requests, shared.send_buffers.as_ref(), &copies)
                     .map(|()| Reply::Written),
                 Work::Single {
                     endpoint,
@@ -681,7 +681,7 @@ fn worker(shared: Arc<Shared>, prepare: Option<Instant>) {
                             context: crate::trace::context(),
                             read_bytes: None,
                         },
-                        shared.send_buffers.as_deref(),
+                        shared.send_buffers.as_ref(),
                         &output.copies,
                     )
                     .map(|()| Reply::Written),

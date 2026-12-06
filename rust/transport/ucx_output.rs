@@ -60,13 +60,14 @@ impl Connection {
     pub fn call_into(
         &mut self,
         packet: Vec<Frame>,
-        buffers: Option<&BufferPool>,
+        buffers: Option<&Arc<BufferPool>>,
         grant: WriteGrant,
         copies: &CopyExecutor,
     ) -> std::result::Result<(), ReadError> {
         if self.channel.1 {
             return self.call_rma(packet, buffers, grant, copies);
         }
+        let buffers = buffers.map(Arc::as_ref);
         if self.window_bytes == 0 {
             return grant.write_packet(self.call(packet, buffers)?, copies);
         }

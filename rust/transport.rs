@@ -93,7 +93,7 @@ impl RpcOwner {
     pub fn call_into(
         &mut self,
         request: OutputRequest,
-        buffers: Option<&BufferPool>,
+        buffers: Option<&Arc<BufferPool>>,
         copies: &crate::copy_executor::CopyExecutor,
     ) -> std::result::Result<(), crate::output::ReadError> {
         match self {
@@ -109,7 +109,7 @@ impl RpcOwner {
     pub fn call_group(
         &mut self,
         _requests: Vec<OutputRequest>,
-        _buffers: Option<&BufferPool>,
+        _buffers: Option<&Arc<BufferPool>>,
         _copies: &crate::copy_executor::CopyExecutor,
     ) -> std::result::Result<(), crate::output::ReadError> {
         match self {
@@ -158,7 +158,7 @@ impl Connection {
     pub fn call_into(
         &mut self,
         packet: Vec<Frame>,
-        buffers: Option<&BufferPool>,
+        buffers: Option<&Arc<BufferPool>>,
         grant: crate::output::WriteGrant,
         copies: &crate::copy_executor::CopyExecutor,
     ) -> std::result::Result<(), crate::output::ReadError> {
@@ -166,7 +166,7 @@ impl Connection {
         if let Self::Ucx(conn) = self {
             return conn.call_into(packet, buffers, grant, copies);
         }
-        let response = self.call(packet, buffers)?;
+        let response = self.call(packet, buffers.map(Arc::as_ref))?;
         grant.write_packet(response, copies)
     }
 }
