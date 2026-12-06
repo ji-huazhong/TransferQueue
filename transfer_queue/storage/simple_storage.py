@@ -203,6 +203,10 @@ class StorageUnitData:
     def request_stats(self) -> dict:
         return {}
 
+    def validate_checkpoint(self, path: str | Path) -> None:
+        """Validate a native checkpoint on its owner before any logical unit is replaced."""
+        raise NotImplementedError("Checkpoint preflight requires native storage")
+
     @property
     def ssd_offload_enabled(self) -> bool:
         """Whether this storage data offloads values to SSD."""
@@ -1353,7 +1357,11 @@ class StorageUnit:
             elif operation == ZMQRequestType.SAVE_STORAGE_CHECKPOINT:
                 body = self._save_checkpoint(path)
             elif operation == ZMQRequestType.LOAD_STORAGE_CHECKPOINT:
-                body = self._load_checkpoint(path)
+                if request.body.get("validate_only", False):
+                    self.storage_data.validate_checkpoint(path)
+                    body = {"success": True}
+                else:
+                    body = self._load_checkpoint(path)
             elif operation == ZMQRequestType.DUMP_ROWS:
                 body = self._dump_rows(path, fields)
             else:

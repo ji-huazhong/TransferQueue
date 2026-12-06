@@ -72,7 +72,12 @@ impl Service {
         Ok(state.capacity)
     }
 
-    pub(super) fn load_checkpoint(&self, name: &str, path: &str) -> Result<Option<usize>> {
+    pub(super) fn load_checkpoint(
+        &self,
+        name: &str,
+        path: &str,
+        validate_only: bool,
+    ) -> Result<Option<usize>> {
         let mut file = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
         let mut header = [0; HEADER.len()];
         file.read_exact(&mut header).map_err(|e| e.to_string())?;
@@ -120,10 +125,12 @@ impl Service {
         if !file.fill_buf().map_err(|e| e.to_string())?.is_empty() {
             return Err("trailing checkpoint bytes".into());
         }
-        self.partitions
-            .write()
-            .map_err(|e| e.to_string())?
-            .insert(name.to_owned(), Arc::new(RwLock::new(state)));
+        if !validate_only {
+            self.partitions
+                .write()
+                .map_err(|e| e.to_string())?
+                .insert(name.to_owned(), Arc::new(RwLock::new(state)));
+        }
         Ok(capacity)
     }
 }

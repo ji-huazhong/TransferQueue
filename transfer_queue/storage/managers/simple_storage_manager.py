@@ -952,11 +952,14 @@ class AsyncSimpleStorageManager(StorageManager):
                     f"[{self.storage_manager_id}]: Error dumping storage unit {target_storage_unit}: {str(e)}"
                 ) from e
 
-    async def _load_single_storage_unit(self, path: str, target_storage_unit: str):
+    async def _load_single_storage_unit(self, path: str, target_storage_unit: str, *, validate_only: bool = False):
         async with self.storage_rpc_pool.alease(self.storage_unit_infos[target_storage_unit]) as socket:
             try:
                 response_msg = await self._storage_request(
-                    socket, target_storage_unit, ZMQRequestType.LOAD_STORAGE_CHECKPOINT, {"path": path}
+                    socket,
+                    target_storage_unit,
+                    ZMQRequestType.LOAD_STORAGE_CHECKPOINT,
+                    {"path": path, "validate_only": validate_only},
                 )
                 if (
                     response_msg.request_type != ZMQRequestType.LOAD_STORAGE_CHECKPOINT_RESPONSE
@@ -1179,13 +1182,22 @@ class AsyncSimpleStorageManager(StorageManager):
             )
 
         entries = sorted(su_info_list, key=lambda e: e["position"])
-        tasks = [
-            self._load_single_storage_unit(
-                str(su_dir / f"su_{entry['position']}_{entry['storage_unit_id']}.pkl"),
-                target_storage_unit=su_ids[entry["position"]],
-            )
+        if [entry["position"] for entry in entries] != list(range(len(su_ids))):
+            raise ValueError("Storage unit manifest must contain each logical position exactly once")
+        restores = [
+            (su_ids[entry["position"]], str(su_dir / f"su_{entry['position']}_{entry['storage_unit_id']}.pkl"))
             for entry in entries
         ]
+        if self.config.get("rust_backend", False):
+            # Validate on each owner node before replacing any unit. The caller must keep
+            # checkpoint files immutable throughout restore, as for the controller preflight.
+            await asyncio.gather(
+                *[
+                    self._load_single_storage_unit(path, target_storage_unit=unit, validate_only=True)
+                    for unit, path in restores
+                ]
+            )
+        tasks = [self._load_single_storage_unit(path, target_storage_unit=unit) for unit, path in restores]
         await asyncio.gather(*tasks)
 
         logger.info(f"[{self.storage_manager_id}]: restored {len(su_ids)} storage units from {su_dir}")

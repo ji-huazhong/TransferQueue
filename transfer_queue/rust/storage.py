@@ -134,6 +134,9 @@ class NativeStorageData(StorageUnitData):
     def load_checkpoint(self, path):
         return self.client._call("load", self.partition, path=str(path))[0]["data"]
 
+    def validate_checkpoint(self, path):
+        self.client._call("validate_checkpoint", self.partition, path=str(path))
+
     def close(self):
         try:
             if self.client is not None:

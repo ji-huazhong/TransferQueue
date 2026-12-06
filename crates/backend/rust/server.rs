@@ -233,7 +233,7 @@ impl Service {
                 state.capacity = request.capacity;
                 return Ok(protocol::reply(Response::default(), vec![]).into());
             }
-            "save" | "load" => {
+            "save" | "load" | "validate_checkpoint" => {
                 let path = request
                     .path
                     .as_deref()
@@ -241,7 +241,11 @@ impl Service {
                 let capacity = if request.op == "save" {
                     self.save_checkpoint(&request.partition, path)?
                 } else {
-                    self.load_checkpoint(&request.partition, path)?
+                    self.load_checkpoint(
+                        &request.partition,
+                        path,
+                        request.op == "validate_checkpoint",
+                    )?
                 };
                 return Ok(protocol::reply(
                     Response {

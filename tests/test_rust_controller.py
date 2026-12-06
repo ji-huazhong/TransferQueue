@@ -213,6 +213,14 @@ def test_native_node_preserves_logical_unit_parser_groups(monkeypatch, ray_clust
         ]
         assert [row.item() for row in result["x"].unbind()] == expected
         tq.save_checkpoint(tmp_path / "checkpoint")
+        client.put(TensorDict({"x": torch.full((8, 1), 99)}, batch_size=[8]), meta)
+        damaged = sorted((tmp_path / "checkpoint" / "simple_storage").glob("*.pkl"))[-1]
+        original = damaged.read_bytes()
+        damaged.write_bytes(original[:-1])
+        with pytest.raises(RuntimeError, match="failed to load checkpoint"):
+            tq.load_checkpoint(tmp_path / "checkpoint")
+        assert [row.item() for row in client.get_data(meta)["x"].unbind()] == [99] * 8
+        damaged.write_bytes(original)
         client.clear_partition("groups")
         tq.load_checkpoint(tmp_path / "checkpoint")
         assert [row.item() for row in client.get_data(meta)["x"].unbind()] == list(range(8))
