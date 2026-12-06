@@ -29,7 +29,10 @@ Units on the same node share the endpoint and client connection pool, while
 capacity, update publication, parser groups, checkpoints and metrics remain separate.
 Administrative operations execute on the storage actor's node, including
 streamed native checkpoints and selective row dump/load. Loading a native
-storage checkpoint validates all rows before replacing the active store.
+storage checkpoint validates every unit's file before replacing any unit.
+Keep checkpoint files immutable throughout restore. The format is specific to
+the selected backend; use the public dump/load API to move data between modes
+or storage topologies.
 
 The optional `transfer_queue._rust` extension contains both native planes:
 
@@ -59,3 +62,23 @@ error handling; there is no TCP fallback in UCX mode.
 Run `cargo test --workspace` and `python -m pytest -q tests/test_rust_native.py`
 to check the native build. Integration acceptance additionally requires the
 queue API, sampler, checkpoint and transport tests on the selected backend.
+
+Current limits inherited from the native data plane:
+
+- Host memory only; application tensors are copied to CPU before native transfer.
+- PUT/GET use a 64 MiB chunk budget. A single row that exceeds that budget is
+  rejected; large rows and metadata are not fragmented across packets.
+- A PUT parser runs once per logical unit and must fit in one chunk. UPDATE
+  stages and validates all values for one logical unit before publishing them,
+  but the request must fit in one packet. Packets are limited to 256 MiB.
+- Storage metrics count wire operations, including parser failures. They do not
+  measure the full public API, Python preparation or final output materialization.
+- Existing controller identity, ordering and failure semantics are retained.
+  There is no new row-generation protocol, automatic retry of uncertain writes,
+  shared process-wide memory grant, or adaptive resource policy.
+
+These limits mean the integration is not yet the full acceptance of
+`formal-design.md`: large-value fragmentation, shared resource grants and
+cross-node RDMA/failure/performance validation remain separate work. The
+reference implementation's performance measurements are not measurements of
+this integrated backend.
