@@ -567,3 +567,18 @@ GET 输出复制并集为 0.536、0.514、0.507、0.524 秒，系统 CPU 为 3.5
 PUT 的接收窗口目前仍在一条连接上依次完成接收、复制、再接收下一段。
 后续需核对其空隙是否可在现有预算内重叠，同时继续降低输出冷页写入；这只是下一步
 定位方向，不包含尚未实施的收益。已推送的窗口缓存候选 `b6990a6` 正在另行验证。
+
+## 首轮资源初始化的后续方向
+
+`644ec10` 的 GET 首轮为 2.272 秒，layout/连接请求区间为 1.401 秒，热轮同一区间
+约 5 毫秒。当前同一 I/O owner 内已共享 worker/context，但不同 owner 各建 context。
+下一候选应评估同一 client 内共享 context、每个 owner 保留独立 worker；既有 lazy
+策略不变，首次初始化仍计入首轮，不能用提前建连或额外热身改变测量条件。
+
+共享必须请求 `mt_workers_shared` 并查询 UCX 实际 thread mode；不支持多线程的构建
+应保留独立 context。还需验证共享注册缓存的锁竞争、owner 错误隔离、最后引用清理
+和 fork 路径。参考 [UCX context 参数和查询接口](https://github.com/openucx/ucx/blob/v1.23.0/src/ucp/api/ucp.h)。
+这项方案尚未实现，不能把减少 context 数量直接换算成首轮加速。
+
+窗口缓存候选的开发侧完整 Python 回归已完成：1049 passed、22 skipped；compileall、
+Rust 161 passed（4 ignored）与 Linux UCX Rust 类型检查通过。真实 UCX 验证仍待运行。
