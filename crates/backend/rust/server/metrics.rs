@@ -33,6 +33,7 @@ impl RequestMetrics<'_> {
             && let Ok(mut metrics) = self.service.metrics.lock()
         {
             metrics.record(
+                &request.partition,
                 &request.op,
                 request.keys.len(),
                 self.started.elapsed().as_secs_f64(),
@@ -45,7 +46,7 @@ impl RequestMetrics<'_> {
 const BOUNDS: [f64; 10] = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 5.0];
 
 #[derive(Default)]
-pub(super) struct Metrics(BTreeMap<&'static str, Stats>);
+pub(super) struct Metrics(BTreeMap<String, BTreeMap<&'static str, Stats>>);
 
 #[derive(Default)]
 struct Stats {
@@ -57,14 +58,26 @@ struct Stats {
 }
 
 impl Metrics {
-    pub(super) fn record(&mut self, operation: &str, samples: usize, seconds: f64, failed: bool) {
+    pub(super) fn record(
+        &mut self,
+        partition: &str,
+        operation: &str,
+        samples: usize,
+        seconds: f64,
+        failed: bool,
+    ) {
         let name = match operation {
             "put" => "PUT_DATA",
             "update" => "UPDATE_DATA",
-            "get" | "get_rows" | "get_rma_begin" => "GET_DATA",
+            "get" | "get_rows" | "get_rma" | "get_rma_begin" => "GET_DATA",
             _ => return,
         };
-        let stats = self.0.entry(name).or_default();
+        let stats = self
+            .0
+            .entry(partition.to_owned())
+            .or_default()
+            .entry(name)
+            .or_default();
         stats.count += 1;
         stats.errors += u64::from(failed);
         stats.samples += samples as u64;
@@ -72,8 +85,24 @@ impl Metrics {
         stats.buckets[BOUNDS.partition_point(|bound| *bound < seconds)] += 1;
     }
 
-    pub(super) fn snapshot(&self) -> Value {
-        crate::protocol::map(self.0.iter().map(|(name, stats)| {
+    pub(super) fn snapshot(&self, selected: &str) -> Value {
+        let mut totals: BTreeMap<&str, Stats> = BTreeMap::new();
+        for (partition, operations) in &self.0 {
+            if !selected.is_empty() && partition != selected {
+                continue;
+            }
+            for (operation, stats) in operations {
+                let total = totals.entry(operation).or_default();
+                total.count += stats.count;
+                total.errors += stats.errors;
+                total.samples += stats.samples;
+                total.seconds += stats.seconds;
+                for (sum, value) in total.buckets.iter_mut().zip(stats.buckets) {
+                    *sum += value;
+                }
+            }
+        }
+        crate::protocol::map(totals.iter().map(|(name, stats)| {
             (
                 (*name).to_owned(),
                 crate::protocol::map([

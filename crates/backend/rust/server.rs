@@ -82,12 +82,12 @@ mod metrics;
 struct Partition {
     storage_index: StorageIndex,
     storage: SimpleStorage,
+    capacity: Option<usize>,
 }
 
 #[derive(Default)]
 pub struct Service {
     partitions: RwLock<BTreeMap<String, Arc<RwLock<Partition>>>>,
-    capacity: RwLock<Option<usize>>,
     metrics: std::sync::Mutex<metrics::Metrics>,
     pub(crate) read_snapshots: Arc<crate::read_snapshot::Registry>,
     #[cfg(test)]
@@ -95,12 +95,15 @@ pub struct Service {
 }
 
 impl Service {
-    fn stats(&self) -> Result<Value> {
+    fn stats(&self, selected: &str) -> Result<Value> {
         let partitions = self.partitions.read().map_err(|e| e.to_string())?;
         let mut keys = 0;
         let mut unfinalized_fields = 0;
         let mut storage = StorageUsage::default();
-        for partition in partitions.values() {
+        for (name, partition) in partitions.iter() {
+            if !selected.is_empty() && name != selected {
+                continue;
+            }
             let state = partition.read().map_err(|e| e.to_string())?;
             keys += state.storage_index.rows.len();
             unfinalized_fields += state
@@ -119,7 +122,10 @@ impl Service {
             ("partitions".into(), partitions.len().into()),
             (
                 "requests".into(),
-                self.metrics.lock().map_err(|e| e.to_string())?.snapshot(),
+                self.metrics
+                    .lock()
+                    .map_err(|e| e.to_string())?
+                    .snapshot(selected),
             ),
             ("keys".into(), keys.into()),
             (
@@ -215,15 +221,16 @@ impl Service {
     fn dispatch(&self, mut request: Request, mut payload: ResponsePacket) -> Result<PreparedReply> {
         match request.op.as_str() {
             "configure" => {
-                if !self
-                    .partitions
-                    .read()
-                    .map_err(|e| e.to_string())?
-                    .is_empty()
-                {
+                let mut partitions = self.partitions.write().map_err(|e| e.to_string())?;
+                let mut state = partitions
+                    .entry(request.partition.clone())
+                    .or_default()
+                    .write()
+                    .map_err(|e| e.to_string())?;
+                if !state.storage_index.rows.is_empty() {
                     return Err("storage capacity must be configured before the first write".into());
                 }
-                *self.capacity.write().map_err(|e| e.to_string())? = request.capacity;
+                state.capacity = request.capacity;
                 return Ok(protocol::reply(Response::default(), vec![]).into());
             }
             "save" | "load" => {
@@ -232,10 +239,9 @@ impl Service {
                     .as_deref()
                     .ok_or("checkpoint path is required")?;
                 let capacity = if request.op == "save" {
-                    self.save_checkpoint(path)?;
-                    *self.capacity.read().map_err(|e| e.to_string())?
+                    self.save_checkpoint(&request.partition, path)?
                 } else {
-                    self.load_checkpoint(path)?
+                    self.load_checkpoint(&request.partition, path)?
                 };
                 return Ok(protocol::reply(
                     Response {
@@ -251,7 +257,7 @@ impl Service {
         if request.op == "stats" {
             return Ok(protocol::reply(
                 Response {
-                    data: Value::Array(vec![self.stats()?]),
+                    data: Value::Array(vec![self.stats(&request.partition)?]),
                     ..Default::default()
                 },
                 vec![],
@@ -349,7 +355,7 @@ impl Service {
                 .map_err(|e| e.to_string())?;
             lock_wait.finish(0);
             let _lock_hold = crate::trace::Span::new("server.write_lock_hold", 0);
-            if let Some(capacity) = *self.capacity.read().map_err(|e| e.to_string())? {
+            if let Some(capacity) = state.capacity {
                 let added = request
                     .keys
                     .iter()

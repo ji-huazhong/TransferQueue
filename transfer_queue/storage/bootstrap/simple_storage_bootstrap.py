@@ -67,27 +67,40 @@ def initialize_simple_storage(conf: DictConfig) -> dict[str, Any]:
         num_data_storage_units, required_node_resource=required_node_resource
     )
 
-    for storage_unit_rank in range(num_data_storage_units):
-        actor_options = {
-            "scheduling_strategy": scheduling_strategies[storage_unit_rank],
-            "name": f"TransferQueueStorageUnit#{storage_unit_rank}",
-        }
-        if storage_actor_runtime_env is not None:
-            actor_options["runtime_env"] = storage_actor_runtime_env
-        storage_node = SimpleStorageUnit.options(**actor_options).remote(  # type: ignore[attr-defined]
-            config=simple_storage_config
-        )
-        simple_storage_handles[f"TransferQueueStorageUnit#{storage_unit_rank}"] = storage_node
-        logger.info(
-            f"TransferQueueStorageUnit#{storage_unit_rank} has been created "
-            f"on node {scheduling_strategies[storage_unit_rank].node_id}."
-        )
+    if simple_storage_config["rust_backend"]:
+        from transfer_queue.rust.storage import NativeStorageNode
 
-    bootstrap_infos = ray.get([unit.get_bootstrap_info.remote() for unit in simple_storage_handles.values()])
+        ranks_by_node = {}
+        for rank, strategy in enumerate(scheduling_strategies):
+            ranks_by_node.setdefault(strategy.node_id, []).append(rank)
+        for node_id, ranks in ranks_by_node.items():
+            simple_storage_handles[node_id] = NativeStorageNode.options(
+                scheduling_strategy=scheduling_strategies[ranks[0]], name=f"TransferQueueStorageNode#{node_id}"
+            ).remote(simple_storage_config, ranks)
+        node_infos = ray.get([node.get_bootstrap_info.remote() for node in simple_storage_handles.values()])
+        infos_by_rank = {rank: info for node in node_infos for rank, info in node.items()}
+        bootstrap_infos = [infos_by_rank[rank] for rank in range(num_data_storage_units)]
+    else:
+        for storage_unit_rank in range(num_data_storage_units):
+            actor_options = {
+                "scheduling_strategy": scheduling_strategies[storage_unit_rank],
+                "name": f"TransferQueueStorageUnit#{storage_unit_rank}",
+            }
+            if storage_actor_runtime_env is not None:
+                actor_options["runtime_env"] = storage_actor_runtime_env
+            storage_node = SimpleStorageUnit.options(**actor_options).remote(  # type: ignore[attr-defined]
+                config=simple_storage_config
+            )
+            simple_storage_handles[f"TransferQueueStorageUnit#{storage_unit_rank}"] = storage_node
+            logger.info(
+                f"TransferQueueStorageUnit#{storage_unit_rank} has been created "
+                f"on node {scheduling_strategies[storage_unit_rank].node_id}."
+            )
+        bootstrap_infos = ray.get([unit.get_bootstrap_info.remote() for unit in simple_storage_handles.values()])
     storage_zmq_info = {}
     payload_peers = {}
-    for name, (zmq_info, peer_info) in zip(simple_storage_handles, bootstrap_infos, strict=True):
-        storage_zmq_info[name] = zmq_info
+    for rank, (zmq_info, peer_info) in enumerate(bootstrap_infos):
+        storage_zmq_info[f"TransferQueueStorageUnit#{rank}"] = zmq_info
         payload_peers[zmq_info.id] = peer_info
     backend_name = conf.backend.storage_backend
     conf.backend[backend_name].zmq_info = storage_zmq_info

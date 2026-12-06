@@ -567,9 +567,9 @@ class Client:
         """Return the native protocol version after a real network round trip."""
         return self._call("ping")[0]["data"]
 
-    def _storage_stats(self):
+    def _storage_stats(self, partition=""):
         """Read native snapshots in endpoint order without fetching payloads."""
-        return self._call("stats")[0]["data"]
+        return self._call("stats", partition)[0]["data"]
 
     def close(self):
         """Close pooled connections; subsequent requests fail."""

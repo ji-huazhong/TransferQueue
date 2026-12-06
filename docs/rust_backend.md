@@ -23,6 +23,10 @@ warns that it ignores custom samplers.
 The shared SimpleStorage manager still owns row routing, links, parser grouping,
 controller notifications and checkpoint orchestration. Native payloads travel
 directly to the storage service; the controller handles metadata only.
+Each node hosts one native service and worker pool. Logical storage units retain
+their configured count and order, with routing by global index modulo unit count.
+Units on the same node share the endpoint and client connection pool, while
+capacity, update publication, parser groups, checkpoints and metrics remain separate.
 Administrative operations execute on the storage actor's node, including
 streamed native checkpoints and selective row dump/load. Loading a native
 storage checkpoint validates all rows before replacing the active store.

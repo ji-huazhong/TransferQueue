@@ -5,6 +5,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
 import cloudpickle
+import ray
 import torch
 from tensordict import TensorDict
 
@@ -17,12 +18,49 @@ from transfer_queue.storage.payload_transfer import (
     StorageRejected,
     TransferError,
 )
-from transfer_queue.storage.simple_storage import StorageUnitData
+from transfer_queue.storage.simple_storage import StorageUnit, StorageUnitData
 from transfer_queue.utils.zmq_utils import get_node_ip_address
 
 from .client import Client, _encode, _prepare
 
-_PARTITION = "storage"
+
+def _server(config):
+    backend = config.get("transport", "zmq")
+    ip = get_node_ip_address()
+    address = f"tcp://{ip}:*" if backend == "zmq" else f"ucx://{ip}:0"
+    return _rust.Server(backend, address)
+
+
+@ray.remote(num_cpus=1)
+class NativeStorageNode:
+    """One native service owns the payloads of this node's logical storage units."""
+
+    def __init__(self, config, ranks):
+        self.server = _server(config)
+        self.units = {}
+        try:
+            for rank in ranks:
+                self.units[rank] = StorageUnit(
+                    {
+                        **config,
+                        "_native_endpoint": self.server.endpoint,
+                        "_native_partition": str(rank),
+                    }
+                )
+        except BaseException:
+            self.shutdown()
+            raise
+
+    def get_bootstrap_info(self):
+        return {rank: unit.get_bootstrap_info() for rank, unit in self.units.items()}
+
+    def start_metrics(self, port=0):
+        return [unit.start_metrics(port) for unit in self.units.values()]
+
+    def shutdown(self):
+        for unit in self.units.values():
+            unit.shutdown()
+        self.server.close()
 
 
 def _batch(data, count):
@@ -49,64 +87,66 @@ class NativeStorageData(StorageUnitData):
     def __init__(self, storage_size, config):
         self.storage_size = storage_size
         backend = config.get("transport", "zmq")
-        ip = get_node_ip_address()
-        address = f"tcp://{ip}:*" if backend == "zmq" else f"ucx://{ip}:0"
-        self.server = _rust.Server(backend, address)
-        self.client = Client(self.server.endpoint, backend=backend)
+        self.partition = config.get("_native_partition", "storage")
+        endpoint = config.get("_native_endpoint")
+        self.server = None if endpoint else _server(config)
+        endpoint = endpoint or self.server.endpoint
+        self.client = Client(endpoint, backend=backend)
         try:
-            self.client._call("configure", capacity=storage_size)
+            self.client._call("configure", self.partition, capacity=storage_size)
         except BaseException:
             self.close()
             raise
-        self.peer_info = PayloadPeerInfo("rust", {"endpoint": self.server.endpoint, "transport": backend})
+        self.peer_info = PayloadPeerInfo(
+            "rust", {"endpoint": endpoint, "transport": backend, "partition": self.partition}
+        )
 
     @property
     def _active_keys(self):
-        return {int(key) for key in self.client.kv_list(_PARTITION).get(_PARTITION, {})}
+        return {int(key) for key in self.client.kv_list(self.partition).get(self.partition, {})}
 
     @property
     def active_key_count(self):
-        return self.client._storage_stats()[0]["keys"]
+        return self.client._storage_stats(self.partition)[0]["keys"]
 
     @property
     def field_count(self):
-        return self.client._storage_stats()[0]["fields"]
+        return self.client._storage_stats(self.partition)[0]["fields"]
 
     def request_stats(self):
-        return self.client._storage_stats()[0]["requests"]
+        return self.client._storage_stats(self.partition)[0]["requests"]
 
     def get_data(self, fields, global_indexes):
-        data = self.client.kv_batch_get([str(index) for index in global_indexes], _PARTITION, fields)
+        data = self.client.kv_batch_get([str(index) for index in global_indexes], self.partition, fields)
         return _columns(data, fields)
 
     def put_data(self, field_data, global_indexes):
         self.client.kv_batch_put(
-            [str(index) for index in global_indexes], _PARTITION, _batch(field_data, len(global_indexes))
+            [str(index) for index in global_indexes], self.partition, _batch(field_data, len(global_indexes))
         )
 
     def clear(self, keys, fields=None):
         if keys:
-            self.client.kv_clear([str(index) for index in keys], _PARTITION, fields)
+            self.client.kv_clear([str(index) for index in keys], self.partition, fields)
 
     def save_checkpoint(self, path, storage_unit_id):
-        self.client._call("save", path=str(path))
+        self.client._call("save", self.partition, path=str(path))
 
     def load_checkpoint(self, path):
-        return self.client._call("load", path=str(path))[0]["data"]
+        return self.client._call("load", self.partition, path=str(path))[0]["data"]
 
     def close(self):
         try:
             self.client.close()
         finally:
-            self.server.close()
+            if self.server is not None:
+                self.server.close()
 
 
 class NativePayloadTransfer(PayloadTransfer):
     def __init__(self, peers):
-        self._clients = {
-            peer.address["endpoint"]: Client(peer.address["endpoint"], backend=peer.address["transport"])
-            for peer in peers.values()
-        }
+        endpoints = {peer.address["endpoint"]: peer.address["transport"] for peer in peers.values()}
+        self._clients = {endpoint: Client(endpoint, backend=backend) for endpoint, backend in endpoints.items()}
         self._executor = ThreadPoolExecutor(max_workers=min(8, len(self._clients)), thread_name_prefix="tq-native")
         self._closed = False
 
@@ -134,13 +174,14 @@ class NativePayloadTransfer(PayloadTransfer):
         if self._closed:
             raise TransferError("native payload transfer is closed")
         client = self._clients[peer.address["endpoint"]]
+        partition = peer.address["partition"]
         params = header.params
         keys = [str(index) for index in params["global_indexes"]]
         try:
             if header.operation == Operation.GET:
                 try:
                     result = client.kv_batch_get(
-                        keys, _PARTITION, params["fields"], params.get("data_parser"), params.get("parser_args")
+                        keys, partition, params["fields"], params.get("data_parser"), params.get("parser_args")
                     )
                 except (ValueError, RuntimeError) as error:
                     # Layout validation precedes parser execution, so this path invokes it only once.
@@ -149,7 +190,7 @@ class NativePayloadTransfer(PayloadTransfer):
                     parser, args = params.get("data_parser"), params.get("parser_args")
                     _, payload = client._call(
                         "get_rows",
-                        _PARTITION,
+                        partition,
                         keys,
                         select_fields=params["fields"],
                         callback=None if parser is None else cloudpickle.dumps(parser),
@@ -159,13 +200,13 @@ class NativePayloadTransfer(PayloadTransfer):
                 return PayloadReply(payload=_columns(result, params["fields"]))
             batch = _batch(data, len(keys))
             if header.operation == Operation.PUT:
-                client.kv_batch_put(keys, _PARTITION, batch, data_parser=params.get("data_parser"))
+                client.kv_batch_put(keys, partition, batch, data_parser=params.get("data_parser"))
                 return PayloadReply()
             schema, columns = _prepare(batch, len(keys))
             plan = params["merge_plan"]
             response, _ = client._call(
                 "update",
-                _PARTITION,
+                partition,
                 keys,
                 _encode(columns, 0, len(keys), client._native),
                 fields=schema,

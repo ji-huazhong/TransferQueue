@@ -2,7 +2,7 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! Checkpoints stream one row at a time and replace storage only after full validation.
+//! Checkpoints stream one row at a time and replace one logical SU after validation.
 
 use super::{Partition, Service};
 use crate::{
@@ -14,17 +14,16 @@ use crate::{
 use rmpv::Value;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     fs::File,
     io::{BufRead, BufReader, BufWriter, Read, Write},
     sync::{Arc, RwLock},
 };
 
-const HEADER: &[u8] = b"TQ-DATA\x01";
+const HEADER: &[u8] = b"TQ-DATA\x02";
 
 #[derive(Deserialize, Serialize)]
 struct StoredRow {
-    partition: String,
     key: String,
     tags: Value,
     unfinalized: BTreeSet<String>,
@@ -33,54 +32,47 @@ struct StoredRow {
 }
 
 impl Service {
-    pub(super) fn save_checkpoint(&self, path: &str) -> Result<()> {
+    pub(super) fn save_checkpoint(&self, name: &str, path: &str) -> Result<Option<usize>> {
         let partitions = self.partitions.read().map_err(|e| e.to_string())?;
-        let states = partitions
-            .iter()
-            .map(|(name, state)| {
-                state
-                    .read()
-                    .map(|state| (name, state))
-                    .map_err(|e| e.to_string())
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let state = partitions
+            .get(name)
+            .ok_or("storage unit does not exist")?
+            .read()
+            .map_err(|e| e.to_string())?;
         let mut file = BufWriter::new(File::create(path).map_err(|e| e.to_string())?);
         file.write_all(HEADER).map_err(|e| e.to_string())?;
-        let count: usize = states
-            .iter()
-            .map(|(_, state)| state.storage_index.rows.len())
-            .sum();
-        let capacity = *self.capacity.read().map_err(|e| e.to_string())?;
-        rmp_serde::encode::write_named(&mut file, &(capacity, count)).map_err(|e| e.to_string())?;
-        for (name, state) in &states {
-            for (key, row) in &state.storage_index.rows {
-                let mut fields = Vec::new();
-                let mut payload = Vec::new();
-                for field in &row.fields {
-                    let (kind, dtype) = &row.schema[field];
-                    let (layout, bytes) =
-                        state
-                            .storage
-                            .get(&[row.id], field, kind, dtype, usize::MAX, None)?;
-                    fields.push(layout);
-                    payload.push(bytes.into_owned());
-                }
-                let record = StoredRow {
-                    partition: (*name).clone(),
-                    key: key.clone(),
-                    tags: row.tags.clone(),
-                    unfinalized: row.unfinalized.clone(),
-                    fields,
-                    payload,
-                };
-                rmp_serde::encode::write_named(&mut file, &record).map_err(|e| e.to_string())?;
+        rmp_serde::encode::write_named(
+            &mut file,
+            &(state.capacity, state.storage_index.rows.len()),
+        )
+        .map_err(|e| e.to_string())?;
+        for (key, row) in &state.storage_index.rows {
+            let mut fields = Vec::new();
+            let mut payload = Vec::new();
+            for field in &row.fields {
+                let (kind, dtype) = &row.schema[field];
+                let (layout, bytes) =
+                    state
+                        .storage
+                        .get(&[row.id], field, kind, dtype, usize::MAX, None)?;
+                fields.push(layout);
+                payload.push(bytes.into_owned());
             }
+            let record = StoredRow {
+                key: key.clone(),
+                tags: row.tags.clone(),
+                unfinalized: row.unfinalized.clone(),
+                fields,
+                payload,
+            };
+            rmp_serde::encode::write_named(&mut file, &record).map_err(|e| e.to_string())?;
         }
         file.flush().map_err(|e| e.to_string())?;
-        file.get_ref().sync_all().map_err(|e| e.to_string())
+        file.get_ref().sync_all().map_err(|e| e.to_string())?;
+        Ok(state.capacity)
     }
 
-    pub(super) fn load_checkpoint(&self, path: &str) -> Result<Option<usize>> {
+    pub(super) fn load_checkpoint(&self, name: &str, path: &str) -> Result<Option<usize>> {
         let mut file = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
         let mut header = [0; HEADER.len()];
         file.read_exact(&mut header).map_err(|e| e.to_string())?;
@@ -89,17 +81,22 @@ impl Service {
         }
         let (capacity, count): (Option<usize>, usize) =
             rmp_serde::from_read(&mut file).map_err(|e| e.to_string())?;
-        let mut partitions: BTreeMap<String, Partition> = BTreeMap::new();
+        if capacity.is_some_and(|capacity| count > capacity) {
+            return Err("checkpoint exceeds storage capacity".into());
+        }
+        let mut state = Partition {
+            capacity,
+            ..Default::default()
+        };
         for _ in 0..count {
             let row: StoredRow = rmp_serde::from_read(&mut file).map_err(|e| e.to_string())?;
-            let state = partitions.entry(row.partition.clone()).or_default();
             if state.storage_index.rows.contains_key(&row.key) {
                 return Err("duplicate checkpoint row".into());
             }
             let request = Request {
                 version: crate::protocol::VERSION,
                 op: "put".into(),
-                partition: row.partition,
+                partition: name.to_owned(),
                 keys: vec![row.key.clone()],
                 fields: row.fields,
                 tags: Some(vec![row.tags]),
@@ -123,10 +120,10 @@ impl Service {
         if !file.fill_buf().map_err(|e| e.to_string())?.is_empty() {
             return Err("trailing checkpoint bytes".into());
         }
-        *self.partitions.write().map_err(|e| e.to_string())? = partitions
-            .into_iter()
-            .map(|(name, state)| (name, Arc::new(RwLock::new(state))))
-            .collect();
+        self.partitions
+            .write()
+            .map_err(|e| e.to_string())?
+            .insert(name.to_owned(), Arc::new(RwLock::new(state)));
         Ok(capacity)
     }
 }

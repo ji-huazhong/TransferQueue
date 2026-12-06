@@ -908,8 +908,7 @@ def _is_storage_unit_error(exc: Exception) -> bool:
     return not (isinstance(exc, StorageRejected) and exc.missing_key)
 
 
-@ray.remote(num_cpus=1)
-class SimpleStorageUnit:
+class StorageUnit:
     """A storage unit that provides distributed data storage functionality.
 
     This class represents a storage unit that can store data in a 2D structure
@@ -1657,3 +1656,6 @@ class SimpleStorageUnit:
             ZMQServerInfo containing connection details for this storage unit.
         """
         return self.zmq_server_info
+
+
+SimpleStorageUnit = ray.remote(num_cpus=1)(StorageUnit)

@@ -89,13 +89,45 @@ def test_native_checkpoint_replaces_only_after_validation(storage, tmp_path):
 async def test_native_metrics_include_parser_failures(storage):
     await request(storage, Operation.PUT, [0], {"x": torch.tensor([[1]])})
 
-    def parser(columns):
-        raise ValueError("parser failed")
+    def parser(columns, args):
+        raise ValueError("rejected parser input")
 
-    with pytest.raises(TransferError, match="parser failed"):
+    with pytest.raises(TransferError, match="rejected parser input"):
         await request(storage, Operation.GET, [0], fields=["x"], data_parser=parser)
     stats = storage[0].request_stats()
     assert stats["PUT_DATA"]["count"] == 1
     assert stats["GET_DATA"]["count"] == 1
     assert stats["GET_DATA"]["errors"] == 1
     assert sum(stats["GET_DATA"]["buckets"]) == 1
+
+
+def test_shared_service_keeps_capacity_checkpoint_and_metrics_per_unit(storage, tmp_path):
+    first = storage[0]
+    second = NativeStorageData(
+        1,
+        {
+            "_native_endpoint": first.server.endpoint,
+            "_native_partition": "second",
+            "transport": "zmq",
+        },
+    )
+    transfer = NativePayloadTransfer({"first": first.peer_info, "second": second.peer_info})
+    try:
+        assert len(transfer._clients) == 1
+        first.put_data({"x": torch.tensor([[1]])}, [0])
+        second.put_data({"x": torch.tensor([[2]])}, [0])
+        with pytest.raises(RuntimeError, match="capacity"):
+            second.put_data({"x": torch.tensor([[3]])}, [1])
+        first.put_data({"x": torch.tensor([[3]])}, [1])
+        path = tmp_path / "unit"
+        first.save_checkpoint(path, "first")
+        first.clear([0, 1])
+        first.load_checkpoint(path)
+        assert first.active_key_count == 2
+        assert second.active_key_count == 1
+        assert second.get_data(["x"], [0])["x"][0].item() == 2
+        assert first.request_stats()["PUT_DATA"]["errors"] == 0
+        assert second.request_stats()["PUT_DATA"]["errors"] == 1
+    finally:
+        transfer.shutdown()
+        second.close()

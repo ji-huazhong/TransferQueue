@@ -185,6 +185,41 @@ def test_rust_checkpoint_validation_and_cross_backend_rejection(monkeypatch, ray
             tq.close()
 
 
+def test_native_node_preserves_logical_unit_parser_groups(monkeypatch, ray_cluster, tmp_path):
+    monkeypatch.setenv("TQ_RUST_BACKEND", "1")
+    monkeypatch.setenv("TQ_RAY_NAMESPACE", f"tq-native-node-{uuid4().hex}")
+    try:
+        config = tq.init(
+            OmegaConf.create(
+                {
+                    "backend": {"SimpleStorage": {"num_data_storage_units": 4, "total_storage_size": 32}},
+                }
+            )
+        )
+        peers = config.backend.SimpleStorage.payload_peers.values()
+        assert len({peer.address["endpoint"] for peer in peers}) == 1
+        assert len({peer.address["partition"] for peer in peers}) == 4
+        client = tq.get_client()
+        meta = client.get_meta(["x"], 8, "groups", mode="insert")
+        client.put(TensorDict({"x": torch.arange(8).reshape(8, 1)}, batch_size=[8]), meta)
+
+        def parser(columns, args):
+            total = sum(columns["x"])
+            return {"x": [total.clone() for _ in columns["x"]]}
+
+        result = client.get_data(meta, data_parser=parser)
+        expected = [
+            sum(i for i in range(8) if meta.global_indexes[i] % 4 == index % 4) for index in meta.global_indexes
+        ]
+        assert [row.item() for row in result["x"].unbind()] == expected
+        tq.save_checkpoint(tmp_path / "checkpoint")
+        client.clear_partition("groups")
+        tq.load_checkpoint(tmp_path / "checkpoint")
+        assert [row.item() for row in client.get_data(meta)["x"].unbind()] == list(range(8))
+    finally:
+        tq.close()
+
+
 def _assert_controller_metrics(
     endpoint: str | None, *, partition_id: str, samples: float, get_meta_total: float
 ) -> None:
