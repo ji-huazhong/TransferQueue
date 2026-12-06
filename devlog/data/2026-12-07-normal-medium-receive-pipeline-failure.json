@@ -36,5 +36,12 @@
     "storage_trace_complete": false,
     "both_archives_verified": true
   },
-  "diagnosis": "GET source exports incorrectly reserved two slots from the existing cache; roughly half of the payload fell back to transient registration. Storage SIGABRT preceded the endpoint timeout; the exact abort cause is unconfirmed."
+  "diagnosis": "GET source exports incorrectly reserved two slots from the existing cache; roughly half of the payload fell back to transient registration. The aborted thread produced 4,194,405 bytes of verbs records, exceeding the recorder's 4 MiB per-thread limit. On the next record the diagnostic explicitly called abort() after forwarding the real verbs call, causing storage SIGABRT and then the endpoint timeout. Cache credit and recorder termination are separate defects.",
+  "recorder_limit_evidence": {
+    "thread_file_bytes": 4194405,
+    "thread_limit_bytes": 4194304,
+    "last_record_bytes_excluding_newline": 214,
+    "old_behavior": "abort on next record after reaching the byte limit",
+    "new_behavior": "emit a bounded failure marker, stop recording, continue forwarding; reject the capture as incomplete"
+  }
 }

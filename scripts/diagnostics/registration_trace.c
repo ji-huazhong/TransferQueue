@@ -70,10 +70,18 @@ static void record(const char *name, observation start, uintptr_t address,
             if (trace_fd < 0) abort();
         }
     }
-    // One file per thread keeps emission free of cross-owner locks. A failed
-    // recording aborts the diagnostic rather than producing partial evidence.
+    // Reserve room for a failure marker. Hitting the diagnostic limit must not
+    // abort a caller whose real verbs operation already completed successfully.
     if (trace_fd >= 0) {
-        if (trace_bytes >= 4 * 1024 * 1024) abort();
+        if (trace_bytes >= 4 * 1024 * 1024 - 512) {
+            static const char error[] = "{\"type\":\"error\",\"error\":\"registration trace byte limit reached\"}\n";
+            if (write(trace_fd, error, sizeof(error) - 1) != sizeof(error) - 1) abort();
+            fputs("registration trace byte limit reached; recording stopped\n", stderr);
+            close(trace_fd);
+            trace_fd = -1;
+            errno = saved_errno;
+            return;
+        }
         char line[512];
         int size = snprintf(line, sizeof(line),
             "{\"n\":\"%s\",\"t\":%"PRIu64",\"d\":%"PRIu64
