@@ -217,7 +217,6 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                 scope.set_bytes(sum(map(len, encoded)))
             # Empty object shapes are immutable metadata, never per-row state.
             # MessagePack still emits the same arrays on the legacy wire path.
-            # See docs/design/compact-object-metadata.md for the GC boundary.
             shapes = [()] * len(encoded)
             sizes = [len(row) for row in encoded]
         else:
@@ -702,7 +701,6 @@ class Client:
             # Each group is sealed by the same output ownership rules as the
             # complete batch. Decode on the caller while other admitted groups
             # transfer; keep one read lease and defer errors until network drain.
-            # See docs/design/column-receive-decode-overlap.md.
             def decode_group(schema, payload):
                 with tracing.stage("python.decode"):
                     return _decode_fields(msgpack.unpackb(schema, raw=False), payload, len(keys), self._native)

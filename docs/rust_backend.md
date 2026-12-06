@@ -79,6 +79,9 @@ Current limits inherited from the native data plane:
 - Host memory only; application tensors are copied to CPU before native transfer.
 - PUT/GET use a 64 MiB chunk budget. A single row that exceeds that budget is
   rejected; large rows and metadata are not fragmented across packets.
+- Admission budgets cover in-flight payload or RDMA Read windows. GET output
+  columns and temporary assembly inputs have separate lifetimes and may exceed
+  that credit; these settings do not bound total resident memory.
 - A PUT parser runs once per logical unit and must fit in one chunk. UPDATE
   stages and validates all values for one logical unit before publishing them,
   but the request must fit in one packet. Packets are limited to 256 MiB.

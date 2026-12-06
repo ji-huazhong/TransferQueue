@@ -352,12 +352,9 @@ impl ReadBatch {
             )
         };
         let weights = if let Destination::Columns { groups, .. } = &destination {
-            // Final output is already owned; no whole-column receive buffer is
-            // allocated. Charge the actual owner Read window, capped by this
-            // client's admission granule so small valid budgets still work.
-            // The same credit reaches the Read engine in prepare_chunk; a PUT
-            // slab setting must not silently halve GET concurrency. See
-            // docs/design/direct-read-admission.md for resource boundaries.
+            // Credit covers the owner Read window, capped by the admission
+            // granule. Output columns, including temporary assembly inputs,
+            // are owned separately and can be larger than this credit.
             let limit = client
                 .read_window_bytes()
                 .map_or(limit, |n| limit.min(n.get()));
@@ -569,7 +566,6 @@ impl ReadBatch {
             // can wrap a completed allocation. Start this CPU tail early while
             // other owners progress. Preserve contiguous source groups and
             // the original output positions; no workload/device-name dispatch.
-            // See docs/design/object-first-receive.md for error/ordering rules.
             order.sort_by_key(|&index| {
                 !self.fields[groups[index].clone()]
                     .iter()

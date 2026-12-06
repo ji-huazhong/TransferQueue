@@ -19,9 +19,6 @@ use std::mem::MaybeUninit;
 
 // Conservative scheduling grain, not a wire/API limit. Smaller rows retain
 // CPython's fused decoder because per-row pool plans cost more than their copy.
-// The local grain probe regressed at 4 KiB/row and improved at 8 KiB/row;
-// this is an amortization policy, NOT a portable claim about optimal hardware.
-// Evidence and fallback/ABI tradeoffs: docs/design/pooled-string-materialization.md.
 const PARALLEL_STRING_MIN: usize = 8 * 1024;
 const PARALLEL_COLUMN_MIN: usize = 256 * 1024;
 // Bound speculative ASCII storage for non-ASCII inputs, independently of the
