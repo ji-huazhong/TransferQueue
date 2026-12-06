@@ -60,6 +60,10 @@ build fails if its dependencies are unavailable. The direct Cargo invocation is
 `cargo build --release --features ucx`. Payloads use RC with peer
 error handling; there is no TCP fallback in UCX mode.
 
+UCX always uses the reference implementation's direct RMA path. No separate
+CLI flag or environment variable is required. The native client's
+`startup_metrics["direct_rma"]` records the selected execution path.
+
 Run `cargo test --locked` and `python -m pytest -q tests/test_rust_native.py`
 to check the native build. Integration acceptance additionally requires the
 queue API, sampler, checkpoint and transport tests on the selected backend.

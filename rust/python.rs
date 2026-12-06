@@ -825,6 +825,11 @@ impl Client {
         detach_request(py, || self.inner.prepare_connections()).map_err(PyRuntimeError::new_err)
     }
 
+    #[getter]
+    fn direct_rma(&self) -> bool {
+        self.inner.direct_rma
+    }
+
     fn prepare_get(
         &self,
         py: Python<'_>,

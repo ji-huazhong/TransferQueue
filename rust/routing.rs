@@ -230,7 +230,7 @@ impl Client {
             .then(|| Arc::new(BufferPool::new("client.send_buffer_pool", cache_bytes)));
         // A separate, client-wide bound for two persistent receive windows per
         // planned owner. Lazy connections cannot multiply the total budget.
-        let direct_rma = backend == "ucx" && crate::transport::direct_rma_enabled()?;
+        let direct_rma = backend == "ucx";
         let receive_window_bytes = if direct_rma {
             let bytes = std::env::var("TQ_UCX_READ_BYTES")
                 .unwrap_or_else(|_| protocol::MAX_BYTES.to_string())

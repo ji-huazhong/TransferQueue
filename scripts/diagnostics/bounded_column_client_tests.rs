@@ -18,7 +18,7 @@ fn configured_service(capacity: usize) -> Arc<Service> {
 }
 
 fn pool(backend: &str, endpoint: String, owners: usize) -> Arc<client::Client> {
-    let mode = if backend == "ucx" && crate::transport::direct_rma_enabled().unwrap() {
+    let mode = if backend == "ucx" {
         "ucx-rma"
     } else {
         backend

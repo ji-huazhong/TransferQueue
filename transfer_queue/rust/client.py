@@ -500,6 +500,7 @@ class Client:
         )
         prepared = self._native.prepare_connections() if connection_mode == "ready" else 0
         self._startup_metrics = {
+            "direct_rma": self._native.direct_rma,
             "connection_mode": connection_mode,
             "prepared_connections": prepared,
             "concurrency": concurrency,

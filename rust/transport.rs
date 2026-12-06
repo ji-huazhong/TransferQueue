@@ -34,14 +34,6 @@ use std::{
     time::Duration,
 };
 
-pub(crate) fn direct_rma_enabled() -> Result<bool> {
-    match std::env::var("TQ_UCX_DIRECT_RMA").as_deref() {
-        Ok("1") => Ok(true),
-        Ok("0") | Err(std::env::VarError::NotPresent) => Ok(false),
-        _ => Err("TQ_UCX_DIRECT_RMA must be 0 or 1".into()),
-    }
-}
-
 pub enum Connection {
     Zmq(zmq::Connection),
     #[cfg(feature = "ucx")]

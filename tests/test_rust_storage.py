@@ -189,8 +189,12 @@ def test_native_service_supports_admin_writer_and_reader(transport):
         for _ in range(2):
             clients.append(Client(owner.server.endpoint, backend=transport, concurrency=8, connection_mode="ready"))
         writer, reader = clients
+        assert reader.startup_metrics["direct_rma"] == (transport == "ucx")
         batch = TensorDict({"x": torch.arange(6).reshape(2, 3)}, batch_size=[2])
         writer.kv_batch_put(["0", "1"], owner.partition, batch)
+        read = reader._native.prepare_get(["1", "0"], owner.partition, ["x"], reader._chunk_bytes)
+        assert read.has_column_groups() == (transport == "ucx")
+        del read
         assert torch.equal(reader.kv_batch_get(["1", "0"], owner.partition)["x"], batch["x"].flip(0))
         assert owner.active_key_count == 2
         owner.clear([0, 1])

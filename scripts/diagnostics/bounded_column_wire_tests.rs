@@ -6,9 +6,7 @@ use super::*;
 use crate::transport::{Connection, Server};
 
 fn client_backend(backend: &str) -> &str {
-    // The real listener selects its wire capability from this setting. A test
-    // client must match it; ordinary UCX and direct RMA reject mismatched peers.
-    if backend == "ucx" && crate::transport::direct_rma_enabled().unwrap() {
+    if backend == "ucx" {
         "ucx-rma"
     } else {
         backend

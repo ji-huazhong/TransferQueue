@@ -690,8 +690,7 @@ pub fn serve(
     cache_bytes: usize,
 ) -> Result<(String, JoinHandle<Result<()>>)> {
     require_rdma_tls()?;
-    let direct_rma = super::direct_rma_enabled()?;
-    if direct_rma && !rma::supported() {
+    if !rma::supported() {
         return Err("direct RMA requires UCX >= 1.23".into());
     }
     let listener = TcpListener::bind(
@@ -722,7 +721,7 @@ pub fn serve(
                             stream,
                             Duration::from_secs(5),
                             true,
-                            direct_rma,
+                            true,
                         ) {
                             Ok(connection) => connection,
                             Err(error) => {
