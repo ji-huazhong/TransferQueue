@@ -941,6 +941,23 @@ fn read_wave(
                 if active.len() == count && active.iter().all(PeerRead::complete) {
                     break;
                 }
+                // No native request can progress while every slot is copying.
+                // Sleep on a CPU completion only after all descriptors/Reads drain.
+                if available.is_empty()
+                    && receiving.iter().all(Option::is_none)
+                    && active.iter().all(|peer| peer.tickets.is_empty())
+                    && let Some(peer) = active.iter_mut().find(|peer| !peer.copying.is_empty())
+                {
+                    let (slot, copied) = peer.copying.remove(0);
+                    let remaining = peer
+                        .deadline
+                        .checked_duration_since(Instant::now())
+                        .ok_or("RMA output copy deadline expired".to_string())?;
+                    copied
+                        .recv_timeout(remaining)
+                        .map_err(|error| format!("RMA output copy failed: {error}"))??;
+                    available.push(slot);
+                }
             }
             let stats = engine.stats()?;
             let mut reads = 0usize;
