@@ -2,12 +2,13 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! One lazy context per client or listener; each RPC owner keeps its own worker.
+//! Lazy native resources per client or listener; RPC owners keep separate state.
 use super::*;
 use std::sync::Mutex;
 
 unsafe extern "C" {
     fn tq_ucx_shared_context_open(error: *mut *const c_char, tracing: c_int) -> *mut c_void;
+    fn tq_ucx_shared_worker_open(context: *mut c_void, error: *mut *const c_char) -> c_int;
     fn tq_ucx_context_release(context: *mut c_void);
     fn tq_ucx_open_shared(context: *mut c_void, error: *mut *const c_char) -> *mut c_void;
 }
@@ -17,9 +18,9 @@ struct Context {
     pid: u32,
 }
 
-// SAFETY: construction queries UCX and accepts only MULTI contexts. Workers
-// and their endpoints remain separate, serialized owners; C retains a context
-// reference until the last worker and all its registrations have drained.
+// SAFETY: construction accepts only MULTI contexts and workers. Each RPC owner
+// keeps its own endpoints and state; callbacks publish completion atomically.
+// C retains native resources until all owners and registrations have drained.
 unsafe impl Send for Context {}
 unsafe impl Sync for Context {}
 
@@ -31,10 +32,23 @@ impl Context {
             unsafe { tq_ucx_shared_context_open(&mut error, i32::from(trace::available())) };
         if let Some(native) = NonNull::new(native) {
             span.finish(0);
-            return Ok(Some(Self {
+            let context = Self {
                 native,
                 pid: std::process::id(),
-            }));
+            };
+            let worker = trace::Span::new("ucx.worker_open", 0);
+            if unsafe { tq_ucx_shared_worker_open(native.as_ptr(), &mut error) } != 0 {
+                worker.finish(0);
+                return Ok(Some(context));
+            }
+            worker.finish(if error.is_null() { 1 } else { -1 });
+            return if error.is_null() {
+                Ok(None)
+            } else {
+                Err(unsafe { CStr::from_ptr(error) }
+                    .to_string_lossy()
+                    .into_owned())
+            };
         }
         if error.is_null() {
             span.finish(1); // This UCX build requires independent contexts.
@@ -47,7 +61,7 @@ impl Context {
     }
 
     fn open_channel(&self) -> Result<Channel> {
-        let span = trace::Span::new("ucx.worker_open", 0);
+        let span = trace::Span::new("ucx.owner_open", 0);
         let mut error = std::ptr::null();
         let channel = NonNull::new(unsafe { tq_ucx_open_shared(self.native.as_ptr(), &mut error) })
             .ok_or_else(|| {
@@ -108,8 +122,8 @@ impl SharedContext {
                 State::New => unreachable!(),
             }
         };
-        // Only context initialization is serialized. Independent worker creation
-        // and all later progress occur outside the factory lock.
+        // Only native initialization is serialized. Owner creation and all
+        // later progress occur outside the factory lock.
         match context {
             Some(context) => context.open_channel(),
             None => Channel::open_mode(true),
@@ -125,11 +139,79 @@ impl Channel {
         }
         unsafe { tq_ucx_context_identity(self.as_ptr()) as usize }
     }
+
+    pub(super) fn worker_identity(&self) -> usize {
+        unsafe extern "C" {
+            fn tq_ucx_worker_identity(channel: *mut c_void) -> *const c_void;
+        }
+        unsafe { tq_ucx_worker_identity(self.as_ptr()) as usize }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concurrent_owners_keep_tags_and_completions_separate() {
+        let factory = Arc::new(SharedContext::default());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let start = Arc::new(std::array::from_fn::<_, 4, _>(|_| {
+            crate::transport::probe_gate::StartGate::new(2)
+        }));
+        let timeout = Duration::from_secs(10);
+        let server_factory = Arc::clone(&factory);
+        let server = thread::spawn(move || {
+            let mut sessions = vec![];
+            for _ in 0..2 {
+                let (stream, _) = listener.accept().unwrap();
+                let factory = Arc::clone(&server_factory);
+                sessions.push(thread::spawn(move || {
+                    let mut connection = Connection::finish_handshake(
+                        factory.open_channel().unwrap(),
+                        stream,
+                        timeout,
+                        true,
+                        0,
+                    )
+                    .unwrap();
+                    for _ in 0..4 {
+                        let packet = connection.receive(timeout).unwrap().unwrap();
+                        connection.send(&packet).unwrap();
+                    }
+                }));
+            }
+            for session in sessions {
+                session.join().unwrap();
+            }
+        });
+        let clients: Vec<_> = (0..2u8)
+            .map(|id| {
+                let factory = Arc::clone(&factory);
+                let start = Arc::clone(&start);
+                thread::spawn(move || {
+                    let (channel, stream) =
+                        connect_prepared(address, timeout, || factory.open_channel()).unwrap();
+                    let mut connection =
+                        Connection::finish_handshake(channel, stream, timeout, false, 0).unwrap();
+                    for round in 0..4u8 {
+                        let packet = vec![
+                            vec![id, round],
+                            vec![id * 16 + round; 128 * 1024 + id as usize * 13],
+                        ];
+                        start[round as usize].wait(timeout).unwrap();
+                        connection.send(&packet).unwrap();
+                        assert_eq!(connection.receive(timeout).unwrap().unwrap(), packet);
+                    }
+                })
+            })
+            .collect();
+        for client in clients {
+            client.join().unwrap();
+        }
+        server.join().unwrap();
+    }
 
     #[test]
     fn factory_close_retains_live_owners_and_private_fallback() {
@@ -141,6 +223,15 @@ mod tests {
                 first.context_identity() == second.context_identity(),
                 factory.is_shared()
             );
+            assert_eq!(
+                first.worker_identity() == second.worker_identity(),
+                factory.is_shared()
+            );
+            if factory.is_shared() {
+                assert_ne!(unsafe { tq_ucx_receive_tag(first.as_ptr()) }, unsafe {
+                    tq_ucx_receive_tag(second.as_ptr())
+                });
+            }
             let creator = match &*factory.0.lock().unwrap() {
                 State::Shared(context) => Some(Arc::downgrade(context)),
                 _ => None,

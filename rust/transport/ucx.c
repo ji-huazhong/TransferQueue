@@ -13,25 +13,26 @@
 #include "ucx_rma.h"
 #include "ucx_control.h"
 
-// Contexts may be shared only after UCX confirms multi-thread support. Each
-// independent worker retains a reference, including failed-unmap leaks.
+// Shared resources require MULTI support from both context and worker. Each
+// serialized RPC owner retains a reference, including failed-unmap leaks.
 typedef struct {
     ucp_context_h handle;
+    ucp_worker_h worker;
     atomic_size_t references;
+    atomic_uint_fast64_t next_tag;
     int tracing, rma;
 } tq_context;
 
 // One serialized I/O owner, possibly with several peer endpoints. It is never
-// progressed or registered from two threads at once. Endpoint channels are
-// independent framing state; their registrations share this one worker/context.
+// accessed by two RPC threads at once. Independent owners may share a MULTI
+// worker; callbacks publish completion/error only, never mutate owner queues.
 struct tq_owner {
     tq_context *context;
     ucp_worker_h worker;
     tq_ucx *channels;
     size_t mapped_regions;
-    uint64_t next_tag;
     tq_ucx_read_engine *read_engine;
-    ucs_status_t error;
+    _Atomic ucs_status_t error;
 };
 
 struct tq_ucx {
@@ -39,7 +40,7 @@ struct tq_ucx {
     tq_ucx *next;
     uint64_t receive_tag, send_tag;
     ucp_ep_h endpoint;
-    ucs_status_t error;
+    _Atomic ucs_status_t error;
     int tracing;
     int probe_active_poll;
     tq_ucx_progress *progress;
@@ -62,23 +63,38 @@ static uint64_t now_ns(void) {
     if (clock_gettime(CLOCK_MONOTONIC, &time) != 0) return 0;
     return (uint64_t)time.tv_sec * 1000000000 + time.tv_nsec;
 }
-// UCX owns this extension until request_free. Callbacks can run inside post.
-typedef struct { uint64_t completed, actual; int status; } completion;
-static void request_init(void *request) { memset(request, 0, sizeof(completion)); }
-static void send_done(void *request, ucs_status_t status, void *arg) { (void)request; (void)status; (void)arg; }
+// Callbacks can run inside post or another owner's progress. Acquire/release
+// publishes all fields before the owner reads them and frees the UCX request.
+typedef struct { uint64_t completed, actual; int status; atomic_int done; } completion;
+static void request_init(void *request) {
+    completion *c = request;
+    c->completed = c->actual = 0; c->status = UCS_INPROGRESS;
+    atomic_init(&c->done, 0);
+}
+static ucs_status_t request_status(void *request) {
+    completion *c = request;
+    return atomic_load_explicit(&c->done, memory_order_acquire) ? c->status : UCS_INPROGRESS;
+}
+static void send_done(void *request, ucs_status_t status, void *arg) {
+    (void)arg;
+    completion *c = request;
+    c->status = status;
+    atomic_store_explicit(&c->done, 1, memory_order_release);
+}
 static void recv_done(void *request, ucs_status_t status, const ucp_tag_recv_info_t *info, void *arg) {
-    (void)request; (void)status; (void)info; (void)arg;
+    completion *c = request;
+    c->actual = status == UCS_OK ? info->length : 0;
+    send_done(request, status, arg);
 }
 static void traced_send_done(void *request, ucs_status_t status, void *arg) {
-    (void)arg;
     completion *c = request;
-    c->completed = now_ns(); c->status = status;
+    c->completed = now_ns();
+    send_done(request, status, arg);
 }
 static void traced_recv_done(void *request, ucs_status_t status, const ucp_tag_recv_info_t *info, void *arg) {
-    (void)arg;
     completion *c = request;
-    c->completed = now_ns(); c->status = status;
-    c->actual = status == UCS_OK ? info->length : 0;
+    c->completed = now_ns();
+    recv_done(request, status, info, arg);
 }
 // Fixed-size extrema, not a per-poll event stream. The final call and the
 // interval after it must be measured even when there is no next poll.
@@ -246,24 +262,32 @@ static void peer_error(void *arg, ucp_ep_h endpoint, ucs_status_t status) {
     (void)endpoint;
     tq_ucx *channel = arg;
     channel->error = status;
-    if (channel->owner->error == UCS_OK) channel->owner->error = status;
+    ucs_status_t expected = UCS_OK;
+    atomic_compare_exchange_strong(&channel->owner->error, &expected, status);
 }
 
 static void close_endpoint(tq_ucx *channel) {
     if (channel->endpoint == NULL) return;
     ucp_ep_h endpoint = channel->endpoint;
     channel->endpoint = NULL;
-    void *request = ucp_ep_close_nb(endpoint, UCP_EP_CLOSE_MODE_FORCE);
+    ucp_request_param_t params;
+    memset(&params, 0, sizeof(params));
+    params.op_attr_mask = UCP_OP_ATTR_FIELD_FLAGS | UCP_OP_ATTR_FIELD_CALLBACK;
+    params.flags = UCP_EP_CLOSE_FLAG_FORCE;
+    params.cb.send = send_done;
+    void *request = ucp_ep_close_nbx(endpoint, &params);
     if (request != NULL && !UCS_PTR_IS_ERR(request)) {
-        while (ucp_request_check_status(request) == UCS_INPROGRESS)
+        while (request_status(request) == UCS_INPROGRESS)
             progress(channel);
+        request_init(request);
         ucp_request_free(request);
     }
 }
 
 static void fail_owner(tq_ucx *channel, ucs_status_t status) {
     struct tq_owner *owner = channel->owner;
-    if (owner->error == UCS_OK) owner->error = status;
+    ucs_status_t expected = UCS_OK;
+    atomic_compare_exchange_strong(&owner->error, &expected, status);
     // Failure is an owner boundary. Force-close every peer before draining any
     // mixed-peer Read set; no live DMA may outlast a failed output grant.
     for (tq_ucx *peer = owner->channels; peer; peer = peer->next) {
@@ -282,7 +306,7 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
     double deadline = now() + timeout;
     ucs_status_t status;
     double spin_until = now() + 0.001;
-    while ((status = ucp_request_check_status(request)) == UCS_INPROGRESS) {
+    while ((status = request_status(request)) == UCS_INPROGRESS) {
         if (now() >= deadline) {
             // A stalled rendezvous send may not cancel until its peer progresses.
             // Force local endpoint teardown before draining the request and its buffer.
@@ -291,10 +315,10 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
                 close_endpoint(channel);
             }
             // Cancellation must complete before the Rust buffer is released or reused.
-            if (ucp_request_check_status(request) == UCS_INPROGRESS)
+            if (request_status(request) == UCS_INPROGRESS)
                 ucp_request_cancel(channel->owner->worker, request);
-            while (ucp_request_check_status(request) == UCS_INPROGRESS) progress(channel);
-            status = ucp_request_check_status(request);
+            while (request_status(request) == UCS_INPROGRESS) progress(channel);
+            status = request_status(request);
             if (status == UCS_ERR_CANCELED) status = UCS_ERR_TIMED_OUT;
             break;
         }
@@ -313,11 +337,7 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
             if (channel->progress) { ++channel->progress->sleeps; channel->progress->sleep_ns += now_ns() - before; }
         }
     }
-    if (status == UCS_OK && length != NULL) {
-        ucp_tag_recv_info_t info;
-        status = ucp_tag_recv_request_test(request, &info);
-        *length = info.length;
-    }
+    if (status == UCS_OK && length != NULL) *length = ((completion *)request)->actual;
     if (channel->tracing) {
         completion *c = request;
         if (t) {
@@ -326,15 +346,16 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
             t->status = c->status;
             t->kind = c->completed ? 1 : 4;
         }
-        // request_init may run only once per allocation, not once per reuse.
-        memset(c, 0, sizeof(*c));
     }
+    // UCX invokes request_init only on allocation, not on every pool reuse.
+    request_init(request);
     ucp_request_free(request);
     return status;
 }
 
 void tq_ucx_context_release(tq_context *context) {
     if (atomic_fetch_sub_explicit(&context->references, 1, memory_order_acq_rel) == 1) {
+        if (context->worker) ucp_worker_destroy(context->worker);
         ucp_cleanup(context->handle);
         free(context);
     }
@@ -344,6 +365,7 @@ static tq_context *open_context(const char **error, int tracing, int rma, int sh
     tq_context *context = calloc(1, sizeof(*context));
     if (!context) { *error = "UCX context allocation failed"; return NULL; }
     atomic_init(&context->references, 1);
+    atomic_init(&context->next_tag, 0x5451);
     context->tracing = tracing;
     context->rma = rma;
     ucp_config_t *config;
@@ -354,14 +376,12 @@ static tq_context *open_context(const char **error, int tracing, int rma, int sh
     if (status != UCS_OK) { ucp_config_release(config); goto fail; }
     ucp_params_t params;
     memset(&params, 0, sizeof(params));
-    params.field_mask = UCP_PARAM_FIELD_FEATURES | UCP_PARAM_FIELD_MT_WORKERS_SHARED;
+    params.field_mask = UCP_PARAM_FIELD_FEATURES | UCP_PARAM_FIELD_MT_WORKERS_SHARED |
+                        UCP_PARAM_FIELD_REQUEST_SIZE | UCP_PARAM_FIELD_REQUEST_INIT;
     params.features = UCP_FEATURE_TAG | (rma ? UCP_FEATURE_RMA : 0);
     params.mt_workers_shared = shared;
-    if (tracing) {
-        params.field_mask |= UCP_PARAM_FIELD_REQUEST_SIZE | UCP_PARAM_FIELD_REQUEST_INIT;
-        params.request_size = sizeof(completion);
-        params.request_init = request_init;
-    }
+    params.request_size = sizeof(completion);
+    params.request_init = request_init;
     status = ucp_init(&params, config, &context->handle);
     ucp_config_release(config);
     if (status != UCS_OK) goto fail;
@@ -386,6 +406,34 @@ fail:
     return NULL;
 }
 
+// Called before publishing the context to other owners. An unsupported MULTI
+// worker is a private-resource fallback, not an initialization failure.
+static int open_worker(tq_context *context, int shared, const char **error) {
+    ucp_worker_params_t params;
+    memset(&params, 0, sizeof(params));
+    params.field_mask = UCP_WORKER_PARAM_FIELD_THREAD_MODE;
+    params.thread_mode = shared ? UCS_THREAD_MODE_MULTI : UCS_THREAD_MODE_SERIALIZED;
+    ucs_status_t status = ucp_worker_create(context->handle, &params, &context->worker);
+    if (status != UCS_OK) { *error = ucs_status_string(status); return 0; }
+    if (shared) {
+        ucp_worker_attr_t attr;
+        memset(&attr, 0, sizeof(attr));
+        attr.field_mask = UCP_WORKER_ATTR_FIELD_THREAD_MODE;
+        status = ucp_worker_query(context->worker, &attr);
+        if (status != UCS_OK || attr.thread_mode != UCS_THREAD_MODE_MULTI) {
+            ucp_worker_destroy(context->worker);
+            context->worker = NULL;
+            *error = status == UCS_OK ? NULL : ucs_status_string(status);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int tq_ucx_shared_worker_open(tq_context *context, const char **error) {
+    return open_worker(context, 1, error);
+}
+
 tq_ucx *tq_ucx_open_shared(tq_context *context, const char **error) {
     tq_ucx *channel = calloc(1, sizeof(*channel));
     if (!channel) { *error = "UCX allocation failed"; return NULL; }
@@ -393,29 +441,20 @@ tq_ucx *tq_ucx_open_shared(tq_context *context, const char **error) {
     if (!channel->owner) { free(channel); *error = "UCX owner allocation failed"; return NULL; }
     channel->owner->channels = channel;
     channel->owner->context = context;
-    channel->owner->next_tag = 0x5452;
-    channel->receive_tag = channel->send_tag = 0x5451;
+    channel->owner->worker = context->worker;
+    atomic_init(&channel->owner->error, UCS_OK);
+    atomic_init(&channel->error, UCS_OK);
+    channel->receive_tag = channel->send_tag = atomic_fetch_add_explicit(&context->next_tag, 1, memory_order_relaxed);
     channel->tracing = context->tracing;
     channel->rma = context->rma;
-    ucp_worker_params_t worker;
-    memset(&worker, 0, sizeof(worker));
-    worker.field_mask = UCP_WORKER_PARAM_FIELD_THREAD_MODE;
-    worker.thread_mode = UCS_THREAD_MODE_SERIALIZED;
-    ucs_status_t status = ucp_worker_create(context->handle, &worker, &channel->owner->worker);
-    if (status == UCS_OK) {
-        atomic_fetch_add_explicit(&context->references, 1, memory_order_relaxed);
-        return channel;
-    }
-    *error = ucs_status_string(status);
-    free(channel->owner);
-    free(channel);
-    return NULL;
+    atomic_fetch_add_explicit(&context->references, 1, memory_order_relaxed);
+    return channel;
 }
 
 static tq_ucx *open_features(const char **error, int tracing, int rma) {
     tq_context *context = open_context(error, tracing, rma, 0);
     if (!context) return NULL;
-    tq_ucx *channel = tq_ucx_open_shared(context, error);
+    tq_ucx *channel = open_worker(context, 0, error) ? tq_ucx_open_shared(context, error) : NULL;
     tq_ucx_context_release(context);
     return channel;
 }
@@ -427,11 +466,11 @@ tq_ucx *tq_ucx_open_peer(tq_ucx *existing, const char **error) {
         *error = "UCX owner is unavailable"; return NULL;
     }
     struct tq_owner *owner = existing->owner;
-    if (!owner->next_tag) { *error = "UCX owner tag space exhausted"; return NULL; }
     tq_ucx *peer = calloc(1, sizeof(*peer));
     if (!peer) { *error = "UCX peer allocation failed"; return NULL; }
     peer->owner = owner;
-    peer->receive_tag = owner->next_tag++;
+    atomic_init(&peer->error, UCS_OK);
+    peer->receive_tag = atomic_fetch_add_explicit(&owner->context->next_tag, 1, memory_order_relaxed);
     peer->send_tag = 0x5451; // Updated by bootstrap before endpoint creation.
     peer->tracing = existing->tracing;
     peer->rma = existing->rma;
@@ -471,6 +510,7 @@ tq_context *tq_ucx_shared_context_open(const char **error, int tracing) {
 }
 
 const void *tq_ucx_context_identity(tq_ucx *channel) { return channel->owner->context; }
+const void *tq_ucx_worker_identity(tq_ucx *channel) { return channel->owner->worker; }
 
 tq_ucx *tq_ucx_open_rma(const char **error, int tracing) {
     if (!tq_ucx_rma_supported()) {
@@ -544,9 +584,9 @@ static void finish_receive(tq_ucx_receive *operation) {
 
 static void abort_receive(tq_ucx_receive *operation, ucs_status_t error) {
     fail_owner(operation->channel, error);
-    if (ucp_request_check_status(operation->request) == UCS_INPROGRESS)
+    if (request_status(operation->request) == UCS_INPROGRESS)
         ucp_request_cancel(operation->channel->owner->worker, operation->request);
-    while (ucp_request_check_status(operation->request) == UCS_INPROGRESS)
+    while (request_status(operation->request) == UCS_INPROGRESS)
         progress(operation->channel);
     finish_receive(operation);
     operation->status = error;
@@ -591,13 +631,13 @@ int tq_ucx_receive_poll(tq_ucx_receive *operation) {
     channel->progress = operation->observation;
     ucs_status_t error = channel->owner->error != UCS_OK ? channel->owner->error : channel->error;
     if (error != UCS_OK) abort_receive(operation, error);
-    else if (ucp_request_check_status(operation->request) != UCS_INPROGRESS) finish_receive(operation);
+    else if (request_status(operation->request) != UCS_INPROGRESS) finish_receive(operation);
     else if (now() >= operation->deadline) abort_receive(operation, UCS_ERR_TIMED_OUT);
     else {
         progress(channel);
         error = channel->owner->error != UCS_OK ? channel->owner->error : channel->error;
         if (error != UCS_OK) abort_receive(operation, error);
-        else if (ucp_request_check_status(operation->request) != UCS_INPROGRESS) finish_receive(operation);
+        else if (request_status(operation->request) != UCS_INPROGRESS) finish_receive(operation);
     }
     if (operation->status != UCS_INPROGRESS && operation->observation) {
         tq_ucx_progress *p = operation->observation;
@@ -682,7 +722,7 @@ static int transfer_frames(tq_ucx *channel, const tq_buffer *buffers, size_t cou
     // All submitted operations must finish before Rust can release any buffer.
     // Cancel the remaining requests together, then drain and free each one.
     for (size_t i = 0; i < posted; ++i) {
-        if (requests[i] != NULL && ucp_request_check_status(requests[i]) == UCS_INPROGRESS)
+        if (requests[i] != NULL && request_status(requests[i]) == UCS_INPROGRESS)
             ucp_request_cancel(channel->owner->worker, requests[i]);
     }
     for (size_t i = 0; i < posted; ++i) {
@@ -751,7 +791,6 @@ void tq_ucx_close(tq_ucx *channel) {
     *link = channel->next;
     free(channel);
     if (owner->channels) return;
-    ucp_worker_destroy(owner->worker);
     // Unmap failure retains both allocation and registration context. Normal
     // owners release only after their last endpoint channel has gone away.
     if (!owner->mapped_regions) { tq_ucx_context_release(owner->context); free(owner); }
@@ -842,11 +881,9 @@ done:
     return status;
 }
 
-// UCX invokes these callbacks on the serialized owner, including inside post.
-// Slots remain at fixed addresses until every request drains. The same link is
-// used only while a slot is on the free list OR the completed queue.
+// Slots belong to one RPC owner. Completion callbacks touch only the atomic
+// request extension, so a shared worker may progress them from another thread.
 typedef struct rma_slot rma_slot;
-typedef struct { rma_slot *head, **tail; } rma_ready;
 typedef struct {
     tq_ucx *channel;
     size_t head, tail, remaining, active, bytes;
@@ -859,12 +896,9 @@ typedef struct {
 struct rma_slot {
     void *request;
     size_t index;
-    rma_ready *ready;
     rma_lane *lane;
     tq_ucx_read_batch *batch;
     rma_slot *next;
-    ucs_status_t status;
-    int tracing;
 };
 
 static void free_schedule(rma_schedule *schedule) {
@@ -934,24 +968,11 @@ static void completed_lane(rma_schedule *schedule, rma_lane *lane) {
     if (--lane->remaining == 0) --schedule->live;
 }
 
-static void rma_done(void *request, ucs_status_t status, void *arg) {
-    rma_slot *slot = arg;
-    if (slot->tracing) traced_send_done(request, status, NULL);
-    slot->status = status;
-    slot->next = NULL;
-    *slot->ready->tail = slot;
-    slot->ready->tail = &slot->next;
-}
-
-static void *post_read(tq_ucx *channel, const tq_ucx_read *read, tq_ucx_frame *trace,
-                       rma_slot *slot) {
+static void *post_read(tq_ucx *channel, const tq_ucx_read *read, tq_ucx_frame *trace) {
     ucp_request_param_t params;
     memset(&params, 0, sizeof(params));
-    params.op_attr_mask = UCP_OP_ATTR_FIELD_CALLBACK | UCP_OP_ATTR_FIELD_MEMH |
-                          UCP_OP_ATTR_FIELD_USER_DATA;
-    params.cb.send = rma_done;
-    params.user_data = slot;
-    slot->tracing = channel->tracing;
+    params.op_attr_mask = UCP_OP_ATTR_FIELD_CALLBACK | UCP_OP_ATTR_FIELD_MEMH;
+    params.cb.send = channel->tracing ? traced_send_done : send_done;
     params.memh = read->local->memh;
     if (trace) trace->start = now_ns();
     void *request = ucp_get_nbx(read->remote->channel->endpoint, read->target, read->length,
@@ -978,11 +999,11 @@ static void release_read(tq_ucx *channel, void *request, size_t length,
             trace->completed = c->completed;
             trace->kind = c->completed ? 1 : 4;
         }
-        memset(c, 0, sizeof(*c));
     } else if (trace) {
         trace->kind = 4; // polling observes completion, without a callback timestamp
     }
     if (trace) { trace->actual = status == UCS_OK ? length : 0; trace->status = status; }
+    request_init(request);
     ucp_request_free(request);
 }
 #endif
@@ -1006,7 +1027,6 @@ struct tq_ucx_read_engine {
     size_t max_batches, max_operations, max_bytes, max_reads;
     size_t count, live, planned, active, bytes;
     rma_slot *slots, *free_slots;
-    rma_ready ready;
     tq_ucx_read_stats stats;
     tq_ucx_progress *observation;
     ucs_status_t error;
@@ -1062,12 +1082,10 @@ static int abort_reads(tq_ucx_read_engine *engine, ucs_status_t status) {
         rma_slot *entry = &engine->slots[i];
         if (!entry->request) continue;
         ucs_status_t completed;
-        while ((completed = ucp_request_check_status(entry->request)) == UCS_INPROGRESS)
+        while ((completed = request_status(entry->request)) == UCS_INPROGRESS)
             progress(engine->channel);
         retire_read(engine, entry, completed);
     }
-    // close/progress callbacks may have queued slots; all were drained above.
-    engine->ready.head = NULL; engine->ready.tail = &engine->ready.head;
     return status;
 }
 #endif
@@ -1097,11 +1115,9 @@ int tq_ucx_read_engine_create(tq_ucx *channel, size_t max_batches,
     engine->channel = channel;
     engine->max_batches = max_batches; engine->max_operations = max_operations;
     engine->max_bytes = max_bytes; engine->max_reads = max_reads;
-    engine->ready.tail = &engine->ready.head;
     engine->observation = observation;
     if (observation) { memset(observation, 0, sizeof(*observation)); observation->start = now_ns(); }
     for (size_t i = 0; i < max_operations; ++i) {
-        engine->slots[i].ready = &engine->ready;
         engine->slots[i].next = i+1 < max_operations ? &engine->slots[i+1] : NULL;
     }
     engine->free_slots = engine->slots;
@@ -1163,13 +1179,12 @@ int tq_ucx_read_poll(tq_ucx_read_engine *engine) {
     channel->progress = engine->observation;
     ucs_status_t status = channel->owner->error;
     if (status == UCS_OK) status = channel->error;
-    // Return completed credits before assigning new work. A callback can have
-    // run inside any progress of this worker, not just this engine's poll.
-    while (status == UCS_OK && engine->ready.head) {
-        rma_slot *entry = engine->ready.head;
-        engine->ready.head = entry->next;
-        if (!engine->ready.head) engine->ready.tail = &engine->ready.head;
-        status = entry->status;
+    // Only this owner retires slots. Another owner's progress may publish a
+    // completion, but never changes this engine's queues or byte credits.
+    for (size_t i = 0; status == UCS_OK && i < engine->max_operations; ++i) {
+        rma_slot *entry = &engine->slots[i];
+        if (!entry->request || request_status(entry->request) == UCS_INPROGRESS) continue;
+        status = request_status(entry->request);
         retire_read(engine, entry, status);
     }
     double instant = now();
@@ -1201,8 +1216,7 @@ int tq_ucx_read_poll(tq_ucx_read_engine *engine) {
         rma_slot *entry = engine->free_slots;
         engine->free_slots = entry->next;
         entry->next = NULL; entry->index = index; entry->lane = lane; entry->batch = batch;
-        entry->status = UCS_INPROGRESS;
-        void *request = post_read(channel, read, batch->traces ? &batch->traces[index] : NULL, entry);
+        void *request = post_read(channel, read, batch->traces ? &batch->traces[index] : NULL);
         if (UCS_PTR_IS_ERR(request)) {
             entry->next = engine->free_slots; engine->free_slots = entry;
             status = UCS_PTR_STATUS(request); break;

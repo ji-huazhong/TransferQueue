@@ -31,7 +31,7 @@ fn connect_self(channel: Channel) -> Arc<Channel> {
 }
 
 #[test]
-fn shared_context_survives_concurrent_reads_factory_drop_and_owner_failure() {
+fn shared_worker_survives_concurrent_reads_factory_drop_and_owner_failure() {
     use std::sync::mpsc;
     let factory = Arc::new(SharedContext::default());
     let (ready, received) = mpsc::channel();
@@ -49,7 +49,9 @@ fn shared_context_survives_concurrent_reads_factory_drop_and_owner_failure() {
         workers.push(std::thread::spawn(move || {
             let channel = connect_self(factory.open_channel().unwrap());
             drop(factory);
-            ready.send(channel.context_identity()).unwrap();
+            ready
+                .send((channel.context_identity(), channel.worker_identity()))
+                .unwrap();
             start.recv_timeout(Duration::from_secs(10)).unwrap();
             let read = || {
                 let fixture = fixture(&channel);
@@ -64,7 +66,9 @@ fn shared_context_survives_concurrent_reads_factory_drop_and_owner_failure() {
                     &fixture.expected,
                 );
             };
-            read();
+            for _ in 0..8 {
+                read();
+            }
             if let Some(after_failure) = after_failure {
                 after_failure.recv_timeout(Duration::from_secs(10)).unwrap();
                 read();

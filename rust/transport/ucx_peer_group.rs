@@ -2,13 +2,13 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! All peers sharing a worker move together and stay on one RPC owner thread.
+//! A group of peer endpoints stays on one RPC owner, even with a shared worker.
 use super::*;
 use crate::transport::OutputRequest;
 
 pub(crate) struct PeerGroup {
-    // Never return individual connections: they would otherwise be Send-able
-    // while accessing the same SERIALIZED worker from different threads.
+    // Peers share one owner's error boundary and registration authorization;
+    // they must not escape to independently scheduled RPC threads.
     peers: Vec<Option<Connection>>,
     endpoints: Vec<String>,
     channel: Channel,

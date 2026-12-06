@@ -27,7 +27,8 @@ typedef struct {
 // RMA uses PEER endpoints and requires the selected minimum UCX API/runtime.
 // Existing TAG channels remain unchanged; no NONE-mode product fallback.
 int tq_ucx_rma_supported(void);
-// All peers created this way share ONE serialized owner thread and worker.
+// All peers created this way share one serialized RPC owner and worker.
+// Independent owners may share the worker only when it supports MULTI.
 // Bootstrap exchanges each local receive tag before connecting the endpoint.
 tq_ucx *tq_ucx_open_peer(tq_ucx *existing, const char **error);
 uint64_t tq_ucx_receive_tag(tq_ucx *channel);

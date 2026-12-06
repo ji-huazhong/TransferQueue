@@ -59,7 +59,7 @@ pub(crate) enum RpcOwner {
     Group(ucx::PeerGroup),
 }
 
-/// A native client shares initialization resources, never endpoint progress.
+/// A native client shares transport resources; endpoint state stays RPC-owned.
 #[derive(Default)]
 pub(crate) struct OwnerContext {
     #[cfg(feature = "ucx")]

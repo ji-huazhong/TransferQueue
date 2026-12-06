@@ -695,3 +695,24 @@ UCX 连接内部资源的准备。worker 创建还各有 128 次注册、69,730,
 后续首轮优化应评估减少 worker 间重复的传输资源准备，同时保持逻辑请求并发和独立
 错误边界。共享 worker 与共享 context 不同，必须处理跨线程进度、唯一 tag、回调
 同步和关闭顺序；当前尚未实现，不能用降低线程数或改 UCX 队列配置替代内部优化。
+
+## 共享原生 worker 候选
+
+同一 client 或监听器的原生资源现在可以共享一个 UCX worker，先查询 context 与
+worker 的实际 MULTI 支持；不支持时回到每个 owner 独立资源。RPC 线程、逻辑请求
+并发、endpoint、错误边界、Read engine 和原有字节/操作额度仍独立，没有调整网络、
+页策略、预热、worker 线程数、缓存或在途配置。物理 UCX worker 的复用是内部变化。
+
+接收 tag 由共享资源统一分配，防止不同 owner 的消息匹配到一起。回调可能由另一个
+RPC 线程的 UCX progress 触发，因此只用 release/acquire 发布请求状态、长度及观测；
+回收请求、更新队列和归还额度都由原 owner 执行。原 RMA 回调完成链表被移除，owner
+在有界 slot 内检查完成状态，避免引入跨线程队列及其锁。错误状态也改为原子发布。
+
+最后一个 owner 和注册引用排空后才释放 worker/context；保留失败注销和 fork 的
+既有资源保留规则。trace 区分一次 `ucx.worker_open` 与多个 `ucx.owner_open`。
+新增并发 TAG 消息/大包往返回归，强化共享 worker 的并发 Read、请求复用、factory
+先关闭、单 owner 失败和其他 owner 继续读取的检查。
+
+开发侧 Rust 161 passed、4 ignored，compileall 通过；Linux UCX Rust 类型检查和
+UCX 1.23 头文件下 C 严格语法检查通过。完整 Python 回归、真实 UCX 和 E2E 待完成，
+尚不能声称首轮、热轮或吞吐收益。
