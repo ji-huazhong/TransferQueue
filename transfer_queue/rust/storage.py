@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import cloudpickle
 import ray
 import torch
-from tensordict import NonTensorStack, TensorDict
+from tensordict import TensorDict
 
 from transfer_queue import _rust
 from transfer_queue.storage.payload_transfer import (
@@ -19,6 +19,7 @@ from transfer_queue.storage.payload_transfer import (
     TransferError,
 )
 from transfer_queue.storage.simple_storage import StorageUnit, StorageUnitData
+from transfer_queue.utils.tensor_utils import _pack_tensor_values
 from transfer_queue.utils.zmq_utils import get_node_ip_address
 
 from .client import Client, _encode, _prepare
@@ -77,8 +78,10 @@ class NativeStorageNode:
 
 
 def _batch(data, count):
+    # Nested rows are views into a larger storage. Pack their selected values
+    # instead of pickling the entire backing storage once per row.
     fields = {
-        name: values.cpu() if isinstance(values, torch.Tensor) else NonTensorStack(*values)
+        name: values.cpu() if isinstance(values, torch.Tensor) else _pack_tensor_values(values)
         for name, values in data.items()
     }
     return TensorDict(fields, batch_size=[count])

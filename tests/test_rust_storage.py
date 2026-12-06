@@ -47,6 +47,22 @@ async def test_native_columns_parsers_and_repeated_rows(storage):
 
 
 @pytest.mark.asyncio
+async def test_native_nested_views_store_only_selected_tensor_values(storage):
+    backing = torch.arange(16384, dtype=torch.float32)
+    rows = [backing[8:16], backing[128:144]]
+    await request(storage, Operation.PUT, [0, 1], {"x": rows})
+    owner = storage[0]
+    column = owner.client.kv_batch_get(["1", "0", "1"], owner.partition)["x"]
+    assert isinstance(column, torch.Tensor)
+    assert column.is_nested
+    assert column.values().numel() == 40
+    for actual, expected in zip(column.unbind(), [rows[1], rows[0], rows[1]], strict=True):
+        torch.testing.assert_close(actual, expected)
+    column.values().zero_()
+    torch.testing.assert_close(owner.get_data(["x"], [0])["x"][0], rows[0])
+
+
+@pytest.mark.asyncio
 async def test_native_update_uses_catalog_held_flags_and_rolls_back(storage):
     await request(storage, Operation.PUT, [0, 1], {"x": torch.tensor([[10], [20]])})
     plan = {"x": {"dtype": torch.int64, "is_non_tensor": False, "held": [False, True]}}
