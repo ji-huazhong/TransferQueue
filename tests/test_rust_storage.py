@@ -346,11 +346,17 @@ def test_native_service_supports_admin_writer_and_reader(transport):
         owner.close()
 
 
-@pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")
+@pytest.mark.parametrize(
+    "transport",
+    [
+        "zmq",
+        pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
+    ],
+)
 @pytest.mark.parametrize("units", [1, 3, 8])
 @pytest.mark.asyncio
-async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output_ownership(units):
-    first = NativeStorageData(4, {"transport": "ucx"})
+async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output_ownership(units, transport):
+    first = NativeStorageData(4, {"transport": transport})
     stores = [first]
     transfer = None
     try:
@@ -359,7 +365,7 @@ async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output
                 NativeStorageData(
                     4,
                     {
-                        "transport": "ucx",
+                        "transport": transport,
                         "_native_endpoint": first.server.endpoint,
                         "_native_partition": f"partition-{index}",
                         "_native_client": first.client,
@@ -390,7 +396,7 @@ async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output
                 expected = torch.arange(1) if key == 0 else torch.arange(3) + index
                 torch.testing.assert_close(actual["ragged"][row], expected)
                 assert actual["empty"][row].numel() == 0
-                assert actual["label"].tolist()[row] == f"{index}-{'a' if key == 0 else 'b'}"
+                assert actual["label"][row] == f"{index}-{'a' if key == 0 else 'b'}"
         original = actual["dense"][positions[2]].clone()
         actual["dense"][positions[0]].fill_(-1)
         torch.testing.assert_close(actual["dense"][positions[2]], original)
