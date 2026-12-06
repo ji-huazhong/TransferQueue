@@ -989,15 +989,17 @@ class StorageUnit:
         self._metrics: TQMetricsExporter | None = None
         self._perf_monitor = IntervalPerfMonitor(caller_name=self.storage_unit_id)
 
-        self.payload_transfer = ZmqPayloadTransfer(owner_id=self.storage_unit_id)
+        self.payload_transfer = None
         self._init_zmq_socket()
-        self.payload_peer_info = self.payload_transfer.listen(
-            address=self.zmq_server_info,
-            # The finalizer retains the transfer, so its handler must not retain this unit.
-            handle=partial(type(self)._handle_payload, weakref.proxy(self)),
-        )
         if config.get("rust_backend", False):
             self.payload_peer_info = self.storage_data.peer_info
+        else:
+            self.payload_transfer = ZmqPayloadTransfer(owner_id=self.storage_unit_id)
+            self.payload_peer_info = self.payload_transfer.listen(
+                address=self.zmq_server_info,
+                # The finalizer retains the transfer, so its handler must not retain this unit.
+                handle=partial(type(self)._handle_payload, weakref.proxy(self)),
+            )
         self._start_process_put_get()
 
         # Register finalizer for graceful cleanup when garbage collected
