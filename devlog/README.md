@@ -7,7 +7,7 @@
 
 | 日期 | 内容 | 性能验收状态 |
 | --- | --- | --- |
-| 2026-12-07 | [普通 Medium E2E 复测与完整路径 profiling](2026-12-07-rust-backend.md) | 阶段目标 PUT、GET 各 ≤ 0.4 秒，未达标 |
+| 2026-12-07 | [普通 Medium E2E 复测与完整路径 profiling](2026-12-07-rust-backend.md) | 普通 Medium PUT、GET 各 200 Gb/s，未达标 |
 | 2026-12-06 | [Rust backend 集成与 Medium 性能定位](2026-12-06-rust-backend.md) | 普通/complex Medium 的 PUT、GET 各 200 Gb/s，均未达标 |
 
 性能记录中的环境 A、B 为匿名标识，不表示硬件等价或同一批节点。
