@@ -511,12 +511,22 @@
             "ucx.rma.output_map": {
               "count": 240,
               "union_seconds": 3.267215541563928,
-              "bytes": 8053063680
+              "bytes": 8053063680,
+              "usage_samples": 240,
+              "minor_faults": 1966117,
+              "major_faults": 0,
+              "thread_user_ns": 171024000,
+              "thread_system_ns": 7301140000
             },
             "ucx.rma.group_readv": {
               "count": 128,
               "union_seconds": 0.11468815430998802,
-              "bytes": 8053063680
+              "bytes": 8053063680,
+              "usage_samples": 128,
+              "minor_faults": 213,
+              "major_faults": 0,
+              "thread_user_ns": 104940000,
+              "thread_system_ns": 32195000
             },
             "output.copy": {
               "count": 16,
@@ -527,6 +537,59 @@
               "count": 1,
               "union_seconds": 0.0004297681152820587,
               "bytes": 0
+            },
+            "output.copy_worker": {
+              "count": 128,
+              "union_seconds": 1.4063937030732632,
+              "bytes": 8053063680,
+              "usage_samples": 128,
+              "minor_faults": 1966082,
+              "major_faults": 0,
+              "thread_user_ns": 609105000,
+              "thread_system_ns": 9147747000
+            }
+          },
+          "put_seconds": 3.2525908704847097,
+          "put_stages": {
+            "routing.snapshot_worker": {
+              "count": 1024,
+              "union_seconds": 0.6154457125812769,
+              "bytes": 8053063680,
+              "usage_samples": 1024,
+              "minor_faults": 669954,
+              "major_faults": 0,
+              "thread_user_ns": 1456784000,
+              "thread_system_ns": 1336776000
+            },
+            "ucx.region_map": {
+              "count": 128,
+              "union_seconds": 0.8582831090316176,
+              "bytes": 8053063680,
+              "usage_samples": 128,
+              "minor_faults": 0,
+              "major_faults": 0,
+              "thread_user_ns": 53795000,
+              "thread_system_ns": 1389752000
+            },
+            "ucx.packet_send": {
+              "count": 128,
+              "union_seconds": 1.7548050787299871,
+              "bytes": 8053769505,
+              "usage_samples": 128,
+              "minor_faults": 36827,
+              "major_faults": 0,
+              "thread_user_ns": 232062000,
+              "thread_system_ns": 386112000
+            },
+            "ucx.context_worker_open": {
+              "count": 8,
+              "union_seconds": 0.5499207619577646,
+              "bytes": 0,
+              "usage_samples": 8,
+              "minor_faults": 87427,
+              "major_faults": 0,
+              "thread_user_ns": 259616000,
+              "thread_system_ns": 803172000
             }
           }
         },
@@ -538,12 +601,22 @@
             "ucx.rma.output_map": {
               "count": 240,
               "union_seconds": 3.2136281561106443,
-              "bytes": 6711029760
+              "bytes": 6711029760,
+              "usage_samples": 240,
+              "minor_faults": 1638277,
+              "major_faults": 0,
+              "thread_user_ns": 127441000,
+              "thread_system_ns": 6252187000
             },
             "ucx.rma.group_readv": {
               "count": 128,
               "union_seconds": 0.13576329685747623,
-              "bytes": 6711029760
+              "bytes": 6711029760,
+              "usage_samples": 128,
+              "minor_faults": 537,
+              "major_faults": 0,
+              "thread_user_ns": 106035000,
+              "thread_system_ns": 38998000
             },
             "output.copy": {
               "count": 16,
@@ -554,6 +627,49 @@
               "count": 1,
               "union_seconds": 0.7086366321891546,
               "bytes": 0
+            },
+            "output.copy_worker": {
+              "count": 128,
+              "union_seconds": 1.740259701386094,
+              "bytes": 6711029760,
+              "usage_samples": 128,
+              "minor_faults": 1638435,
+              "major_faults": 0,
+              "thread_user_ns": 630293000,
+              "thread_system_ns": 10694322000
+            }
+          },
+          "put_seconds": 3.546223626472056,
+          "put_stages": {
+            "routing.snapshot_worker": {
+              "count": 896,
+              "union_seconds": 0.38545159436762333,
+              "bytes": 6711029760,
+              "usage_samples": 896,
+              "minor_faults": 659912,
+              "major_faults": 0,
+              "thread_user_ns": 976822000,
+              "thread_system_ns": 1750619000
+            },
+            "ucx.region_map": {
+              "count": 112,
+              "union_seconds": 1.4302711328491569,
+              "bytes": 6711029760,
+              "usage_samples": 112,
+              "minor_faults": 354,
+              "major_faults": 0,
+              "thread_user_ns": 103827000,
+              "thread_system_ns": 2923402000
+            },
+            "ucx.packet_send": {
+              "count": 112,
+              "union_seconds": 2.542550204321742,
+              "bytes": 6711645032,
+              "usage_samples": 112,
+              "minor_faults": 519,
+              "major_faults": 0,
+              "thread_user_ns": 320984000,
+              "thread_system_ns": 515530000
             }
           }
         }

@@ -169,6 +169,17 @@ complex 的最终 Python 解码约为 0.659 秒。它们和注册、Read 可能�
 本组端口计数显示 8 个 RDMA 端口均有近似均衡的字节增量，每端口每方向约 9.38 GB。
 这支持多端口实际参与，不能证明它们持续满载。端口计数还包含预检和独立诊断，不与单次 API 时间相除。
 
+同一次环境 B 诊断的线程资源计数进一步指向内存准备开销：
+
+| 数据 | GET 接收注册轻微缺页 | GET 结果复制轻微缺页 | PUT 快照复制区间秒 | PUT 发送注册区间秒 |
+| --- | ---: | ---: | ---: | ---: |
+| 普通 Medium | 1,966,117 | 1,966,082 | 0.615 | 0.858 |
+| Complex Medium | 1,638,277 | 1,638,435 | 0.386 | 1.430 |
+
+缺页按对应 worker span 求和，阶段区间仍取并集；不能将并发时间相加。
+只读取带有效线程 CPU 计数的 span 的 rusage，传输事件的同名值数组有其他含义。
+这些证据尚不能识别具体的内核锁或证明所有 PUT 等待都来自前处理。
+
 参考开发记录中，[有界注册窗口与输出重排](https://github.com/ji-huazhong/tq_rust/blob/b216bab/docs/design/registered-stream-probe.md)
 提供了可借鉴的所有权与复用规则，但其机制吞吐不包含完整 API，不能直接作为本项目收益。
 [渐进注册](https://github.com/ji-huazhong/tq_rust/blob/b216bab/docs/design/incremental-target-registration.md)、
@@ -177,6 +188,17 @@ complex 的最终 Python 解码约为 0.659 秒。它们和注册、Read 可能�
 也记录了完整收益不成立或原因未决的边界，后续不能把这些实验直接当作已验证的产品优化。
 
 ## 验证与后续工作
+
+候选 `bb9eee9` 复用已有分组完成通知，在一组接收完成后立即组装并释放紧凑接收区，
+复制完成后才归还原有额度。没有增加线程、预算或配置，也不依赖固定 SU 数。
+它只缩短临时数据的保留时间，不改变总复制字节，也不等于已经证明吞吐提升。
+新增回归故意阻塞另一组回复，要求已完成组的临时分配先释放，并验证最终输出与额度归还。
+
+候选验证：Rust 153 passed、3 ignored；完整 Python 1046 passed、19 skipped；
+Linux native storage 22 passed、1 skipped；Rust-enabled KV/link 136 passed、2 skipped；
+compileall、格式检查和 UCX release 构建通过。开发 Notebook 未暴露 RDMA 设备文件，
+RC 预检不可用；先进行独立 CPU 路径筛选，当前尚无该候选的双节点 E2E 结果。
+按照最新迭代顺序，先优化普通 Medium，待 PUT、GET 达标后再优化 complex Medium。
 
 `f1e2ed6` 已取得的验证结果：
 
