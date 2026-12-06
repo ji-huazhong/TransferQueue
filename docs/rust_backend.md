@@ -82,3 +82,19 @@ These limits mean the integration is not yet the full acceptance of
 cross-node RDMA/failure/performance validation remain separate work. The
 reference implementation's performance measurements are not measurements of
 this integrated backend.
+
+Integration validation on 2026-12-06 used TensorDict 0.14.3 and Torch 2.15.0:
+
+| Check | Environment | Result |
+| --- | --- | --- |
+| `python -m pytest -q` | macOS arm64, Python 3.12 | 1028 passed, 18 skipped |
+| `TQ_RUST_BACKEND=1 python -m pytest -q tests/test_rust_config.py tests/test_rust_storage.py tests/test_rust_native.py tests/test_rust_controller.py tests/e2e` | Linux x86_64 Notebook, Python 3.13, ZMQ | 246 passed, 9 skipped |
+| `cargo test --workspace --locked` | macOS arm64 | 152 passed, 3 diagnostic tests ignored |
+| UCX build and test compilation | Linux x86_64, UCX 1.23 | Extension and all test targets compiled; RDMA execution unverified |
+
+`compileall`, changed-file Ruff, workspace Clippy with warnings denied (default
+and UCX builds), Rust formatting, and CI shell syntax checks passed. Rust E2E
+skips cover SSD offload, RankAware streaming and Mooncake-specific tests.
+The Notebook container does not expose RDMA devices; UCX compilation does not
+establish transport correctness or performance on RDMA. The full Python-version
+wheel matrix is configured in CI and has not been run locally.
