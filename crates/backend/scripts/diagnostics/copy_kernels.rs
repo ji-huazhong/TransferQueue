@@ -20,6 +20,7 @@ impl Kernel {
         Self::StoreHint,
         Self::LoadStoreHint,
     ];
+    #[cfg(feature = "ucx")]
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Standard => "standard",

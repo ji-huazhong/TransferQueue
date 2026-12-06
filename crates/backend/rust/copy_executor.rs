@@ -440,10 +440,14 @@ mod tests {
             .copy_owned(&mut output, &[selected], "test.copy")
             .unwrap();
         assert_eq!(output[0], b"defghabccdef");
-        assert!(plan.select([0..9]).is_err());
+        assert!(plan.select(std::iter::once(0..9)).is_err());
         assert!(plan.select([std::ops::Range { start: 3, end: 2 }]).is_err());
         assert_eq!(
-            CopyPlan::new(vec![]).unwrap().select([0..0]).unwrap().len(),
+            CopyPlan::new(vec![])
+                .unwrap()
+                .select(std::iter::once(0..0))
+                .unwrap()
+                .len(),
             0
         );
     }

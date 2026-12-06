@@ -309,7 +309,7 @@ fn enqueue(sink: &Sink, events: impl Iterator<Item = Event>) {
     }
 }
 
-#[cfg(any(feature = "ucx", test))]
+#[cfg(feature = "ucx")]
 pub(crate) struct Sample {
     pub context: Context,
     pub start: u64,
@@ -319,7 +319,7 @@ pub(crate) struct Sample {
     pub values: [u64; 4],
 }
 
-#[cfg(any(feature = "ucx", test))]
+#[cfg(feature = "ucx")]
 pub(crate) fn record_many(name: &'static str, samples: impl Iterator<Item = Sample>) {
     let Some(sink) = sink().filter(|sink| sink.recording.load(Ordering::Acquire)) else {
         return;
