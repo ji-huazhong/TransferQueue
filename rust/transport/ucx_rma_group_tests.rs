@@ -13,6 +13,51 @@ thread_local! {
     static FIRST_WINDOW: RefCell<Option<CompletionGate>> = const { RefCell::new(None) };
     static COMPLETION: RefCell<Option<(usize, usize, usize)>> = const { RefCell::new(None) };
     static MAPPINGS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    static COPY_GATE: RefCell<Option<CopyGate>> = const { RefCell::new(None) };
+    static READ_ERROR: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
+    static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+}
+
+pub(super) struct CopyGate {
+    started: mpsc::Sender<()>,
+    release: mpsc::Receiver<()>,
+    active: Arc<AtomicBool>,
+}
+
+impl CopyGate {
+    pub(super) fn wait(&self) {
+        self.started.send(()).unwrap();
+        self.release.recv_timeout(TIMEOUT).unwrap();
+    }
+}
+
+impl Drop for CopyGate {
+    fn drop(&mut self) {
+        self.active.store(false, Ordering::Release);
+    }
+}
+
+pub(super) fn copy_gate() -> Option<CopyGate> {
+    COPY_GATE.with(|slot| slot.borrow_mut().take())
+}
+
+pub(super) fn read_failed() {
+    READ_ERROR.with(|slot| {
+        if let Some(sender) = slot.borrow_mut().take() {
+            sender.send(()).unwrap();
+        }
+    });
+}
+
+pub(super) fn before_unmap() {
+    COPYING.with(|slot| {
+        if let Some(active) = &*slot.borrow() {
+            assert!(
+                !active.load(Ordering::Acquire),
+                "registration released before CPU copy joined"
+            );
+        }
+    });
 }
 
 pub(super) fn mapped_target(bytes: usize) {
@@ -38,6 +83,9 @@ impl Drop for ResetGate {
         FIRST_WINDOW.with(|slot| slot.borrow_mut().take());
         COMPLETION.with(|slot| slot.borrow_mut().take());
         MAPPINGS.with(|slot| slot.borrow_mut().clear());
+        COPY_GATE.with(|slot| slot.borrow_mut().take());
+        READ_ERROR.with(|slot| slot.borrow_mut().take());
+        COPYING.with(|slot| slot.borrow_mut().take());
     }
 }
 
@@ -273,6 +321,31 @@ fn group_admission_credit_bounds_both_peers_and_split_reads() {
 #[test]
 fn reduced_credit_still_drains_after_late_peer_failure() {
     delayed_peer(true, Some(37));
+}
+
+#[test]
+fn late_peer_failure_joins_cpu_copy_before_unmapping_its_source() {
+    let (started, copying) = mpsc::channel();
+    let (release, resume) = mpsc::channel();
+    let (failure, failed) = mpsc::channel();
+    let active = Arc::new(AtomicBool::new(true));
+    COPY_GATE.with(|slot| {
+        *slot.borrow_mut() = Some(CopyGate {
+            started,
+            release: resume,
+            active: Arc::clone(&active),
+        })
+    });
+    READ_ERROR.with(|slot| *slot.borrow_mut() = Some(failure));
+    COPYING.with(|slot| *slot.borrow_mut() = Some(Arc::clone(&active)));
+    let witness = thread::spawn(move || {
+        copying.recv_timeout(TIMEOUT).unwrap();
+        failed.recv_timeout(TIMEOUT).unwrap();
+        assert!(active.load(Ordering::Acquire));
+        release.send(()).unwrap();
+    });
+    delayed_peer(true, Some(37));
+    witness.join().unwrap();
 }
 
 #[test]

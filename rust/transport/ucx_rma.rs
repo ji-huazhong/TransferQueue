@@ -316,6 +316,8 @@ impl Target {
     }
     fn unmap(&mut self) -> Result<()> {
         if let Some(handle) = self.handle.take() {
+            #[cfg(test)]
+            group_tests::before_unmap();
             let span = trace::Span::new(
                 "ucx.rma.output_unmap",
                 self.owner.as_ref().map_or(0, |owner| owner.len() as u64),
@@ -437,6 +439,7 @@ struct PeerRead {
     plan: Option<ReadPlan>,
     metadata: Option<control_receive::Permit>,
     tickets: VecDeque<PendingWindow>,
+    copying: Vec<(usize, std::sync::mpsc::Receiver<Result<()>>)>,
     deadline: Instant,
     bytes: usize,
     ordinal: usize,
@@ -451,12 +454,24 @@ struct PendingWindow {
 }
 
 impl PeerRead {
-    fn finish_ready(
+    fn finish_ready<'scope>(
         &mut self,
         engine: &mut ReadEngine,
         available: &mut Vec<usize>,
-        copies: &CopyExecutor,
+        copies: &'scope CopyExecutor,
+        scope: &rayon::Scope<'scope>,
     ) -> Result<()> {
+        let mut index = 0;
+        while index < self.copying.len() {
+            match self.copying[index].1.try_recv() {
+                Ok(result) => {
+                    result?;
+                    available.push(self.copying.swap_remove(index).0);
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => index += 1,
+                Err(_) => return Err("RMA output copy stopped".into()),
+            }
+        }
         // Return completed windows before preparing or admitting replacement work.
         let mut pending = VecDeque::new();
         while let Some(window) = self.tickets.pop_front() {
@@ -468,7 +483,7 @@ impl PeerRead {
                     let target = &self.lease.targets.windows[slot];
                     // SAFETY: completion drained all writes into this exclusive
                     // slot. The cursor issued each final destination once; the
-                    // lease holds those grants until synchronous copying joins.
+                    // outer scope joins all copies before any lease can drop.
                     let source = unsafe {
                         std::slice::from_raw_parts(
                             target.owner.as_ref().unwrap().address().cast::<u8>(),
@@ -485,8 +500,25 @@ impl PeerRead {
                             )
                         })
                         .collect();
-                    copies.scatter(source, destinations, "output.copy_worker")?;
-                    available.push(slot);
+                    let (done, ticket) = std::sync::mpsc::channel();
+                    let context = self.context;
+                    #[cfg(test)]
+                    let gate = group_tests::copy_gate();
+                    scope.spawn(move |_| {
+                        let _context = trace::enter(context);
+                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            #[cfg(test)]
+                            if let Some(gate) = &gate {
+                                gate.wait();
+                            }
+                            copies.scatter(source, destinations, "output.copy_worker")
+                        }))
+                        .unwrap_or_else(|_| Err("RMA output copy panicked".into()));
+                        #[cfg(test)]
+                        drop(gate);
+                        let _ = done.send(result);
+                    });
+                    self.copying.push((slot, ticket));
                 }
                 self.completed_bytes = self
                     .completed_bytes
@@ -612,7 +644,7 @@ impl PeerRead {
         Ok(())
     }
     fn complete(&self) -> bool {
-        self.plan.is_none() && self.tickets.is_empty()
+        self.plan.is_none() && self.tickets.is_empty() && self.copying.is_empty()
     }
 }
 
@@ -750,111 +782,124 @@ fn read_wave(
     let mut engine = ReadEngine::new(Arc::clone(&peers[0].channel), budget, batches, capacity)?;
     let mut total = 0usize;
     let mut span = trace::Span::new("ucx.rma.group_readv", 0);
-    let result = (|| -> std::result::Result<Stats, ReadError> {
-        loop {
-            engine.poll()?;
-            // Return every completed slot before refilling in rotating order;
-            // a large peer must not monopolize both shared receive windows.
-            for peer in &mut active {
-                peer.finish_ready(&mut engine, &mut available, copies)?;
-            }
-            for offset in 0..active.len() {
-                let index = (first_peer + offset) % active.len();
-                active[index].advance(&mut engine, budget.operations, &mut available)?;
-            }
-            first_peer = (first_peer + 1) % active.len().max(1);
-            let mut ready = None;
-            for (index, state) in receiving.iter_mut().enumerate() {
-                if let Some(state) = state
-                    && let Some(message) = state.receiver.poll()?
-                {
-                    ready = Some((index, message));
+    // active/targets outlive the scope on every exit. Failed receives first
+    // join already dispatched CPU writes, then cancel/drain the native engine.
+    let result = copies.scope(|scope| -> std::result::Result<Stats, ReadError> {
+        let result = (|| {
+            loop {
+                engine.poll()?;
+                // Return every completed slot before refilling in rotating order;
+                // a large peer must not monopolize both shared receive windows.
+                for peer in &mut active {
+                    peer.finish_ready(&mut engine, &mut available, copies, scope)?;
+                }
+                for offset in 0..active.len() {
+                    let index = (first_peer + offset) % active.len();
+                    active[index].advance(&mut engine, budget.operations, &mut available)?;
+                }
+                first_peer = (first_peer + 1) % active.len().max(1);
+                let mut ready = None;
+                for (index, state) in receiving.iter_mut().enumerate() {
+                    if let Some(state) = state
+                        && let Some(message) = state.receiver.poll()?
+                    {
+                        ready = Some((index, message));
+                        break;
+                    }
+                }
+                if let Some((index, message)) = ready {
+                    let PendingDescriptor {
+                        endpoint,
+                        grant,
+                        context,
+                        wait,
+                        ..
+                    } = receiving[index].take().unwrap();
+                    wait.finish(0);
+                    let _context = trace::enter(context);
+                    let mut descriptor: Descriptor = match rmp_serde::from_slice(&message.bytes) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            if let Ok(Response {
+                                error: Some(message),
+                                ..
+                            }) = rmp_serde::from_slice(&message.bytes)
+                            {
+                                return Err(ReadError::Response(message));
+                            }
+                            return Err(error.to_string().into());
+                        }
+                    };
+                    let sizes = lengths(&descriptor)?;
+                    let bytes = sizes
+                        .iter()
+                        .try_fold(0usize, |n, &s| n.checked_add(s))
+                        .ok_or("RMA peer byte overflow".to_string())?;
+                    let write = grant.prepare_registered(&mut descriptor.response, &sizes)?;
+                    let keys = descriptor
+                        .regions
+                        .iter()
+                        .map(|r| RemoteKey::new(&peers[endpoint].channel, r))
+                        .collect::<Result<Vec<_>>>()?;
+                    let lease = Rc::new(ReadLease {
+                        targets: Rc::clone(&targets),
+                        keys,
+                        write,
+                    });
+                    let plan = ReadPlan::new(
+                        descriptor,
+                        Rc::clone(&lease),
+                        (budget.bytes / count).max(1),
+                    )?;
+                    total = total
+                        .checked_add(bytes)
+                        .ok_or("RMA group byte overflow".to_string())?;
+                    active.push(PeerRead {
+                        endpoint,
+                        context,
+                        lease,
+                        plan: Some(plan),
+                        metadata: Some(message.retain_admission()),
+                        tickets: VecDeque::new(),
+                        copying: vec![],
+                        deadline: Instant::now()
+                            .checked_add(peers[endpoint].timeout)
+                            .ok_or("Read deadline overflow".to_string())?,
+                        bytes,
+                        ordinal: 0,
+                        completed_bytes: 0,
+                        completed_reads: 0,
+                    });
+                }
+                if active.len() == count && active.iter().all(PeerRead::complete) {
                     break;
                 }
             }
-            if let Some((index, message)) = ready {
-                let PendingDescriptor {
-                    endpoint,
-                    grant,
-                    context,
-                    wait,
-                    ..
-                } = receiving[index].take().unwrap();
-                wait.finish(0);
-                let _context = trace::enter(context);
-                let mut descriptor: Descriptor = match rmp_serde::from_slice(&message.bytes) {
-                    Ok(value) => value,
-                    Err(error) => {
-                        if let Ok(Response {
-                            error: Some(message),
-                            ..
-                        }) = rmp_serde::from_slice(&message.bytes)
-                        {
-                            return Err(ReadError::Response(message));
-                        }
-                        return Err(error.to_string().into());
-                    }
-                };
-                let sizes = lengths(&descriptor)?;
-                let bytes = sizes
-                    .iter()
-                    .try_fold(0usize, |n, &s| n.checked_add(s))
-                    .ok_or("RMA peer byte overflow".to_string())?;
-                let write = grant.prepare_registered(&mut descriptor.response, &sizes)?;
-                let keys = descriptor
-                    .regions
-                    .iter()
-                    .map(|r| RemoteKey::new(&peers[endpoint].channel, r))
-                    .collect::<Result<Vec<_>>>()?;
-                let lease = Rc::new(ReadLease {
-                    targets: Rc::clone(&targets),
-                    keys,
-                    write,
-                });
-                let plan =
-                    ReadPlan::new(descriptor, Rc::clone(&lease), (budget.bytes / count).max(1))?;
-                total = total
-                    .checked_add(bytes)
-                    .ok_or("RMA group byte overflow".to_string())?;
-                active.push(PeerRead {
-                    endpoint,
-                    context,
-                    lease,
-                    plan: Some(plan),
-                    metadata: Some(message.retain_admission()),
-                    tickets: VecDeque::new(),
-                    deadline: Instant::now()
-                        .checked_add(peers[endpoint].timeout)
-                        .ok_or("Read deadline overflow".to_string())?,
-                    bytes,
-                    ordinal: 0,
-                    completed_bytes: 0,
-                    completed_reads: 0,
-                });
+            let stats = engine.stats()?;
+            let mut reads = 0usize;
+            for peer in &active {
+                if peer.completed_bytes != peer.bytes || peer.completed_reads != peer.ordinal {
+                    return Err("RMA peer completion ledger does not cover output"
+                        .to_string()
+                        .into());
+                }
+                reads = reads
+                    .checked_add(peer.ordinal)
+                    .ok_or("Read count overflow".to_string())?;
             }
-            if active.len() == count && active.iter().all(PeerRead::complete) {
-                break;
-            }
-        }
-        let stats = engine.stats()?;
-        let mut reads = 0usize;
-        for peer in &active {
-            if peer.completed_bytes != peer.bytes || peer.completed_reads != peer.ordinal {
-                return Err("RMA peer completion ledger does not cover output"
+            if stats.bytes != total || stats.completed != reads || stats.submitted != reads {
+                return Err("RMA group completion ledger does not cover output"
                     .to_string()
                     .into());
             }
-            reads = reads
-                .checked_add(peer.ordinal)
-                .ok_or("Read count overflow".to_string())?;
+            Ok(stats)
+        })();
+        #[cfg(test)]
+        if result.is_err() {
+            group_tests::read_failed();
         }
-        if stats.bytes != total || stats.completed != reads || stats.submitted != reads {
-            return Err("RMA group completion ledger does not cover output"
-                .to_string()
-                .into());
-        }
-        Ok(stats)
-    })();
+        result
+    })?;
     span.set_bytes(total as u64);
     span.finish(if engine.status() < 0 {
         engine.status()
