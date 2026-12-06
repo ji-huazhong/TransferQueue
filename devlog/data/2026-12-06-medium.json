@@ -88,7 +88,7 @@
         {
           "implementation": "reference",
           "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
-          "storage_units": 16,
+          "storage_units": 1,
           "kind": "normal",
           "size": "medium",
           "payload_bytes": 8053063680,
@@ -118,7 +118,7 @@
         {
           "implementation": "reference",
           "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
-          "storage_units": 16,
+          "storage_units": 1,
           "kind": "complex",
           "size": "medium",
           "payload_bytes": 6710927360,
@@ -384,7 +384,7 @@
         {
           "implementation": "reference",
           "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
-          "storage_units": 16,
+          "storage_units": 1,
           "kind": "normal",
           "size": "medium",
           "payload_bytes": 8053063680,
@@ -414,7 +414,7 @@
         {
           "implementation": "reference",
           "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
-          "storage_units": 16,
+          "storage_units": 1,
           "kind": "complex",
           "size": "medium",
           "payload_bytes": 6710927360,
@@ -660,7 +660,7 @@
         {
           "implementation": "reference",
           "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
-          "storage_units": 16,
+          "storage_units": 1,
           "kind": "normal",
           "size": "medium",
           "payload_bytes": 8053063680,
@@ -690,7 +690,7 @@
         {
           "implementation": "reference",
           "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
-          "storage_units": 16,
+          "storage_units": 1,
           "kind": "complex",
           "size": "medium",
           "payload_bytes": 6710927360,
@@ -720,5 +720,6 @@
       ],
       "diagnostics": []
     }
-  ]
+  ],
+  "comparison_scope": "Same physical node pair and workload; integration uses 16 or 8 logical SUs; standalone reference uses one native storage unit and ignores backend.SimpleStorage.num_data_storage_units. Ratios describe integration overhead, not configuration-equivalent reproduction."
 }
