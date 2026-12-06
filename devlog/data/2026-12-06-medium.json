@@ -144,6 +144,66 @@
               "get_seconds": 1.6041411850601435
             }
           ]
+        },
+        {
+          "implementation": "integration",
+          "source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+          "storage_units": 8,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.855317108333111,
+              "get_seconds": 3.7069326527416706
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.233045943081379,
+              "get_seconds": 5.629879932850599
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.2437269315123558,
+              "get_seconds": 2.9912651758641005
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.3356689475476742,
+              "get_seconds": 5.605524914339185
+            }
+          ]
+        },
+        {
+          "implementation": "integration",
+          "source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+          "storage_units": 8,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.694166300818324,
+              "get_seconds": 4.014248140156269
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.8647654112428427,
+              "get_seconds": 3.4343099016696215
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.9790374245494604,
+              "get_seconds": 4.760044246912003
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.9498946070671082,
+              "get_seconds": 4.413131723180413
+            }
+          ]
         }
       ],
       "diagnostics": [
@@ -197,6 +257,60 @@
             "python.decode": {
               "count": 1,
               "union_seconds": 0.6593125946819782,
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "kind": "normal",
+          "storage_units": 8,
+          "get_seconds": 1.7407018840312958,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 120,
+              "union_seconds": 0.879753714427352,
+              "bytes": 8053063680
+            },
+            "ucx.rma.group_readv": {
+              "count": 64,
+              "union_seconds": 0.310490719974041,
+              "bytes": 8053063680
+            },
+            "output.copy": {
+              "count": 8,
+              "union_seconds": 0.904249045997858,
+              "bytes": 8053063680
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.00027726776897907257,
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "kind": "complex",
+          "storage_units": 8,
+          "get_seconds": 2.3296391423791647,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 120,
+              "union_seconds": 0.8937485348433256,
+              "bytes": 6711029760
+            },
+            "ucx.rma.group_readv": {
+              "count": 64,
+              "union_seconds": 0.2610412370413542,
+              "bytes": 6711029760
+            },
+            "output.copy": {
+              "count": 8,
+              "union_seconds": 0.7936071828007698,
+              "bytes": 6711029760
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.6590187475085258,
               "bytes": 0
             }
           }
