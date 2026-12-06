@@ -24,6 +24,12 @@ from transfer_queue.utils.zmq_utils import get_node_ip_address
 from .client import Client, _encode, _prepare
 
 
+def _client(endpoint, backend, *, concurrency=8):
+    from transfer_queue.storage.managers.simple_storage_manager import TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT
+
+    return Client(endpoint, backend=backend, concurrency=concurrency, timeout=TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT)
+
+
 def _server(config):
     backend = config.get("transport", "zmq")
     ip = get_node_ip_address()
@@ -37,14 +43,17 @@ class NativeStorageNode:
 
     def __init__(self, config, ranks):
         self.server = _server(config)
+        self.client = None
         self.units = {}
         try:
+            self.client = _client(self.server.endpoint, config.get("transport", "zmq"), concurrency=1)
             for rank in ranks:
                 self.units[rank] = StorageUnit(
                     {
                         **config,
                         "_native_endpoint": self.server.endpoint,
                         "_native_partition": str(rank),
+                        "_native_client": self.client,
                     }
                 )
         except BaseException:
@@ -58,9 +67,13 @@ class NativeStorageNode:
         return [unit.start_metrics(port) for unit in self.units.values()]
 
     def shutdown(self):
-        for unit in self.units.values():
-            unit.shutdown()
-        self.server.close()
+        try:
+            for unit in self.units.values():
+                unit.shutdown()
+            if self.client is not None:
+                self.client.close()
+        finally:
+            self.server.close()
 
 
 def _batch(data, count):
@@ -89,9 +102,11 @@ class NativeStorageData(StorageUnitData):
         endpoint = config.get("_native_endpoint")
         self.server = None if endpoint else _server(config)
         endpoint = endpoint or self.server.endpoint
-        self.client = None
+        self.client = config.get("_native_client")
+        self._owns_client = self.client is None
         try:
-            self.client = Client(endpoint, backend=backend)
+            if self._owns_client:
+                self.client = _client(endpoint, backend, concurrency=1)
             self.client._call("configure", self.partition, capacity=storage_size)
         except BaseException:
             self.close()
@@ -139,7 +154,7 @@ class NativeStorageData(StorageUnitData):
 
     def close(self):
         try:
-            if self.client is not None:
+            if self._owns_client and self.client is not None:
                 self.client.close()
         finally:
             if self.server is not None:
@@ -149,8 +164,8 @@ class NativeStorageData(StorageUnitData):
 class NativePayloadTransfer(PayloadTransfer):
     def __init__(self, peers):
         endpoints = {peer.address["endpoint"]: peer.address["transport"] for peer in peers.values()}
-        self._clients = {endpoint: Client(endpoint, backend=backend) for endpoint, backend in endpoints.items()}
-        self._executor = ThreadPoolExecutor(max_workers=min(8, len(self._clients)), thread_name_prefix="tq-native")
+        self._clients = {endpoint: _client(endpoint, backend) for endpoint, backend in endpoints.items()}
+        self._executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tq-native")
         self._closed = False
 
     def listen(self, *, handle, address=None):
