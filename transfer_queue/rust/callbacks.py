@@ -65,6 +65,8 @@ def read_rows(schema, payload, callback, arguments):
 
 
 def parse_values(callback, schema, payload, arguments, reading, count):
+    from transfer_queue.storage.simple_storage import _apply_data_parser
+
     parser = cloudpickle.loads(callback)
     if not callable(parser):
         raise TypeError("data_parser must be callable")
@@ -75,17 +77,14 @@ def parse_values(callback, schema, payload, arguments, reading, count):
             data[field["name"]] = _decode([field], [blob], count)[field["name"]]
         else:
             data[field["name"]] = _rows(field, blob)
-    names = set(data)
     if reading:
         encoded_args = msgpack.unpackb(arguments, raw=False)
         if encoded_args is not None and len(encoded_args) != count:
             raise ValueError("parser_args must match keys")
         args = None if encoded_args is None else [cloudpickle.loads(value) for value in encoded_args]
-        data = parser(data, args)
+        data = _apply_data_parser(data, parser, args)
     else:
-        parser(data)
-    if not isinstance(data, dict) or set(data) != names:
-        raise ValueError("data_parser must preserve field names")
+        data = _apply_data_parser(data, parser)
     columns = {}
     for name, values in data.items():
         if len(values) != count:
@@ -97,14 +96,10 @@ def parse_values(callback, schema, payload, arguments, reading, count):
 def _encode_columns(columns):
     result_fields, result_payload = [], []
     for name, values in columns.items():
-        is_tensor = isinstance(values[0], torch.Tensor)
+        is_tensor = all(isinstance(value, torch.Tensor) and value.dtype == values[0].dtype for value in values)
         dtype = str(values[0].dtype).removeprefix("torch.") if is_tensor else "msgpack"
         encoded, shapes = [], []
         for value in values:
-            if isinstance(value, torch.Tensor) != is_tensor or (
-                is_tensor and str(value.dtype).removeprefix("torch.") != dtype
-            ):
-                raise TypeError("callback results in one field must keep the same type and dtype")
             encoded.append(_tensor_bytes(value) if is_tensor else msgpack.packb(_plain(value), use_bin_type=True))
             shapes.append(list(value.shape) if is_tensor else [])
         result_fields.append(

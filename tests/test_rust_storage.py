@@ -101,6 +101,30 @@ async def test_native_metrics_include_parser_failures(storage):
     assert sum(stats["GET_DATA"]["buckets"]) == 1
 
 
+@pytest.mark.asyncio
+async def test_native_parser_uses_returned_data_and_preserves_mixed_values(storage):
+    await request(
+        storage,
+        Operation.PUT,
+        [0, 1],
+        {"x": torch.tensor([[1], [2]])},
+        data_parser=lambda columns: {"x": columns["x"] * 3},
+    )
+    assert [row.item() for row in storage[0].get_data(["x"], [0, 1])["x"]] == [3, 6]
+    parsed = await request(
+        storage,
+        Operation.GET,
+        [0, 1],
+        fields=["x"],
+        data_parser=lambda columns, args: {"x": [columns["x"][0], "mixed"]},
+    )
+    assert parsed.payload["x"][0].item() == 3
+    assert parsed.payload["x"][1] == "mixed"
+    with pytest.raises(TransferError, match="must return a dict"):
+        await request(storage, Operation.PUT, [0], {"x": torch.tensor([[9]])}, data_parser=lambda columns: None)
+    assert storage[0].get_data(["x"], [0])["x"][0].item() == 3
+
+
 def test_shared_service_keeps_capacity_checkpoint_and_metrics_per_unit(storage, tmp_path):
     first = storage[0]
     second = NativeStorageData(

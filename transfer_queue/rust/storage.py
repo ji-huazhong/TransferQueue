@@ -179,25 +179,24 @@ class NativePayloadTransfer(PayloadTransfer):
         keys = [str(index) for index in params["global_indexes"]]
         try:
             if header.operation == Operation.GET:
-                try:
-                    result = client.kv_batch_get(
-                        keys, partition, params["fields"], params.get("data_parser"), params.get("parser_args")
-                    )
-                except (ValueError, RuntimeError) as error:
-                    # Layout validation precedes parser execution, so this path invokes it only once.
-                    if "incompatible row types for field" not in str(error):
-                        raise
-                    parser, args = params.get("data_parser"), params.get("parser_args")
-                    _, payload = client._call(
-                        "get_rows",
-                        partition,
-                        keys,
-                        select_fields=params["fields"],
-                        callback=None if parser is None else cloudpickle.dumps(parser),
-                        parser_args=None if args is None else [cloudpickle.dumps(value) for value in args],
-                    )
-                    return PayloadReply(payload=cloudpickle.loads(payload[0]))
-                return PayloadReply(payload=_columns(result, params["fields"]))
+                parser, args = params.get("data_parser"), params.get("parser_args")
+                if parser is None:
+                    try:
+                        result = client.kv_batch_get(keys, partition, params["fields"])
+                        return PayloadReply(payload=_columns(result, params["fields"]))
+                    except (ValueError, RuntimeError) as error:
+                        if "incompatible row types for field" not in str(error):
+                            raise
+                # Python parsers may return heterogeneous values; keep their original row contract.
+                _, payload = client._call(
+                    "get_rows",
+                    partition,
+                    keys,
+                    select_fields=params["fields"],
+                    callback=None if parser is None else cloudpickle.dumps(parser),
+                    parser_args=None if args is None else [cloudpickle.dumps(value) for value in args],
+                )
+                return PayloadReply(payload=cloudpickle.loads(payload[0]))
             batch = _batch(data, len(keys))
             if header.operation == Operation.PUT:
                 client.kv_batch_put(keys, partition, batch, data_parser=params.get("data_parser"))
