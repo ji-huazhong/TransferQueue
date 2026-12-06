@@ -38,7 +38,7 @@ unsafe extern "C" {
 // One validated peer's exclusive grant. Multiple windows retain the same lease;
 // registrations shared with other peers remain on this serialized owner.
 pub(super) struct ReadLease {
-    pub targets: Rc<Vec<Target>>,
+    pub targets: Rc<Targets>,
     pub keys: Vec<RemoteKey>,
     pub write: RegisteredWrite,
 }

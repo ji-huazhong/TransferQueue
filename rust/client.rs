@@ -82,7 +82,7 @@ enum Work {
         packet: Vec<Frame>,
         output: Option<OutputJob>,
     },
-    Group(Vec<OutputRequest>),
+    Group(Vec<OutputRequest>, Arc<CopyExecutor>),
 }
 
 struct OutputJob {
@@ -423,6 +423,7 @@ impl Client {
     pub(crate) fn submit_group(
         &self,
         requests: Vec<OutputRequest>,
+        copies: Arc<CopyExecutor>,
         completion: Option<Arc<CompletionSignal>>,
     ) -> Result<PendingWrite> {
         if self.shared.backend != "ucx-rma" || requests.is_empty() {
@@ -434,7 +435,7 @@ impl Client {
             }
             protocol::validate_packet(&request.packet)?;
         }
-        self.submit_job_notified(Work::Group(requests), completion)
+        self.submit_job_notified(Work::Group(requests, copies), completion)
             .map(PendingWrite)
     }
 
@@ -642,7 +643,7 @@ fn worker(shared: Arc<Shared>, prepare: Option<Instant>) {
         }
         let bytes = match &job.request {
             Work::Single { packet, .. } => packet.iter().skip(1).map(|b| b.len() as u64).sum(),
-            Work::Group(_) => 0,
+            Work::Group(..) => 0,
         };
         let rpc = crate::trace::Span::new("client.rpc", bytes);
         let expired = Instant::now() >= job.deadline;
@@ -664,8 +665,8 @@ fn worker(shared: Arc<Shared>, prepare: Option<Instant>) {
             }
             let connection = connection.as_mut().unwrap();
             match job.request {
-                Work::Group(requests) => connection
-                    .call_group(requests, shared.send_buffers.as_deref())
+                Work::Group(requests, copies) => connection
+                    .call_group(requests, shared.send_buffers.as_deref(), &copies)
                     .map(|()| Reply::Written),
                 Work::Single {
                     endpoint,

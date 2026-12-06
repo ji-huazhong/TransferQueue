@@ -85,6 +85,7 @@ impl PeerGroup {
         &mut self,
         mut requests: Vec<OutputRequest>,
         buffers: Option<&BufferPool>,
+        copies: &crate::copy_executor::CopyExecutor,
     ) -> std::result::Result<(), crate::output::ReadError> {
         if requests.is_empty() || requests.iter().any(|r| r.endpoint >= self.peers.len()) {
             return Err("RMA output group requires valid peers".to_string().into());
@@ -108,6 +109,6 @@ impl PeerGroup {
             .filter(|(index, _)| indexes.binary_search(index).is_ok())
             .map(|(_, slot)| slot.as_mut().unwrap())
             .collect();
-        rma::call_group(&mut peers, requests, buffers, self.trace_id)
+        rma::call_group(&mut peers, requests, buffers, self.trace_id, copies)
     }
 }

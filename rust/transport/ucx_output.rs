@@ -65,7 +65,7 @@ impl Connection {
         copies: &CopyExecutor,
     ) -> std::result::Result<(), ReadError> {
         if self.channel.1 {
-            return self.call_rma(packet, buffers, grant);
+            return self.call_rma(packet, buffers, grant, copies);
         }
         if self.window_bytes == 0 {
             return grant.write_packet(self.call(packet, buffers)?, copies);

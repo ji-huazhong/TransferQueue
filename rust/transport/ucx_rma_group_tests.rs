@@ -221,7 +221,11 @@ fn delayed_peer(malformed: bool, credit: Option<usize>) {
             read_bytes: credit.map(|bytes| std::num::NonZeroUsize::new(bytes).unwrap()),
         })
         .collect();
-    let result = group.call_into(requests, None);
+    let result = group.call_into(
+        requests,
+        None,
+        &crate::copy_executor::CopyExecutor::new(2).unwrap(),
+    );
     let gate_consumed = FIRST_WINDOW.with(|slot| slot.borrow().is_none());
     // Failed owners cannot be reused by the product RPC worker. Drop it before
     // allowing the raw servers to release any remotely accessible memory.
@@ -273,7 +277,7 @@ fn reduced_credit_still_drains_after_late_peer_failure() {
 
 #[test]
 fn repeated_peer_reads_share_registration_and_fail_atomically() {
-    for malformed in [false, true] {
+    for (malformed, credit) in [(false, 73), (true, 73), (false, 3 * BYTES)] {
         let _reset = ResetGate;
         MAPPINGS.with(|slot| slot.borrow_mut().clear());
         let keys: Vec<_> = (0..3).map(|i| format!("row-{i}")).collect();
@@ -281,21 +285,35 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
             BatchOutput::new(keys.clone(), vec![field(3)], vec![(0, 1), (1, 2), (2, 3)]).unwrap(),
         );
         let (endpoint, release, worker) = server(0, None, malformed, 3);
-        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, 128).unwrap();
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, credit).unwrap();
         let requests = (0..3)
             .map(|index| OutputRequest {
                 endpoint: 0,
                 packet: vec![Frame::Owned(b"request".to_vec())],
                 grant: output.begin(index, &keys[index..index + 1]).unwrap(),
                 context: trace::context(),
-                read_bytes: std::num::NonZeroUsize::new(73),
+                read_bytes: std::num::NonZeroUsize::new(credit),
             })
             .collect();
-        let result = group.call_into(requests, None);
+        let result = group.call_into(
+            requests,
+            None,
+            &crate::copy_executor::CopyExecutor::new(2).unwrap(),
+        );
         drop(group);
         release.send(()).unwrap();
         worker.join().unwrap();
-        MAPPINGS.with(|slot| assert_eq!(*slot.borrow(), vec![3 * BYTES]));
+        MAPPINGS.with(|slot| {
+            let expected = if credit >= 3 * BYTES {
+                vec![3 * BYTES]
+            } else {
+                [credit / 2, credit - credit / 2]
+                    .into_iter()
+                    .filter(|&n| n > 0)
+                    .collect()
+            };
+            assert_eq!(*slot.borrow(), expected);
+        });
         if malformed {
             assert!(result.is_err());
             assert!(

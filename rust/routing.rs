@@ -835,7 +835,7 @@ impl Client {
         let requests = prepared.0;
         if self.direct_rma {
             return self.pools[0]
-                .submit_group(requests, completion)
+                .submit_group(requests, Arc::clone(&self.copies), completion)
                 .map(|reply| PendingRead(vec![reply]));
         }
         let mut pending = vec![];

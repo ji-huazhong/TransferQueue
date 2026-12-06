@@ -102,7 +102,7 @@ impl RpcOwner {
             }
             Self::Single(_) => Err("invalid peer index".to_string().into()),
             #[cfg(feature = "ucx")]
-            Self::Group(group) => group.call_into(vec![request], buffers),
+            Self::Group(group) => group.call_into(vec![request], buffers, copies),
         }
     }
 
@@ -110,10 +110,11 @@ impl RpcOwner {
         &mut self,
         _requests: Vec<OutputRequest>,
         _buffers: Option<&BufferPool>,
+        _copies: &crate::copy_executor::CopyExecutor,
     ) -> std::result::Result<(), crate::output::ReadError> {
         match self {
             #[cfg(feature = "ucx")]
-            Self::Group(group) => group.call_into(_requests, _buffers),
+            Self::Group(group) => group.call_into(_requests, _buffers, _copies),
             _ => Err("grouped output requires direct RMA".to_string().into()),
         }
     }

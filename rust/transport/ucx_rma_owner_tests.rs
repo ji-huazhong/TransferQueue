@@ -93,7 +93,10 @@ fn fixture(channel: &Arc<Channel>) -> Fixture {
         .unwrap();
     let keys = vec![RemoteKey::new(channel, &descriptor.regions[0]).unwrap()];
     let lease = Rc::new(ReadLease {
-        targets: Rc::new(targets),
+        targets: Rc::new(Targets {
+            columns: targets,
+            windows: vec![],
+        }),
         keys,
         write,
     });
@@ -133,9 +136,7 @@ fn publish(job: PreparedReads, output: &BatchOutput, expected: &[u8]) {
     } = Rc::try_unwrap(job.lease).unwrap_or_else(|_| panic!("Read lease still retained"));
     drop(keys);
     let mut targets = Rc::try_unwrap(targets).unwrap_or_else(|_| panic!("targets still retained"));
-    for target in &mut targets {
-        target.unmap().unwrap();
-    }
+    targets.unmap().unwrap();
     drop(targets);
     // SAFETY: all windows completed and were checked; no key/registration or
     // extra lease remains. This self-peer fixture has no source ACK protocol.
@@ -158,7 +159,7 @@ fn bounded_windows_read_disjoint_and_repeated_source_spans() {
             stats: *mut Stats,
         ) -> c_int;
     }
-    for capacity in [1, 2, 7, 128] {
+    for (capacity, bytes) in [(1, 1), (2, 37), (7, 129), (128, usize::MAX)] {
         let channel = channel();
         let mut fixture = fixture(&channel);
         let spans = [0..200, 500..700, 100..481];
@@ -178,11 +179,12 @@ fn bounded_windows_read_disjoint_and_repeated_source_spans() {
             ReadPlan::new(fixture.descriptor, Rc::clone(&fixture.job.lease), 64).unwrap();
         let mut completed = 0;
         loop {
-            let window = cursor.window(capacity).unwrap();
+            let window = cursor.window(capacity, bytes).unwrap();
             if window.is_empty() {
                 break;
             }
             assert!(window.len() <= capacity && window.iter().all(|r| r.length <= 64));
+            assert!(window.iter().map(|r| r.length).sum::<usize>() <= bytes);
             let mut stats = Stats::default();
             // Each window uses the production synchronous adapter over the same
             // native engine. All allocations, grants and keys stay borrowed by
@@ -206,7 +208,7 @@ fn bounded_windows_read_disjoint_and_repeated_source_spans() {
             assert!(fixture.output.finish().is_err());
         }
         assert_eq!(completed, expected.len());
-        assert!(cursor.window(capacity).unwrap().is_empty());
+        assert!(cursor.window(capacity, bytes).unwrap().is_empty());
         drop(cursor);
         publish(fixture.job, &fixture.output, &expected);
     }

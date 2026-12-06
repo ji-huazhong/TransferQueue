@@ -5,6 +5,7 @@
 //! Request-scoped source exports and direct writes into owned final columns.
 use super::*;
 use crate::{
+    copy_executor::CopyExecutor,
     output::{OutputAllocation, ReadError, WriteGrant},
     protocol::{Request, Response},
     server::PreparedReply,
@@ -58,6 +59,7 @@ impl Budget {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct Read {
     target: *mut c_void,
     length: usize,
@@ -277,22 +279,40 @@ struct Target {
     handle: Option<NonNull<c_void>>,
 }
 impl Target {
+    fn retain(channel: &Arc<Channel>, owner: OutputAllocation) -> Self {
+        Self {
+            channel: Arc::clone(channel),
+            owner: Some(owner),
+            handle: None,
+        }
+    }
+
+    #[cfg(test)]
     fn new(channel: &Arc<Channel>, owner: OutputAllocation) -> Result<Self> {
+        let mut target = Self::retain(channel, owner);
+        target.map()?;
+        Ok(target)
+    }
+    fn map(&mut self) -> Result<()> {
+        let owner = self.owner.as_ref().unwrap();
+        if self.handle.is_some() || owner.len() == 0 {
+            return Ok(());
+        }
         #[cfg(test)]
         group_tests::mapped_target(owner.len());
         let mut handle = std::ptr::null_mut();
         let span = trace::Span::new("ucx.rma.output_map", owner.len() as u64);
-        if owner.len() > 0 {
-            check(unsafe {
-                tq_ucx_region_map(channel.as_ptr(), owner.address(), owner.len(), &mut handle)
-            })?;
-        }
+        check(unsafe {
+            tq_ucx_region_map(
+                self.channel.as_ptr(),
+                owner.address(),
+                owner.len(),
+                &mut handle,
+            )
+        })?;
+        self.handle = Some(NonNull::new(handle).ok_or("empty output registration")?);
         span.finish(0);
-        Ok(Self {
-            channel: Arc::clone(channel),
-            owner: Some(owner),
-            handle: NonNull::new(handle),
-        })
+        Ok(())
     }
     fn unmap(&mut self) -> Result<()> {
         if let Some(handle) = self.handle.take() {
@@ -317,6 +337,57 @@ impl Drop for Target {
         if let Err(error) = self.unmap() {
             eprintln!("RMA output retained after unmap failure: {error}");
         }
+    }
+}
+
+struct Targets {
+    columns: Vec<Target>,
+    windows: Vec<Target>,
+}
+
+impl Targets {
+    fn new(
+        channel: &Arc<Channel>,
+        allocations: Vec<OutputAllocation>,
+        bytes: usize,
+    ) -> Result<Self> {
+        let total = allocations
+            .iter()
+            .try_fold(0usize, |n, a| n.checked_add(a.len()))
+            .ok_or("output byte overflow")?;
+        let staged = total > bytes;
+        let columns = allocations
+            .into_iter()
+            .map(|a| Target::retain(channel, a))
+            .collect();
+        let mut windows = vec![];
+        if staged {
+            // All windows together consume at most this group's held Read credit.
+            // They are reused across peers/waves, then freed inside the API call.
+            for length in [bytes / 2, bytes - bytes / 2]
+                .into_iter()
+                .filter(|&n| n > 0)
+            {
+                windows.push(Target::retain(channel, OutputAllocation::scratch(length)?));
+            }
+        }
+        Ok(Self { columns, windows })
+    }
+
+    fn map(&mut self) -> Result<()> {
+        let active = if self.windows.is_empty() {
+            &mut self.columns
+        } else {
+            &mut self.windows
+        };
+        active.iter_mut().try_for_each(Target::map)
+    }
+
+    fn unmap(&mut self) -> Result<()> {
+        for target in self.columns.iter_mut().chain(&mut self.windows) {
+            target.unmap()?;
+        }
+        Ok(())
     }
 }
 
@@ -365,21 +436,58 @@ struct PeerRead {
     lease: Rc<ReadLease>,
     plan: Option<ReadPlan>,
     metadata: Option<control_receive::Permit>,
-    tickets: VecDeque<owner::Ticket>,
+    tickets: VecDeque<PendingWindow>,
     deadline: Instant,
     bytes: usize,
     ordinal: usize,
     completed_bytes: usize,
     completed_reads: usize,
 }
+
+struct PendingWindow {
+    ticket: owner::Ticket,
+    slot: Option<usize>,
+    destinations: Vec<Read>,
+}
+
 impl PeerRead {
-    fn advance(&mut self, engine: &mut ReadEngine, operations: usize) -> Result<()> {
+    fn advance(
+        &mut self,
+        engine: &mut ReadEngine,
+        operations: usize,
+        available: &mut Vec<usize>,
+        copies: &CopyExecutor,
+    ) -> Result<()> {
         // Return completed windows before preparing or admitting replacement work.
         let mut pending = VecDeque::new();
-        while let Some(ticket) = self.tickets.pop_front() {
-            if let Some(completed) = engine.take_ready(&ticket)? {
+        while let Some(window) = self.tickets.pop_front() {
+            if let Some(completed) = engine.take_ready(&window.ticket)? {
                 if !Rc::ptr_eq(&completed.job.lease, &self.lease) {
                     return Err("Read window completed for another peer".into());
+                }
+                if let Some(slot) = window.slot {
+                    let target = &self.lease.targets.windows[slot];
+                    // SAFETY: completion drained all writes into this exclusive
+                    // slot. The cursor issued each final destination once; the
+                    // lease holds those grants until synchronous copying joins.
+                    let source = unsafe {
+                        std::slice::from_raw_parts(
+                            target.owner.as_ref().unwrap().address().cast::<u8>(),
+                            completed.stats.bytes,
+                        )
+                    };
+                    let destinations = window
+                        .destinations
+                        .iter()
+                        .map(|read| unsafe {
+                            std::slice::from_raw_parts_mut(
+                                read.target.cast::<std::mem::MaybeUninit<u8>>(),
+                                read.length,
+                            )
+                        })
+                        .collect();
+                    copies.scatter(source, destinations, "output.copy_worker")?;
+                    available.push(slot);
                 }
                 self.completed_bytes = self
                     .completed_bytes
@@ -393,7 +501,7 @@ impl PeerRead {
                 #[cfg(test)]
                 group_tests::completed_window();
             } else {
-                pending.push_back(ticket);
+                pending.push_back(window);
             }
         }
         self.tickets = pending;
@@ -401,7 +509,56 @@ impl PeerRead {
         if self.tickets.len() < PEER_WINDOWS
             && let Some(plan) = &mut self.plan
         {
-            let reads = plan.window(operations)?;
+            let slot = if self.lease.targets.windows.is_empty() {
+                None
+            } else {
+                let Some(slot) = available.pop() else {
+                    return Ok(());
+                };
+                Some(slot)
+            };
+            let capacity = slot.map_or(usize::MAX, |slot| {
+                self.lease.targets.windows[slot]
+                    .owner
+                    .as_ref()
+                    .unwrap()
+                    .len()
+            });
+            let mut reads = plan.window(operations, capacity)?;
+            let mut destinations = vec![];
+            if let Some(slot) = slot {
+                let target = &self.lease.targets.windows[slot];
+                let mut offset = 0;
+                destinations = reads;
+                reads = Vec::with_capacity(destinations.len());
+                for destination in &destinations {
+                    let read = Read {
+                        target: unsafe {
+                            target
+                                .owner
+                                .as_ref()
+                                .unwrap()
+                                .address()
+                                .cast::<u8>()
+                                .add(offset)
+                        }
+                        .cast(),
+                        local: target.handle.unwrap().as_ptr(),
+                        ..*destination
+                    };
+                    offset += read.length;
+                    // Compact receive positions can merge contiguous source
+                    // ranges even when final rows are scattered across columns.
+                    if let Some(previous) = reads.last_mut()
+                        && previous.remote == read.remote
+                        && previous.source_offset + previous.length == read.source_offset
+                    {
+                        previous.length += read.length;
+                    } else {
+                        reads.push(read);
+                    }
+                }
+            }
             if !reads.is_empty() {
                 let bytes = reads
                     .iter()
@@ -431,7 +588,13 @@ impl PeerRead {
                     )
                 }?;
                 self.ordinal = end;
-                self.tickets.push_back(ticket);
+                self.tickets.push_back(PendingWindow {
+                    ticket,
+                    slot,
+                    destinations,
+                });
+            } else if let Some(slot) = slot {
+                available.push(slot);
             }
             if plan.exhausted() {
                 self.plan = None;
@@ -452,9 +615,16 @@ pub(super) fn call_group(
     requests: Vec<crate::transport::OutputRequest>,
     buffers: Option<&BufferPool>,
     owner_id: u64,
+    copies: &CopyExecutor,
 ) -> std::result::Result<(), ReadError> {
     if requests.is_empty() || requests.iter().any(|r| r.endpoint >= peers.len()) {
         return Err("RMA output group requires valid peers".to_string().into());
+    }
+    let mut budget = peers[0]
+        .rma_budget
+        .ok_or("missing RMA group budget".to_string())?;
+    for credit in requests.iter().filter_map(|r| r.read_bytes) {
+        budget.bytes = budget.bytes.min(credit.get());
     }
     let mut allocations: Vec<OutputAllocation> = vec![];
     let mut queued: Vec<VecDeque<_>> = (0..peers.len()).map(|_| VecDeque::new()).collect();
@@ -466,7 +636,7 @@ pub(super) fn call_group(
         }
         queued[request.endpoint].push_back(request);
     }
-    let mut targets = None;
+    let mut targets = Rc::new(Targets::new(&peers[0].channel, allocations, budget.bytes)?);
     let mut completed = vec![];
     loop {
         let wave: Vec<_> = queued.iter_mut().filter_map(VecDeque::pop_front).collect();
@@ -478,15 +648,14 @@ pub(super) fn call_group(
             wave,
             buffers,
             owner_id,
-            &mut allocations,
             &mut targets,
+            budget,
+            copies,
         )?);
     }
-    let mut targets = Rc::try_unwrap(targets.unwrap())
-        .map_err(|_| "RMA registration still retained".to_string())?;
-    for target in &mut targets {
-        target.unmap()?;
-    }
+    let mut targets =
+        Rc::try_unwrap(targets).map_err(|_| "RMA registration still retained".to_string())?;
+    targets.unmap()?;
     drop(targets);
     for output in completed {
         let _context = trace::enter(output.context);
@@ -517,18 +686,10 @@ fn read_wave(
     requests: Vec<crate::transport::OutputRequest>,
     buffers: Option<&BufferPool>,
     owner_id: u64,
-    allocations: &mut Vec<OutputAllocation>,
-    targets: &mut Option<Rc<Vec<Target>>>,
+    targets: &mut Rc<Targets>,
+    budget: Budget,
+    copies: &CopyExecutor,
 ) -> std::result::Result<Vec<CompletedOutput>, ReadError> {
-    let mut budget = peers[0]
-        .rma_budget
-        .ok_or("missing RMA group budget".to_string())?;
-    // A group's peers consume one admission permit, not one permit per peer.
-    // Keep the owner's ceiling and lower both descriptor size and native
-    // outstanding bytes together when the caller has a smaller held credit.
-    for credit in requests.iter().filter_map(|r| r.read_bytes) {
-        budget.bytes = budget.bytes.min(credit.get());
-    }
     let count = requests.len();
     let batches = count
         .checked_mul(PEER_WINDOWS)
@@ -551,17 +712,13 @@ fn read_wave(
     owner_context.0[6] = owner_id;
     owner_context.0[7] = trace::id();
     let _owner = trace::enter(owner_context);
-    if targets.is_none() {
-        // Source preparation runs remotely while this owner registers output.
-        // Later requests reuse the same owner-local registrations.
-        *targets = Some(Rc::new(
-            std::mem::take(allocations)
-                .into_iter()
-                .map(|a| Target::new(&peers[0].channel, a))
-                .collect::<Result<Vec<_>>>()?,
-        ));
-    }
-    let targets = Rc::clone(targets.as_ref().unwrap());
+    // Source preparation runs remotely while this owner registers its targets.
+    // Previous waves released all registration references before returning.
+    Rc::get_mut(targets)
+        .ok_or("RMA registration still retained".to_string())?
+        .map()?;
+    let targets = Rc::clone(targets);
+    let mut available = (0..targets.windows.len()).collect();
     let metadata = control_receive::MetadataBudget::new();
     let mut receiving = pending
         .into_iter()
@@ -588,7 +745,7 @@ fn read_wave(
         loop {
             engine.poll()?;
             for peer in &mut active {
-                peer.advance(&mut engine, budget.operations)?;
+                peer.advance(&mut engine, budget.operations, &mut available, copies)?;
             }
             let mut ready = None;
             for (index, state) in receiving.iter_mut().enumerate() {
@@ -827,6 +984,7 @@ impl Connection {
         packet: Vec<Frame>,
         buffers: Option<&BufferPool>,
         grant: WriteGrant,
+        copies: &CopyExecutor,
     ) -> std::result::Result<(), ReadError> {
         let request = crate::transport::OutputRequest {
             endpoint: 0,
@@ -836,6 +994,6 @@ impl Connection {
             read_bytes: None,
         };
         let owner_id = self.trace_id;
-        call_group(&mut [self], vec![request], buffers, owner_id)
+        call_group(&mut [self], vec![request], buffers, owner_id, copies)
     }
 }

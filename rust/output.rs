@@ -358,6 +358,12 @@ pub(crate) struct OutputAllocation {
 }
 #[cfg(feature = "ucx")]
 impl OutputAllocation {
+    pub(crate) fn scratch(length: usize) -> Result<Self> {
+        Ok(Self {
+            allocation: Allocation::new(length, None)?,
+        })
+    }
+
     #[cfg(test)]
     pub(crate) fn is_exclusive(&self) -> bool {
         Arc::strong_count(&self.allocation) == 1
