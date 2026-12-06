@@ -111,6 +111,7 @@ pub struct ReadBatch {
     order: Vec<usize>,
     // Only index/weight cross into the existing Python admission scheduler.
     weights: Vec<usize>,
+    limit: usize,
     ranges: Vec<(usize, usize)>,
     destination: Destination,
     lease: Option<crate::routing::ReadLease>,
@@ -125,6 +126,97 @@ struct PendingChunk {
 }
 
 impl ReadBatch {
+    /// Partition the final columns across existing I/O owners. Requests for
+    /// several partitions share each column's registration without a copy.
+    pub fn execute_merged(
+        batches: &[&Self],
+        output: &Arc<BatchOutput>,
+        client: &Client,
+        budget: &Arc<Budget>,
+    ) -> std::result::Result<(), ReadError> {
+        client.check_process()?;
+        if batches.is_empty() || !client.direct_rma {
+            return Err("merged reads require direct RMA batches".to_string().into());
+        }
+        let fields = &batches[0].fields;
+        let mut sizes = vec![0usize; fields.len()];
+        for batch in batches {
+            batch.check_process()?;
+            if batch.fields.len() != fields.len()
+                || batch
+                    .fields
+                    .iter()
+                    .zip(fields)
+                    .any(|(a, b)| a.name != b.name)
+            {
+                return Err("incompatible read batch fields".to_string().into());
+            }
+            for (size, field) in sizes.iter_mut().zip(&batch.fields) {
+                *size = size
+                    .checked_add(field.validate_rows(batch.keys.len())?)
+                    .ok_or("merged read byte overflow".to_string())?;
+            }
+        }
+        let groups = column_groups(&sizes, client.read_parallelism())?;
+        let columns: Vec<Vec<usize>> = groups.iter().map(|g| g.clone().collect()).collect();
+        let mut grants = Vec::with_capacity(batches.len());
+        for (index, batch) in batches.iter().enumerate() {
+            grants.push(
+                output
+                    .begin(index, &batch.keys)?
+                    .split_by(&[(0..batch.keys.len()).collect()], &columns)?
+                    .into_iter()
+                    .map(Some)
+                    .collect::<Vec<_>>(),
+            );
+        }
+        let limit = batches.iter().map(|b| b.limit).min().unwrap();
+        let limit = client
+            .read_window_bytes()
+            .map_or(limit, |n| limit.min(n.get()));
+        let mut pending = VecDeque::new();
+        let mut next = 0;
+        while next < groups.len() || !pending.is_empty() {
+            while let Some(group) = groups.get(next) {
+                let weight = sizes[group.clone()].iter().sum::<usize>().min(limit).max(1);
+                let Some(permit) = budget.reserve(weight, pending.is_empty())? else {
+                    break;
+                };
+                let mut requests = vec![];
+                for (batch, grants) in batches.iter().zip(&mut grants) {
+                    let mut request = batch.request.clone();
+                    request.keys = batch.keys.clone();
+                    request.select_fields = Some(
+                        fields[group.clone()]
+                            .iter()
+                            .map(|f| f.name.clone())
+                            .collect(),
+                    );
+                    requests.extend(
+                        client
+                            .prepare_read(
+                                &request,
+                                grants[next].take().unwrap(),
+                                batch.lease.as_ref(),
+                            )?
+                            .with_read_bytes(std::num::NonZeroUsize::new(weight).unwrap())
+                            .0,
+                    );
+                }
+                pending.push_back((
+                    client.submit_read(crate::routing::PreparedRead(requests))?,
+                    permit,
+                ));
+                next += 1;
+            }
+            // Tickets drain before their admission credit is returned, also
+            // when a later request fails or the caller unwinds.
+            let (request, _permit) = pending.pop_front().unwrap();
+            request.wait()?;
+        }
+        Ok(())
+    }
+
     /// Plan the final row order without changing any source lease, admission
     /// plan or compact receive allocation.
     pub fn merged_output(
@@ -401,6 +493,7 @@ impl ReadBatch {
             fields,
             order,
             weights,
+            limit,
             ranges,
             destination,
             lease,
@@ -788,6 +881,7 @@ mod tests {
                 .collect(),
             order: vec![0],
             weights: vec![64; 2],
+            limit: 64,
             ranges: vec![(0, 1); 2],
             destination: Destination::Columns {
                 groups: (0..2)
@@ -892,6 +986,7 @@ mod tests {
             fields: fields.clone(),
             order: vec![0, 1],
             weights: vec![4, 4],
+            limit: 4,
             ranges: vec![(0, 2); 2],
             destination: Destination::Columns {
                 groups: outputs
@@ -1041,6 +1136,7 @@ mod tests {
             fields: vec![field],
             order: vec![0, 1],
             weights: vec![16, 16],
+            limit: 16,
             ranges: vec![(0, 1), (1, 2)],
             destination: Destination::Mapped(Arc::clone(&output)),
             lease: None,

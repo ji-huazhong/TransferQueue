@@ -344,3 +344,62 @@ def test_native_service_supports_admin_writer_and_reader(transport):
         for client in clients:
             client.close()
         owner.close()
+
+
+@pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")
+@pytest.mark.parametrize("units", [1, 3, 8])
+@pytest.mark.asyncio
+async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output_ownership(units):
+    first = NativeStorageData(4, {"transport": "ucx"})
+    stores = [first]
+    transfer = None
+    try:
+        for index in range(1, units):
+            stores.append(
+                NativeStorageData(
+                    4,
+                    {
+                        "transport": "ucx",
+                        "_native_endpoint": first.server.endpoint,
+                        "_native_partition": f"partition-{index}",
+                        "_native_client": first.client,
+                    },
+                )
+            )
+        for index, store in enumerate(stores):
+            store.put_data(
+                {
+                    "dense": torch.arange(8).reshape(2, 4) + index * 100,
+                    "ragged": [torch.arange(1), torch.arange(3) + index],
+                    "empty": torch.empty((2, 0)),
+                    "label": [f"{index}-a", f"{index}-b"],
+                },
+                [0, 1],
+            )
+        transfer = NativePayloadTransfer({str(i): store.peer_info for i, store in enumerate(stores)})
+        count = units * 3
+        positions = list(reversed(range(count)))
+        requests = [
+            (store.peer_info, [1, 0, 1], positions[3 * i : 3 * i + 3]) for i, store in enumerate(stores)
+        ]
+        actual = await transfer.get_batch(requests, ["label", "dense", "empty", "ragged"])
+        assert actual is not None
+        for index, (_, keys, rows) in enumerate(requests):
+            for key, row in zip(keys, rows, strict=True):
+                torch.testing.assert_close(actual["dense"][row], torch.arange(4) + key * 4 + index * 100)
+                expected = torch.arange(1) if key == 0 else torch.arange(3) + index
+                torch.testing.assert_close(actual["ragged"][row], expected)
+                assert actual["empty"][row].numel() == 0
+                assert actual["label"].tolist()[row] == f"{index}-{'a' if key == 0 else 'b'}"
+        original = actual["dense"][positions[2]].clone()
+        actual["dense"][positions[0]].fill_(-1)
+        torch.testing.assert_close(actual["dense"][positions[2]], original)
+        torch.testing.assert_close(first.get_data(["dense"], [1])["dense"][0], torch.arange(4) + 4)
+        for store in stores:
+            store.clear([0, 1])
+        torch.testing.assert_close(actual["dense"][positions[2]], original)
+    finally:
+        if transfer is not None:
+            transfer.shutdown()
+        for store in reversed(stores):
+            store.close()

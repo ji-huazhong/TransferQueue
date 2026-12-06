@@ -218,18 +218,26 @@ class NativePayloadTransfer(PayloadTransfer):
                 if isinstance(plan, BaseException):
                     raise plan
             output, schema = _rust.BatchOutput.from_batches(plans, [positions for _, _, positions in requests])
-            results = await asyncio.gather(
-                *(
-                    self._run(
-                        plan.execute_into,
-                        output,
-                        index,
-                        None if client._chunk_budget is None else client._chunk_budget._native,
-                    )
-                    for index, (client, plan) in enumerate(zip(clients, plans, strict=True))
-                ),
-                return_exceptions=True,
-            )
+            if clients[0]._native.direct_rma and all(client is clients[0] for client in clients):
+                # One native client can share a column registration across its
+                # partitions. Independent clients retain compact receive areas.
+                results = await asyncio.gather(
+                    self._run(output.execute_batches, plans, clients[0]._chunk_budget._native),
+                    return_exceptions=True,
+                )
+            else:
+                results = await asyncio.gather(
+                    *(
+                        self._run(
+                            plan.execute_into,
+                            output,
+                            index,
+                            None if client._chunk_budget is None else client._chunk_budget._native,
+                        )
+                        for index, (client, plan) in enumerate(zip(clients, plans, strict=True))
+                    ),
+                    return_exceptions=True,
+                )
             for result in results:
                 if isinstance(result, BaseException):
                     raise result

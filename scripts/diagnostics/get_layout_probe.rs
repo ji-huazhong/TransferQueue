@@ -40,6 +40,7 @@ fn merge_layout_metadata() {
                     .collect(),
                 order: (0..rows).collect(),
                 weights: vec![64 * 1024 * 1024],
+                limit: 64 * 1024 * 1024,
                 ranges: vec![(0, rows)],
                 destination: Destination::Direct(Mutex::new(DirectState::Pending)),
                 lease: None,

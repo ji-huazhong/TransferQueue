@@ -67,7 +67,7 @@ struct ShardRequest {
 pub struct PreparedRequest(Prepared);
 
 /// Typed metadata and private grants; no registration or I/O has started.
-pub(crate) struct PreparedRead(Vec<crate::transport::OutputRequest>);
+pub(crate) struct PreparedRead(pub(crate) Vec<crate::transport::OutputRequest>);
 
 impl PreparedRead {
     /// Bind the grouped transfer's native Read ceiling to its held admission
