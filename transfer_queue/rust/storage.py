@@ -67,7 +67,7 @@ def _batch(data, count):
     from transfer_queue.storage.managers.simple_storage_manager import AsyncSimpleStorageManager
 
     fields = {
-        name: values.cpu() if isinstance(values, torch.Tensor) else AsyncSimpleStorageManager._pack_field_values(values)
+        name: values.cpu() if isinstance(values, torch.Tensor) else AsyncSimpleStorageManager._pack_field_values(list(values))
         for name, values in data.items()
     }
     return TensorDict(fields, batch_size=[count])
