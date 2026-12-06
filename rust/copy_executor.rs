@@ -21,33 +21,105 @@ const TASKS_PER_WORKER: usize = 4;
 /// the kernel can fault and copy pages in one call; denied or partial calls
 /// fall back to the ordinary complete copy before any bytes are published.
 pub(crate) fn copy_cold(source: &[u8], target: &mut [MaybeUninit<u8>]) {
-    assert_eq!(source.len(), target.len());
+    copy_cold_scatter(&mut [(source, target)]);
+}
+
+fn copy_iov_limit() -> usize {
     #[cfg(target_os = "linux")]
-    if source.len() >= 64 * 1024 {
-        let source_iov = libc::iovec {
-            iov_base: source.as_ptr().cast_mut().cast(),
-            iov_len: source.len(),
-        };
-        let target_iov = libc::iovec {
-            iov_base: target.as_mut_ptr().cast(),
-            iov_len: target.len(),
-        };
-        let span = trace::Span::new("copy.page_copy", source.len() as u64);
-        // SAFETY: only this process is addressed. Both disjoint slices remain
-        // live throughout the synchronous syscall; target is exclusively owned.
-        let copied =
-            unsafe { libc::process_vm_writev(libc::getpid(), &source_iov, 1, &target_iov, 1, 0) };
-        let complete = copied >= 0 && copied as usize == source.len();
-        span.finish(i32::from(!complete)); // 1 means ordinary-copy fallback.
-        if complete {
-            return;
+    {
+        static IOV_LIMIT: OnceLock<usize> = OnceLock::new();
+        *IOV_LIMIT.get_or_init(|| {
+            usize::try_from(unsafe { libc::sysconf(libc::_SC_IOV_MAX) })
+                .unwrap_or(16)
+                .max(1)
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        1
+    }
+}
+
+fn copy_cold_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
+    assert!(
+        parts
+            .iter()
+            .all(|(source, target)| source.len() == target.len())
+    );
+    for parts in parts.chunks_mut(copy_iov_limit()) {
+        #[cfg(target_os = "linux")]
+        {
+            let bytes = parts.iter().map(|(source, _)| source.len()).sum::<usize>();
+            if bytes >= 64 * 1024 {
+                let sources: Vec<_> = parts
+                    .iter()
+                    .map(|(source, _)| libc::iovec {
+                        iov_base: source.as_ptr().cast_mut().cast(),
+                        iov_len: source.len(),
+                    })
+                    .collect();
+                let targets: Vec<_> = parts
+                    .iter_mut()
+                    .map(|(_, target)| libc::iovec {
+                        iov_base: target.as_mut_ptr().cast(),
+                        iov_len: target.len(),
+                    })
+                    .collect();
+                let span = trace::Span::new("copy.page_copy", bytes as u64);
+                // SAFETY: matched lengths and exclusive, disjoint output slices.
+                // All borrows remain live until this synchronous self-copy ends.
+                let copied = unsafe {
+                    libc::process_vm_writev(
+                        libc::getpid(),
+                        sources.as_ptr(),
+                        sources.len() as _,
+                        targets.as_ptr(),
+                        targets.len() as _,
+                        0,
+                    )
+                };
+                let complete = copied >= 0 && copied as usize == bytes;
+                span.finish(i32::from(!complete));
+                if complete {
+                    continue;
+                }
+            }
+        }
+        for (source, target) in parts {
+            // SAFETY: partial kernel writes remain private and may be overwritten.
+            // The equal, disjoint slices stay borrowed until all bytes are written.
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    source.as_ptr(),
+                    target.as_mut_ptr().cast(),
+                    source.len(),
+                )
+            };
         }
     }
-    // SAFETY: equal disjoint slices; partial kernel writes are private and may
-    // be overwritten. No typed initialized output exists until the caller joins.
-    unsafe {
-        std::ptr::copy_nonoverlapping(source.as_ptr(), target.as_mut_ptr().cast(), source.len())
-    };
+}
+
+fn copy_cold_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)]) {
+    let mut parts = Vec::new();
+    let limit = copy_iov_limit();
+    for (destination, start, plan) in ranges {
+        let mut offset = *start;
+        let mut remaining = &mut destination[..];
+        while !remaining.is_empty() {
+            let source = plan.first_piece(offset, remaining.len());
+            let (target, rest) = remaining.split_at_mut(source.len());
+            parts.push((source, target));
+            if parts.len() == limit {
+                copy_cold_scatter(&mut parts);
+                parts.clear();
+            }
+            offset += source.len();
+            remaining = rest;
+        }
+    }
+    if !parts.is_empty() {
+        copy_cold_scatter(&mut parts);
+    }
 }
 
 struct CopyActivity<'a>(&'a AtomicUsize);
@@ -404,19 +476,26 @@ impl CopyExecutor {
                             );
                         }
                         let mut span = trace::Span::new(stage, 0);
-                        plan.copy_range(destination, start);
+                        let mut ranges = vec![(destination, start, plan)];
                         while tasks
                             .peek()
                             .is_some_and(|(_, _, plan)| plan.context == context)
                         {
                             let (destination, start, plan) = tasks.next().unwrap();
                             bytes += destination.len();
-                            plan.copy_range(destination, start);
+                            ranges.push((destination, start, plan));
+                        }
+                        if ranges.iter().all(|(_, _, plan)| plan.cold_output) {
+                            copy_cold_ranges(&mut ranges);
+                        } else {
+                            for (destination, start, plan) in &mut ranges {
+                                plan.copy_range(destination, *start);
+                            }
                         }
                         span.set_bytes(bytes as u64);
                         drop(span);
                         if let Some(source) = source {
-                            copy_observation::pages(id, true, source, &destination[..source.len()]);
+                            copy_observation::pages(id, true, source, &ranges[0].0[..source.len()]);
                         }
                         sample = false;
                     }
@@ -545,6 +624,41 @@ mod tests {
                         .zip(&source[7..])
                         .all(|(byte, &expected)| unsafe { byte.assume_init() } == expected)
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn cold_scatter_batches_many_ragged_rows_without_touching_neighbors() {
+        let lengths: Vec<_> = (0..2201).map(|row| row % 139).collect();
+        let source: Vec<u8> = (0..lengths.iter().sum()).map(|i| (i % 251) as u8).collect();
+        for workers in [1, 3] {
+            let copies = CopyExecutor::new(workers).unwrap();
+            let mut outputs: Vec<_> = lengths
+                .iter()
+                .map(|&length| vec![MaybeUninit::new(253u8); length + 2])
+                .collect();
+            for _ in 0..2 {
+                let targets = outputs
+                    .iter_mut()
+                    .zip(&lengths)
+                    .map(|(bytes, &length)| &mut bytes[1..1 + length])
+                    .collect();
+                copies
+                    .scatter(&source, targets, "test.cold_scatter")
+                    .unwrap();
+                let mut offset = 0;
+                for (bytes, &length) in outputs.iter().zip(&lengths) {
+                    assert_eq!(unsafe { bytes[0].assume_init() }, 253);
+                    assert_eq!(unsafe { bytes[length + 1].assume_init() }, 253);
+                    for (actual, &expected) in bytes[1..1 + length]
+                        .iter()
+                        .zip(&source[offset..offset + length])
+                    {
+                        assert_eq!(unsafe { actual.assume_init() }, expected);
+                    }
+                    offset += length;
+                }
             }
         }
     }
