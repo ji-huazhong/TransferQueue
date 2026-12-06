@@ -4,6 +4,7 @@
 
 //! Receive into spare capacity; publish bytes only after exact-length completion.
 use super::*;
+use std::time::Instant;
 
 pub(super) struct CachedReceive {
     // Field order releases registered storage before returning cache credit.
