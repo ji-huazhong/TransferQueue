@@ -812,6 +812,7 @@ mod tests {
         assert_eq!(file.len(), original_len);
     }
 
+    #[cfg(feature = "ucx")]
     include!("../scripts/diagnostics/trace_probe.rs");
 
     #[test]
