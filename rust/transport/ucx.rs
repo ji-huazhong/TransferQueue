@@ -284,6 +284,16 @@ impl Connection {
             packet_wire::configured_target(std::env::var("TQ_UCX_COALESCE_BYTES").ok().as_deref())?;
         Self::finish_handshake(Channel::open_mode(rma)?, stream, timeout, server, target)
     }
+
+    fn handshake_shared(
+        stream: TcpStream,
+        timeout: Duration,
+        context: &SharedContext,
+    ) -> Result<Self> {
+        let target =
+            packet_wire::configured_target(std::env::var("TQ_UCX_COALESCE_BYTES").ok().as_deref())?;
+        Self::finish_handshake(context.open_channel()?, stream, timeout, true, target)
+    }
     #[allow(clippy::arc_with_non_send_sync)] // One RPC owner; windows share lifetime, not concurrent UCP access.
     fn finish_handshake(
         channel: Channel,
@@ -737,6 +747,7 @@ pub fn serve(
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let buffers = Arc::new(BufferPool::new("storage.buffer_pool", cache_bytes));
     let thread = thread::spawn(move || {
+        let context = Arc::new(SharedContext::default());
         let mut sessions: Vec<JoinHandle<()>> = vec![];
         while !stopping.load(Ordering::Acquire) {
             #[cfg(test)]
@@ -747,12 +758,12 @@ pub fn serve(
                     let service = service.clone();
                     let stopping = stopping.clone();
                     let buffers = buffers.clone();
+                    let context = Arc::clone(&context);
                     sessions.push(thread::spawn(move || {
-                        let mut connection = match Connection::handshake_mode(
+                        let mut connection = match Connection::handshake_shared(
                             stream,
                             Duration::from_secs(5),
-                            true,
-                            true,
+                            &context,
                         ) {
                             Ok(connection) => connection,
                             Err(error) => {

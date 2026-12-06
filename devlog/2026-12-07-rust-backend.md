@@ -631,3 +631,14 @@ factory 锁只覆盖一次 context 初始化，worker 创建与传输均在锁�
 UCX Rust 类型检查通过，均不代替真实传输。完整 Python 回归正在运行。
 新 trace 区分 `ucx.context_open` 与 `ucx.worker_open`；未改变连接策略、worker 数、
 应用缓存、在途预算、页策略或 UCX 网络配置，不能提前宣称首轮或热轮收益。
+
+## 服务端共享 UCX context 候选
+
+同一存储监听器下的连接也复用 lazy context factory；每个会话仍创建独立 worker
+和 endpoint。首次接收连接时才初始化，不引入提前建连或额外热身。监听器与存活
+会话共同持有 factory，最后一个会话排空后释放；不支持 MULTI 时沿用独立 context。
+客户端与服务端须共同验证，否则服务端重复初始化仍可能占据首次布局查询的等待。
+
+这是同一资源复用机制在服务端的应用，没有增加配置、worker、缓存或在途额度。
+Linux UCX Rust 类型检查通过；既有真实 UCX 收发和 RMA 用例将覆盖服务端新路径，
+再按原四轮完整 API 测量。客户端与服务端候选的首轮和热轮收益均待验证。

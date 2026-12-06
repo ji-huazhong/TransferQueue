@@ -2,7 +2,7 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! One lazy context per client; each RPC owner still creates its own worker.
+//! One lazy context per client or listener; each RPC owner keeps its own worker.
 use super::*;
 use std::sync::Mutex;
 
