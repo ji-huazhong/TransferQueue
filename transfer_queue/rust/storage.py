@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import cloudpickle
 import ray
 import torch
-from tensordict import TensorDict
+from tensordict import NonTensorStack, TensorDict
 
 from transfer_queue import _rust
 from transfer_queue.storage.payload_transfer import (
@@ -64,10 +64,8 @@ class NativeStorageNode:
 
 
 def _batch(data, count):
-    from transfer_queue.storage.managers.simple_storage_manager import AsyncSimpleStorageManager
-
     fields = {
-        name: values.cpu() if isinstance(values, torch.Tensor) else AsyncSimpleStorageManager._pack_field_values(list(values))
+        name: values.cpu() if isinstance(values, torch.Tensor) else NonTensorStack(*values)
         for name, values in data.items()
     }
     return TensorDict(fields, batch_size=[count])
