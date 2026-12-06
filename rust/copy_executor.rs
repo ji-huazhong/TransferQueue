@@ -67,14 +67,15 @@ fn copy_cold_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
                     .collect();
                 let span = trace::Span::new("copy.page_copy", bytes as u64);
                 // SAFETY: matched lengths and exclusive, disjoint output slices.
-                // All borrows remain live until this synchronous self-copy ends.
+                // Read from our resident source, avoiding a temporary pin of each
+                // newly allocated destination page. Both borrows outlive the call.
                 let copied = unsafe {
-                    libc::process_vm_writev(
+                    libc::process_vm_readv(
                         libc::getpid(),
-                        sources.as_ptr(),
-                        sources.len() as _,
                         targets.as_ptr(),
                         targets.len() as _,
+                        sources.as_ptr(),
+                        sources.len() as _,
                         0,
                     )
                 };
