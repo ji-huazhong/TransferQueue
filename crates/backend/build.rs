@@ -9,10 +9,12 @@ fn main() {
     println!("cargo:rerun-if-changed=rust/transport/ucx_control.h");
     if std::env::var_os("CARGO_FEATURE_UCX").is_some() {
         let ucx = pkg_config::Config::new()
-            .atleast_version("1.12")
+            .atleast_version("1.23")
             .cargo_metadata(false)
             .probe("ucx")
-            .expect("UCX headers/library required: install libucx-dev or set PKG_CONFIG_PATH");
+            .expect(
+                "UCX >= 1.23 headers/library required; set PKG_CONFIG_PATH to that installation",
+            );
         cc::Build::new()
             .file("rust/transport/ucx.c")
             .includes(ucx.include_paths)

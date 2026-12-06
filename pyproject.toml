@@ -9,13 +9,6 @@ requires = [
 ]
 build-backend = "setuptools.build_meta"
 
-[[tool.setuptools-rust.ext-modules]]
-target = "transfer_queue._rust"
-path = "crates/backend/Cargo.toml"
-binding = "PyO3"
-args = ["--locked"]
-optional = true
-
 # -------------------------------
 # project (PEP 621 metadata)
 # -------------------------------

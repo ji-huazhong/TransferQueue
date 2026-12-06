@@ -49,8 +49,12 @@ backend; inspect build output and import `transfer_queue._rust` to verify the
 extension was built. Native string construction uses the full CPython API, so
 wheels are specific to the Python minor version used to build them.
 
-For UCX, install its headers and libraries. The direct Cargo invocation is
-`cargo build -p tq-backend --release --features ucx`.
+For UCX, install UCX >= 1.23 headers and libraries, expose the RDMA devices to
+the process, then run `TQ_BUILD_UCX=1 python -m pip install -e .` with
+`PKG_CONFIG_PATH` pointing to that installation. An explicitly requested UCX
+build fails if its dependencies are unavailable. The direct Cargo invocation is
+`cargo build -p tq-backend --release --features ucx`. Payloads use RC with peer
+error handling; there is no TCP fallback in UCX mode.
 
 Run `cargo test --workspace` and `python -m pytest -q tests/test_rust_native.py`
 to check the native build. Integration acceptance additionally requires the
