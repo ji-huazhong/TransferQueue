@@ -189,6 +189,36 @@ complex 的最终 Python 解码约为 0.659 秒。它们和注册、Read 可能�
 
 ## 验证与后续工作
 
+### 普通 Medium 的 Notebook CPU 筛选
+
+[可重跑的诊断](../scripts/diagnostics/get_assembly_probe.rs)直接调用生产
+`WriteGrant` / `CopyExecutor`，使用 4096 行、15 个 float32 字段、每行字段宽度 32768、
+16 SU 交错行映射、8 个复制 worker。已初始化的紧凑源缓冲在计时外，输出分配、
+可选页准备、复制与释放在计时内，值检查不计时。它不执行网络或公开 API，不能换算成 E2E 验收。
+每个条件使用新进程，四轮含首轮；原始数值见 [CPU 诊断数据](data/2026-12-06-notebook-assembly.json)。
+
+| 条件 | 分配秒 | 准备秒 | 复制秒 | 释放秒 | 合计秒 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 按需触页 | 0.0006 | <0.0001 | 0.3836 | 0.0367 | 0.4209 |
+| 私有输出大页提示 | 0.0005 | <0.0001 | 0.3943 | 0.0322 | 0.4271 |
+| 私有输出提前触页 | 0.0006 | 1.0251 | 0.2237 | 0.0268 | 1.2762 |
+
+提前触页只是把开销移到准备阶段，合计约为基线的 3.03 倍；本轮不采纳。
+大页提示没有观察到收益。该环境的系统透明大页策略为 `never`，advice 返回成功也
+不能证明使用了大页；没有改变系统设置，不能将此结果推广为其他策略下的结论。
+这些结果也尚未验证 `bb9eee9` 的分组释放在真实 GET 中是否有收益。
+
+运行普通对照：
+
+```sh
+cargo test --release --locked --lib output::assembly_probe::assembly_demand_pages -- --exact --ignored --nocapture --test-threads=1
+```
+
+将测试名分别换成 `assembly_hugepage_advice` 与 `assembly_populate_write` 可复现其他条件。
+这是显式执行的 Linux 诊断，源与输出合计约 15 GiB；默认测试不运行这些测量。
+新增诊断在 Linux release 原生测试中验证：160 passed、6 ignored。
+另以独立提交修复了 Linux 无 UCX feature 时 recorder 诊断引用不可用符号的编译问题。
+
 候选 `bb9eee9` 复用已有分组完成通知，在一组接收完成后立即组装并释放紧凑接收区，
 复制完成后才归还原有额度。没有增加线程、预算或配置，也不依赖固定 SU 数。
 它只缩短临时数据的保留时间，不改变总复制字节，也不等于已经证明吞吐提升。

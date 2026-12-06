@@ -20,6 +20,12 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+#[cfg(all(test, target_os = "linux"))]
+mod assembly_probe {
+    use super::*;
+    include!("../scripts/diagnostics/get_assembly_probe.rs");
+}
+
 #[derive(Debug)]
 pub enum ReadError {
     Invalid(String),
