@@ -642,3 +642,7 @@ UCX Rust 类型检查通过，均不代替真实传输。完整 Python 回归正
 这是同一资源复用机制在服务端的应用，没有增加配置、worker、缓存或在途额度。
 Linux UCX Rust 类型检查通过；既有真实 UCX 收发和 RMA 用例将覆盖服务端新路径，
 再按原四轮完整 API 测量。客户端与服务端候选的首轮和热轮收益均待验证。
+
+客户端共享 context 的完整 Python 回归已完成：1049 passed、22 skipped、4 warnings；
+compileall 通过。服务端补充只修改 UCX 路径，其 Linux 类型检查通过，真实 UCX 回归
+与两端完整 E2E 仍待执行。
