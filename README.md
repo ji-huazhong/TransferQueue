@@ -209,7 +209,7 @@ Please refer to [tutorial/06_streaming_dataloader.py](tutorial/06_streaming_data
 ```bash
 pip install TransferQueue
 ```
-Prebuilt Linux (`x86_64` and `aarch64`) wheels bundle the compiled Rust Controller extension, so no Rust toolchain is required at runtime.
+Linux wheel builds target Python 3.10–3.14 on `x86_64` and `aarch64`, with a separate native wheel for each Python version. Installing a matching wheel needs no Rust toolchain at runtime.
 
 ### Install from source code
 
@@ -225,7 +225,7 @@ Prebuilt Linux (`x86_64` and `aarch64`) wheels bundle the compiled Rust Controll
    ```
    > Note: Without a Rust toolchain installed, `pip install .` skips the optional Rust extension and installs TransferQueue with the default Python Controller.
 
-### Build the Rust Controller from source
+### Build the Rust backend from source
 
 1. Install the [Rust toolchain](https://www.rust-lang.org/tools/install) (`rustup` automatically selects the version pinned in `rust-toolchain.toml`):
    ```bash
@@ -238,7 +238,7 @@ Prebuilt Linux (`x86_64` and `aarch64`) wheels bundle the compiled Rust Controll
    pip install .
    ```
 
-3. Enable the complete Rust backend (controller and native SimpleStorage):
+3. Enable the Rust backend (controller and native SimpleStorage):
    ```python
    import transfer_queue as tq
 

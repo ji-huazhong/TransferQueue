@@ -21,9 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11"]
-        controller: [python, rust]
+        rust-backend: ['0', '1']
     env:
-      TQ_CONTROLLER_BACKEND: ${{ matrix.controller }}
+      TQ_RUST_BACKEND: ${{ matrix.rust-backend }}
 
     steps:
     - uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
         export TQ_NUM_THREADS=2
         export RAY_DEDUP_LOGS=0
         for file in tutorial/*.py; do
-          if [[ "$TQ_CONTROLLER_BACKEND" == rust && ( "$file" == tutorial/05_custom_sampler.py || "$file" == tutorial/06_streaming_dataloader.py ) ]]; then
+          if [[ "$TQ_RUST_BACKEND" == 1 && ( "$file" == tutorial/05_custom_sampler.py || "$file" == tutorial/06_streaming_dataloader.py ) ]]; then
             echo "Skipping $file because the Rust Controller does not support custom samplers yet."
             continue
           fi

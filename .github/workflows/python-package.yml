@@ -45,4 +45,4 @@ jobs:
         python -m build --wheel
         pip install dist/*.whl --force-reinstall
         cd "$RUNNER_TEMP"
-        python -c 'from transfer_queue._controller_engine import ControllerEngine'
+        python -c 'from transfer_queue._rust import ControllerEngine, Server'

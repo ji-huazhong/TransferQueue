@@ -18,9 +18,9 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11"]
-        controller: [python, rust]
+        rust-backend: ['0', '1']
     env:
-      TQ_CONTROLLER_BACKEND: ${{ matrix.controller }}
+      TQ_RUST_BACKEND: ${{ matrix.rust-backend }}
 
     steps:
     - uses: actions/checkout@v4
@@ -39,7 +39,7 @@ jobs:
         export RAY_DEDUP_LOGS=0
         python3 recipe/simple_use_case/single_controller_demo.py --num-samples 8 --global-batch-size 4 --rollout-agent-num-workers 1
     - name: Run data-centric pipeline demo
-      if: matrix.controller == 'python' # Uses RankAwareSampler.
+      if: matrix.rust-backend == '0' # Uses RankAwareSampler.
       run: |
         export RAY_DEDUP_LOGS=0
         python3 recipe/simple_use_case/relax_demo.py --num-steps 1 --global-batch-size 1 --micro-batch-size 1 --num-rollout-workers 1 --num-ref-workers 1 --num-actor-workers 1 --num-reward-workers 1 --rollout-sleep-seconds 0.01 --stage-sleep-seconds 0.01 --weight-sync-seconds 0.01

@@ -30,12 +30,16 @@
 
 """End-to-end coverage for SimpleStorage local SSD offload."""
 
+import os
+
 import pytest
 import ray
 import torch
 from omegaconf import OmegaConf
 
 import transfer_queue as tq
+
+pytestmark = pytest.mark.skipif(os.environ.get("TQ_RUST_BACKEND") == "1", reason="Rust storage has no SSD offload")
 
 
 @pytest.fixture(scope="module")

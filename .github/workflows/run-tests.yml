@@ -47,9 +47,9 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11"]
-        controller: [python, rust]
+        rust-backend: ['0', '1']
     env:
-      TQ_CONTROLLER_BACKEND: ${{ matrix.controller }}
+      TQ_RUST_BACKEND: ${{ matrix.rust-backend }}
 
     steps:
     - uses: actions/checkout@v4
@@ -69,12 +69,14 @@ jobs:
         ulimit -n 65536 || true
         pytest tests/e2e
     - name: Run MooncakeStore Backend Specific E2E Tests
+      if: matrix.rust-backend == '0'
       run: |
         TQ_TEST_BACKEND=MooncakeStore pytest tests/e2e/test_e2e_lifecycle_consistency.py
         pkill -f "[m]ooncake_master" || true
         TQ_TEST_BACKEND=MooncakeStore pytest tests/e2e/test_kv_interface_e2e.py
         pkill -f "[m]ooncake_master" || true
     - name: Run Yuanrong Backend Specific E2E Tests
+      if: matrix.rust-backend == '0'
       run: |
         TQ_TEST_BACKEND=Yuanrong pytest tests/e2e/test_e2e_lifecycle_consistency.py
         TQ_TEST_BACKEND=Yuanrong pytest tests/e2e/test_kv_interface_e2e.py

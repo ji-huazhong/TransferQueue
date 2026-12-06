@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11"]
-        controller: [python, rust]
+        rust-backend: ['0', '1']
 
     steps:
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -42,6 +42,8 @@ jobs:
         ray start --head --resources="{\"node:$HOST_IP\":1}"
         ray status
     - name: Run SimpleStorage performance test
+      env:
+        TQ_RUST_BACKEND: ${{ matrix.rust-backend }}
       run: |
         # Get the host IP
         HOST_IP=$(hostname -I | awk '{print $1}')
@@ -50,7 +52,6 @@ jobs:
         cd scripts/performance_test
         python perftest.py \
           --backend_config=../../transfer_queue/config.yaml \
-          --controller_backend=${{ matrix.controller }} \
           --device=cpu \
           --global_batch_size=128 \
           --field_num=4 \
