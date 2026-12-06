@@ -386,6 +386,15 @@ class AsyncSimpleStorageManager(StorageManager):
         return f"{tcp} {_describe_unit_state(body)}"
 
     @staticmethod
+    def _routing_columns(data: TensorDict) -> dict[str, Any]:
+        # Nested unbind and TensorDict object indexing materialize row wrappers.
+        # Reuse them across storage units without copying the underlying payloads.
+        return {
+            name: list(column.unbind()) if isinstance(column, torch.Tensor) and column.is_nested else data[name]
+            for name, column in data.items()
+        }
+
+    @staticmethod
     def _select_by_positions(field_data, positions: list[int]):
         """Slice a single field's data by non-contiguous batch positions.
 
@@ -496,11 +505,14 @@ class AsyncSimpleStorageManager(StorageManager):
             return
 
         field_schema = extract_field_schema(data)
+        columns = self._routing_columns(data)
 
         routing = self._group_by_hash(metadata.global_indexes)
         tasks = []
         for su_id, group in routing.items():
-            storage_data = {f: self._select_by_positions(data[f], group.batch_positions) for f in data.keys()}
+            storage_data = {
+                f: self._select_by_positions(column, group.batch_positions) for f, column in columns.items()
+            }
             tasks.append(
                 self._put_to_single_storage_unit(
                     group.global_indexes,
@@ -553,11 +565,14 @@ class AsyncSimpleStorageManager(StorageManager):
                 f"Batch size of values ({values.batch_size[0]}) does not match metadata size ({metadata.size})"
             )
         field_names = list(values.keys())
+        columns = self._routing_columns(values)
 
         routing = self._group_by_hash(metadata.global_indexes)
         tasks = []
         for su_id, group in routing.items():
-            storage_data = {f: self._select_by_positions(values[f], group.batch_positions) for f in field_names}
+            storage_data = {
+                f: self._select_by_positions(column, group.batch_positions) for f, column in columns.items()
+            }
             unit_columns = {
                 f: {**merge_plan[f], "held": [merge_plan[f]["held"][p] for p in group.batch_positions]}
                 for f in field_names

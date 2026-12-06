@@ -26,7 +26,7 @@ import ray
 import torch
 from msgspec import msgpack
 from omegaconf import OmegaConf
-from tensordict import TensorDict
+from tensordict import NonTensorStack, TensorDict
 
 import transfer_queue as tq
 from transfer_queue.utils.checkpoint_utils import validate_checkpoint
@@ -185,23 +185,27 @@ def test_rust_checkpoint_validation_and_cross_backend_rejection(monkeypatch, ray
             tq.close()
 
 
-def test_native_node_preserves_logical_unit_parser_groups(monkeypatch, ray_cluster, tmp_path):
+@pytest.mark.parametrize("num_units", [3, 4, 8, 16])
+def test_native_node_preserves_logical_unit_parser_groups(monkeypatch, ray_cluster, tmp_path, num_units):
     monkeypatch.setenv("TQ_RUST_BACKEND", "1")
     monkeypatch.setenv("TQ_RAY_NAMESPACE", f"tq-native-node-{uuid4().hex}")
     try:
         config = tq.init(
             OmegaConf.create(
                 {
-                    "backend": {"SimpleStorage": {"num_data_storage_units": 4, "total_storage_size": 32}},
+                    "backend": {
+                        "SimpleStorage": {"num_data_storage_units": num_units, "total_storage_size": 8 * num_units}
+                    },
                 }
             )
         )
         peers = config.backend.SimpleStorage.payload_peers.values()
         assert len({peer.address["endpoint"] for peer in peers}) == 1
-        assert len({peer.address["partition"] for peer in peers}) == 4
+        assert len({peer.address["partition"] for peer in peers}) == num_units
         client = tq.get_client()
-        meta = client.get_meta(["x"], 8, "groups", mode="insert")
-        client.put(TensorDict({"x": torch.arange(8).reshape(8, 1)}, batch_size=[8]), meta)
+        count = 2 * num_units + 3
+        meta = client.get_meta(["x"], count, "groups", mode="insert")
+        client.put(TensorDict({"x": torch.arange(count).reshape(count, 1)}, batch_size=[count]), meta)
 
         def parser(columns, args):
             total = sum(columns["x"])
@@ -209,21 +213,40 @@ def test_native_node_preserves_logical_unit_parser_groups(monkeypatch, ray_clust
 
         result = client.get_data(meta, data_parser=parser)
         expected = [
-            sum(i for i in range(8) if meta.global_indexes[i] % 4 == index % 4) for index in meta.global_indexes
+            sum(i for i in range(count) if meta.global_indexes[i] % num_units == index % num_units)
+            for index in meta.global_indexes
         ]
         assert [row.item() for row in result["x"].unbind()] == expected
         tq.save_checkpoint(tmp_path / "checkpoint")
-        client.put(TensorDict({"x": torch.full((8, 1), 99)}, batch_size=[8]), meta)
+        client.put(TensorDict({"x": torch.full((count, 1), 99)}, batch_size=[count]), meta)
         damaged = sorted((tmp_path / "checkpoint" / "simple_storage").glob("*.pkl"))[-1]
         original = damaged.read_bytes()
         damaged.write_bytes(original[:-1])
         with pytest.raises(RuntimeError, match="failed to load checkpoint"):
             tq.load_checkpoint(tmp_path / "checkpoint")
-        assert [row.item() for row in client.get_data(meta)["x"].unbind()] == [99] * 8
+        assert [row.item() for row in client.get_data(meta)["x"].unbind()] == [99] * count
         damaged.write_bytes(original)
         client.clear_partition("groups")
         tq.load_checkpoint(tmp_path / "checkpoint")
-        assert [row.item() for row in client.get_data(meta)["x"].unbind()] == list(range(8))
+        assert [row.item() for row in client.get_data(meta)["x"].unbind()] == list(range(count))
+
+        rows = [torch.arange(i % 7, dtype=torch.int64) for i in range(count)]
+        mixed = TensorDict(
+            {
+                "dense": torch.arange(count * 6).reshape(count, 2, 3).transpose(1, 2),
+                "ragged": torch.nested.as_nested_tensor(rows, layout=torch.jagged),
+                "objects": NonTensorStack(*[{"row": i} for i in range(count)]),
+            },
+            batch_size=[count],
+        )
+        keys = [f"key-{i}" for i in range(count)]
+        tq.kv_batch_put(keys, "mixed", mixed)
+        order = [count - 1, 0, count - 1, count // 2]
+        restored = tq.kv_batch_get([keys[i] for i in order], "mixed")
+        for field in ["dense", "ragged"]:
+            for row, index in zip(restored[field].unbind(), order, strict=True):
+                torch.testing.assert_close(row, mixed[field][index])
+        assert restored.get("objects").tolist() == [{"row": i} for i in order]
     finally:
         tq.close()
 

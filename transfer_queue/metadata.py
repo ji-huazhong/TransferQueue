@@ -185,7 +185,7 @@ def extract_field_schema(data: TensorDict) -> dict[str, dict[str, Any]]:
 
         # For nested tensors, record per-sample shapes
         if is_nested:
-            field_meta["per_sample_shapes"] = [tuple(t.shape) for t in value.unbind()]
+            field_meta["per_sample_shapes"] = [tuple(t.shape) for t in unbound]
 
         field_schema[field_name] = field_meta
 
