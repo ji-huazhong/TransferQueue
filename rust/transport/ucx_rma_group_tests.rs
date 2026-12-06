@@ -94,7 +94,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
 fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
-    for capacity in [0, BYTES] {
+    for capacity in [0, BYTES, 2 * BYTES] {
         let service = Service::default();
         let stored: Vec<String> = (0..3).map(|i| format!("row-{i}")).collect();
         let request = |op: &str, keys: Vec<String>| Request {
@@ -126,8 +126,12 @@ fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
                 connection.reply(&service, packet, &cache).unwrap();
                 if request.op == "get_rma_column" && capacity > 0 {
                     let window = connection.payload_window.as_ref().unwrap();
+                    assert_eq!(window.slots, 1);
                     assert_eq!(*address.get_or_insert(window.address()), window.address());
                     assert!(cache.reserve(capacity).is_none());
+                    if capacity > BYTES {
+                        assert!(cache.reserve(capacity - BYTES).is_some());
+                    }
                 }
             }
             drop(connection);

@@ -13,7 +13,7 @@ pub(super) struct CachedWindow {
     pub(super) region: registered::RegisteredRegion<'static>,
     reservation: Option<crate::buffers::CacheReservation>,
     length: usize,
-    slots: usize,
+    pub(super) slots: usize,
 }
 
 impl CachedWindow {
@@ -21,8 +21,9 @@ impl CachedWindow {
         channel: &Arc<Channel>,
         pool: &Arc<BufferPool>,
         length: usize,
+        maximum_slots: usize,
     ) -> Result<Option<Self>> {
-        let Some((slots, size, reservation)) = [2usize, 1].into_iter().find_map(|slots| {
+        let Some((slots, size, reservation)) = (1..=maximum_slots).rev().find_map(|slots| {
             let size = length.checked_mul(slots)?;
             Some((slots, size, pool.reserve(size)?))
         }) else {

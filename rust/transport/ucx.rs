@@ -645,7 +645,7 @@ impl Connection {
             return Ok(packet);
         }
         let required = layout.wire.iter().skip(1).copied().max().unwrap_or(0);
-        self.prepare_payload_window(required)?;
+        self.prepare_payload_window(required, 2)?;
         let (header, owner) = if let Some(window) = &mut self.payload_window {
             window.receive(&self.channel, &layout.wire, self.timeout)?
         } else {
@@ -668,19 +668,22 @@ impl Connection {
         Ok(packet)
     }
 
-    fn prepare_payload_window(&mut self, required: usize) -> Result<()> {
+    fn prepare_payload_window(&mut self, required: usize, maximum_slots: usize) -> Result<()> {
         if required == 0 {
             return Ok(());
         }
         if let Some(pool) = &self.payload_cache {
             if self.payload_window.as_ref().is_some_and(|w| {
-                w.capacity() < required || w.capacity() > required.saturating_mul(2)
+                w.capacity() < required
+                    || w.capacity() > required.saturating_mul(2)
+                    || w.slots > maximum_slots
             }) {
                 self.payload_window = None;
             }
             if self.payload_window.is_none() {
                 self.payload_window =
-                    receive::CachedWindow::new(&self.channel, pool, required)?.map(Box::new);
+                    receive::CachedWindow::new(&self.channel, pool, required, maximum_slots)?
+                        .map(Box::new);
             }
         }
         Ok(())
@@ -1273,6 +1276,11 @@ mod tests {
                 assert!(cache.reserve(1).is_none());
             }
             connection.send_bytes(&[91]).unwrap();
+            connection.prepare_payload_window(frame_bytes, 1).unwrap();
+            assert_eq!(connection.payload_window.as_ref().unwrap().slots, 1);
+            if slots == 2 {
+                assert!(cache.reserve(frame_bytes).is_some());
+            }
             drop(connection);
             assert!(cache.reserve(slots * frame_bytes).is_some());
             server.join().unwrap();

@@ -1,0 +1,40 @@
+{
+  "source": "af8dbc94205148962e3fb88fb14791b80a18a8fd",
+  "payload_bytes": 8053063680,
+  "status": "failed",
+  "accepted": false,
+  "scope": "Two completed iterations only; storage process aborted during the third GET. Not a four-round performance result, no average.",
+  "completed_iterations": [
+    {
+      "round": 1,
+      "put_seconds": 2.35524328,
+      "get_seconds": 3.4096689,
+      "put_gbps": 27.353653861184142,
+      "get_gbps": 18.89465262741494,
+      "e2e_gbps": 22.35056057350036
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.86921092,
+      "get_seconds": 2.32247917,
+      "put_gbps": 74.11838479893926,
+      "get_gbps": 27.73954241320494,
+      "e2e_gbps": 40.370153506977864
+    }
+  ],
+  "get_source_window_payload_bytes": [
+    4294967296,
+    3758096384
+  ],
+  "get_source_fallback_payload_bytes": [
+    3758096384,
+    4294967296
+  ],
+  "verification": {
+    "real_backend_regressions_passed_both_nodes": true,
+    "client_trace_complete": true,
+    "storage_trace_complete": false,
+    "both_archives_verified": true
+  },
+  "diagnosis": "GET source exports incorrectly reserved two slots from the existing cache; roughly half of the payload fell back to transient registration. Storage SIGABRT preceded the endpoint timeout; the exact abort cause is unconfirmed."
+}

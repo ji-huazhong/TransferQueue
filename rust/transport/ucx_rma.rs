@@ -1126,7 +1126,9 @@ impl Connection {
             .iter()
             .try_fold(0usize, |n, column| n.checked_add(column.payload_bytes))
             .ok_or("source byte overflow")?;
-        self.prepare_payload_window(total)?;
+        // Export waits for the peer's ACK before another request. A second
+        // slot cannot overlap work and would take credit from other peers.
+        self.prepare_payload_window(total, 1)?;
         let exported = if total > 0
             && self
                 .payload_window
