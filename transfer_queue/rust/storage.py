@@ -91,8 +91,9 @@ class NativeStorageData(StorageUnitData):
         endpoint = config.get("_native_endpoint")
         self.server = None if endpoint else _server(config)
         endpoint = endpoint or self.server.endpoint
-        self.client = Client(endpoint, backend=backend)
+        self.client = None
         try:
+            self.client = Client(endpoint, backend=backend)
             self.client._call("configure", self.partition, capacity=storage_size)
         except BaseException:
             self.close()
@@ -137,7 +138,8 @@ class NativeStorageData(StorageUnitData):
 
     def close(self):
         try:
-            self.client.close()
+            if self.client is not None:
+                self.client.close()
         finally:
             if self.server is not None:
                 self.server.close()
