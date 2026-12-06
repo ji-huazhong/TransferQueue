@@ -612,3 +612,22 @@ Rust 161 passed（4 ignored）与 Linux UCX Rust 类型检查通过。真实 UCX
 其中同时出现旧 MR 注销和新注册；相应 map 内底层新注册分别为 296、336、376 次。
 这使共享 context 同时具有首轮初始化与热轮注册复用两个待验证目标。共享不能扩大
 应用缓存额度或改变 worker 数量，实际效果仍需完整 E2E 验证。
+
+## 客户端共享 UCX context 候选
+
+同一原生 client 的 RPC owner 现在通过一个 lazy factory 创建 context；请求
+`mt_workers_shared` 后查询实际 thread mode，只有 MULTI 才共享。不支持时保留每个
+owner 独立 context；初始化失败仍可按原失败边界重试，不缓存瞬时错误。
+
+每个 owner 继续独立创建 SERIALIZED worker、endpoint、Read engine 和错误状态。
+factory 锁只覆盖一次 context 初始化，worker 创建与传输均在锁外。注册授权仍属于
+原 owner，未跨 worker 直接共享 MR 句柄。共享的是 UCX context 及其内部注册缓存。
+最后一个 worker 排空并释放后，client `close()` 立即释放 factory 引用；失效注册
+沿用保留 backing memory/context 的规则，fork 后不调用继承资源的原生析构。
+
+新增真实 UCX 用例覆盖多个 worker 并发 Read、factory 先释放、一个 owner 失败后
+另一个继续 Read，以及不支持共享时的独立 context 路径。尚待物理环境执行。
+开发侧 Rust 161 passed、4 ignored；UCX 1.23 头文件下 C 语法检查和 x86_64 Linux
+UCX Rust 类型检查通过，均不代替真实传输。完整 Python 回归正在运行。
+新 trace 区分 `ucx.context_open` 与 `ucx.worker_open`；未改变连接策略、worker 数、
+应用缓存、在途预算、页策略或 UCX 网络配置，不能提前宣称首轮或热轮收益。

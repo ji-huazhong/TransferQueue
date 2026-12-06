@@ -26,6 +26,9 @@ use std::{
 mod diagnostics;
 use super::ucx_packet::{self as packet_wire, Layout};
 use diagnostics::{FrameTrace, ProgressTrace, TransferTrace};
+#[path = "ucx_context.rs"]
+mod context;
+pub(super) use context::SharedContext;
 #[path = "ucx_control.rs"]
 mod control_receive;
 #[path = "ucx_output.rs"]

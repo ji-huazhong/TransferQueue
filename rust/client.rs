@@ -204,6 +204,7 @@ struct Shared {
     available: Condvar,
     send_buffers: Option<Arc<BufferPool>>,
     receive_window_bytes: usize,
+    context: crate::transport::OwnerContext,
 }
 
 pub struct Client {
@@ -274,6 +275,7 @@ impl Client {
             pid: std::process::id(),
             send_buffers,
             receive_window_bytes,
+            context: Default::default(),
             backend,
             endpoints,
             limit,
@@ -537,6 +539,7 @@ fn close_shared(shared: &Shared) {
     for worker in workers {
         let _ = worker.join();
     }
+    shared.context.close();
 }
 
 fn start_worker(shared: &Arc<Shared>, state: &mut State, prepare: Option<Instant>) -> Result<()> {
@@ -562,6 +565,7 @@ fn connect_ready(shared: &Shared, deadline: Instant) -> Result<RpcOwner> {
         &shared.endpoints,
         shared.timeout,
         shared.receive_window_bytes,
+        &shared.context,
     )?;
     if Instant::now() >= deadline {
         return Err("connection preparation timeout".into());
@@ -659,6 +663,7 @@ fn worker(shared: Arc<Shared>, prepare: Option<Instant>) {
                     &shared.endpoints,
                     shared.timeout,
                     shared.receive_window_bytes,
+                    &shared.context,
                 );
                 span.finish(i32::from(connected.is_err()));
                 connection = Some(connected?);

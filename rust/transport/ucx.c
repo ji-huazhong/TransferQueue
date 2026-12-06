@@ -8,15 +8,24 @@
 #include <sched.h>
 #include <stdint.h>
 #include <math.h>
+#include <stdatomic.h>
 #include "ucx_trace.h"
 #include "ucx_rma.h"
 #include "ucx_control.h"
+
+// Contexts may be shared only after UCX confirms multi-thread support. Each
+// independent worker retains a reference, including failed-unmap leaks.
+typedef struct {
+    ucp_context_h handle;
+    atomic_size_t references;
+    int tracing, rma;
+} tq_context;
 
 // One serialized I/O owner, possibly with several peer endpoints. It is never
 // progressed or registered from two threads at once. Endpoint channels are
 // independent framing state; their registrations share this one worker/context.
 struct tq_owner {
-    ucp_context_h context;
+    tq_context *context;
     ucp_worker_h worker;
     tq_ucx *channels;
     size_t mapped_regions;
@@ -147,7 +156,7 @@ int tq_ucx_region_map(tq_ucx *channel, void *address, size_t length, tq_region *
     params.address = address;
     params.length = length;
     params.memory_type = UCS_MEMORY_TYPE_HOST;
-    ucs_status_t status = ucp_mem_map(channel->owner->context, &params, &mapped->memh);
+    ucs_status_t status = ucp_mem_map(channel->owner->context->handle, &params, &mapped->memh);
     if (status != UCS_OK) { free(mapped); return status; }
     mapped->owner = channel->owner; mapped->address = address; mapped->length = length;
     ++channel->owner->mapped_regions;
@@ -158,7 +167,7 @@ int tq_ucx_region_map(tq_ucx *channel, void *address, size_t length, tq_region *
 
 int tq_ucx_region_unmap(tq_ucx *channel, tq_region *region) {
     if (!region || region->owner != channel->owner) return UCS_ERR_INVALID_PARAM;
-    ucs_status_t status = ucp_mem_unmap(channel->owner->context, region->memh);
+    ucs_status_t status = ucp_mem_unmap(channel->owner->context->handle, region->memh);
     if (status == UCS_OK) { --channel->owner->mapped_regions; free(region); }
     return status;
 }
@@ -324,16 +333,19 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
     return status;
 }
 
-static tq_ucx *open_features(const char **error, int tracing, int rma) {
-    tq_ucx *channel = calloc(1, sizeof(*channel));
-    if (!channel) { *error = "UCX allocation failed"; return NULL; }
-    channel->owner = calloc(1, sizeof(*channel->owner));
-    if (!channel->owner) { free(channel); *error = "UCX owner allocation failed"; return NULL; }
-    channel->owner->channels = channel;
-    channel->owner->next_tag = 0x5452;
-    channel->receive_tag = channel->send_tag = 0x5451;
-    channel->tracing = tracing;
-    channel->rma = rma;
+void tq_ucx_context_release(tq_context *context) {
+    if (atomic_fetch_sub_explicit(&context->references, 1, memory_order_acq_rel) == 1) {
+        ucp_cleanup(context->handle);
+        free(context);
+    }
+}
+
+static tq_context *open_context(const char **error, int tracing, int rma, int shared) {
+    tq_context *context = calloc(1, sizeof(*context));
+    if (!context) { *error = "UCX context allocation failed"; return NULL; }
+    atomic_init(&context->references, 1);
+    context->tracing = tracing;
+    context->rma = rma;
     ucp_config_t *config;
     ucs_status_t status = ucp_config_read(NULL, NULL, &config);
     if (status != UCS_OK) goto fail;
@@ -342,28 +354,70 @@ static tq_ucx *open_features(const char **error, int tracing, int rma) {
     if (status != UCS_OK) { ucp_config_release(config); goto fail; }
     ucp_params_t params;
     memset(&params, 0, sizeof(params));
-    params.field_mask = UCP_PARAM_FIELD_FEATURES;
+    params.field_mask = UCP_PARAM_FIELD_FEATURES | UCP_PARAM_FIELD_MT_WORKERS_SHARED;
     params.features = UCP_FEATURE_TAG | (rma ? UCP_FEATURE_RMA : 0);
+    params.mt_workers_shared = shared;
     if (tracing) {
         params.field_mask |= UCP_PARAM_FIELD_REQUEST_SIZE | UCP_PARAM_FIELD_REQUEST_INIT;
         params.request_size = sizeof(completion);
         params.request_init = request_init;
     }
-    status = ucp_init(&params, config, &channel->owner->context);
+    status = ucp_init(&params, config, &context->handle);
     ucp_config_release(config);
     if (status != UCS_OK) goto fail;
+    if (shared) {
+        ucp_context_attr_t attr;
+        memset(&attr, 0, sizeof(attr));
+        attr.field_mask = UCP_ATTR_FIELD_THREAD_MODE;
+        status = ucp_context_query(context->handle, &attr);
+        if (status != UCS_OK) { ucp_cleanup(context->handle); goto fail; }
+        if (attr.thread_mode != UCS_THREAD_MODE_MULTI) {
+            // Unsupported sharing is not a backend failure. The caller falls
+            // back to an independent context for each serialized owner.
+            tq_ucx_context_release(context);
+            *error = NULL;
+            return NULL;
+        }
+    }
+    return context;
+fail:
+    *error = ucs_status_string(status);
+    free(context);
+    return NULL;
+}
+
+tq_ucx *tq_ucx_open_shared(tq_context *context, const char **error) {
+    tq_ucx *channel = calloc(1, sizeof(*channel));
+    if (!channel) { *error = "UCX allocation failed"; return NULL; }
+    channel->owner = calloc(1, sizeof(*channel->owner));
+    if (!channel->owner) { free(channel); *error = "UCX owner allocation failed"; return NULL; }
+    channel->owner->channels = channel;
+    channel->owner->context = context;
+    channel->owner->next_tag = 0x5452;
+    channel->receive_tag = channel->send_tag = 0x5451;
+    channel->tracing = context->tracing;
+    channel->rma = context->rma;
     ucp_worker_params_t worker;
     memset(&worker, 0, sizeof(worker));
     worker.field_mask = UCP_WORKER_PARAM_FIELD_THREAD_MODE;
     worker.thread_mode = UCS_THREAD_MODE_SERIALIZED;
-    status = ucp_worker_create(channel->owner->context, &worker, &channel->owner->worker);
-    if (status == UCS_OK) return channel;
-    ucp_cleanup(channel->owner->context);
-fail:
+    ucs_status_t status = ucp_worker_create(context->handle, &worker, &channel->owner->worker);
+    if (status == UCS_OK) {
+        atomic_fetch_add_explicit(&context->references, 1, memory_order_relaxed);
+        return channel;
+    }
     *error = ucs_status_string(status);
     free(channel->owner);
     free(channel);
     return NULL;
+}
+
+static tq_ucx *open_features(const char **error, int tracing, int rma) {
+    tq_context *context = open_context(error, tracing, rma, 0);
+    if (!context) return NULL;
+    tq_ucx *channel = tq_ucx_open_shared(context, error);
+    tq_ucx_context_release(context);
+    return channel;
 }
 
 // Same serialized owner only. The caller retains every channel, registration
@@ -407,6 +461,16 @@ int tq_ucx_rma_supported(void) {
     return 0;
 #endif
 }
+
+tq_context *tq_ucx_shared_context_open(const char **error, int tracing) {
+    if (!tq_ucx_rma_supported()) {
+        *error = "direct RMA requires UCX >= 1.23 with peer-error GET support";
+        return NULL;
+    }
+    return open_context(error, tracing, 1, 1);
+}
+
+const void *tq_ucx_context_identity(tq_ucx *channel) { return channel->owner->context; }
 
 tq_ucx *tq_ucx_open_rma(const char **error, int tracing) {
     if (!tq_ucx_rma_supported()) {
@@ -690,7 +754,7 @@ void tq_ucx_close(tq_ucx *channel) {
     ucp_worker_destroy(owner->worker);
     // Unmap failure retains both allocation and registration context. Normal
     // owners release only after their last endpoint channel has gone away.
-    if (!owner->mapped_regions) { ucp_cleanup(owner->context); free(owner); }
+    if (!owner->mapped_regions) { tq_ucx_context_release(owner->context); free(owner); }
 }
 
 // Direct host reads. These synchronous primitives do not own the source lease
@@ -707,7 +771,7 @@ int tq_ucx_region_pack(tq_ucx *channel, tq_region *region, void **key, size_t *l
     *key = NULL; *length = 0;
     if (!channel || !region || region->owner != channel->owner) return UCS_ERR_INVALID_PARAM;
     if (!channel->rma) return UCS_ERR_UNSUPPORTED;
-    return ucp_rkey_pack(channel->owner->context, region->memh, key, length);
+    return ucp_rkey_pack(channel->owner->context->handle, region->memh, key, length);
 }
 
 void tq_ucx_key_release(void *key) { if (key) ucp_rkey_buffer_release(key); }

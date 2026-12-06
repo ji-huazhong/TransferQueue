@@ -59,16 +59,32 @@ pub(crate) enum RpcOwner {
     Group(ucx::PeerGroup),
 }
 
+/// A native client shares initialization resources, never endpoint progress.
+#[derive(Default)]
+pub(crate) struct OwnerContext {
+    #[cfg(feature = "ucx")]
+    ucx: ucx::SharedContext,
+}
+
+impl OwnerContext {
+    pub(crate) fn close(&self) {
+        #[cfg(feature = "ucx")]
+        self.ucx.close();
+    }
+}
+
 impl RpcOwner {
     pub fn connect(
         backend: &str,
         endpoints: &[String],
         timeout: Duration,
         bytes: usize,
+        _context: &OwnerContext,
     ) -> Result<Self> {
         #[cfg(feature = "ucx")]
         if backend == "ucx-rma" {
-            return ucx::PeerGroup::connect(endpoints, timeout, bytes).map(Self::Group);
+            return ucx::PeerGroup::connect_with_context(endpoints, timeout, bytes, &_context.ucx)
+                .map(Self::Group);
         }
         if endpoints.len() != 1 {
             return Err("only direct RMA supports a shared peer owner".into());

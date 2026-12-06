@@ -19,7 +19,17 @@ pub(crate) struct PeerGroup {
 }
 
 impl PeerGroup {
+    #[cfg(test)]
     pub fn connect(endpoints: &[String], timeout: Duration, bytes: usize) -> Result<Self> {
+        Self::connect_with_context(endpoints, timeout, bytes, &SharedContext::default())
+    }
+
+    pub fn connect_with_context(
+        endpoints: &[String],
+        timeout: Duration,
+        bytes: usize,
+        context: &SharedContext,
+    ) -> Result<Self> {
         require_rdma_tls()?;
         if endpoints.is_empty() || endpoints.len() > 64 {
             return Err("RMA group requires 1..64 peers".into());
@@ -33,7 +43,7 @@ impl PeerGroup {
             endpoints: endpoints.to_vec(),
             // A native owner handle without an endpoint. All actual peer
             // channels share this worker; no spare network connection exists.
-            channel: Channel::open_mode(true)?,
+            channel: context.open_channel()?,
             timeout,
             target,
             budget,

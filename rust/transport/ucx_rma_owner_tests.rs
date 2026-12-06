@@ -15,7 +15,12 @@ const BUDGET: Budget = Budget {
 // Match the production owner handle; it remains confined to this test thread.
 #[allow(clippy::arc_with_non_send_sync)]
 fn channel() -> Arc<Channel> {
-    let channel = Arc::new(Channel::open_mode(true).unwrap());
+    connect_self(Channel::open_mode(true).unwrap())
+}
+
+#[allow(clippy::arc_with_non_send_sync)]
+fn connect_self(channel: Channel) -> Arc<Channel> {
+    let channel = Arc::new(channel);
     let mut address = std::ptr::null_mut();
     let mut length = 0;
     check(unsafe { tq_ucx_address(channel.as_ptr(), &mut address, &mut length) }).unwrap();
@@ -23,6 +28,63 @@ fn channel() -> Arc<Channel> {
     unsafe { tq_ucx_release_address(channel.as_ptr(), address) };
     check(status).unwrap();
     channel
+}
+
+#[test]
+fn shared_context_survives_concurrent_reads_factory_drop_and_owner_failure() {
+    use std::sync::mpsc;
+    let factory = Arc::new(SharedContext::default());
+    let (ready, received) = mpsc::channel();
+    let (failed, after_failure) = mpsc::channel();
+    let mut after_failure = Some(after_failure);
+    let mut releases = vec![];
+    let mut workers = vec![];
+    for index in 0..2 {
+        let factory = Arc::clone(&factory);
+        let ready = ready.clone();
+        let failed = failed.clone();
+        let after_failure = (index == 1).then(|| after_failure.take().unwrap());
+        let (release, start) = mpsc::channel();
+        releases.push(release);
+        workers.push(std::thread::spawn(move || {
+            let channel = connect_self(factory.open_channel().unwrap());
+            drop(factory);
+            ready.send(channel.context_identity()).unwrap();
+            start.recv_timeout(Duration::from_secs(10)).unwrap();
+            let read = || {
+                let fixture = fixture(&channel);
+                let mut engine =
+                    ReadEngine::new(Arc::clone(&channel), BUDGET, 1, fixture.job.reads.len())
+                        .unwrap();
+                let ticket = unsafe { engine.submit(fixture.job, Duration::from_secs(5)) }.unwrap();
+                while !engine.poll().unwrap() {}
+                finish(
+                    engine.take(&ticket).unwrap(),
+                    &fixture.output,
+                    &fixture.expected,
+                );
+            };
+            read();
+            if let Some(after_failure) = after_failure {
+                after_failure.recv_timeout(Duration::from_secs(10)).unwrap();
+                read();
+            } else {
+                unsafe { tq_ucx_fail(channel.as_ptr()) };
+                drop(channel);
+                failed.send(()).unwrap();
+            }
+        }));
+    }
+    let first = received.recv_timeout(Duration::from_secs(10)).unwrap();
+    let second = received.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(first == second, factory.is_shared());
+    drop(factory);
+    for release in releases {
+        release.send(()).unwrap();
+    }
+    for worker in workers {
+        worker.join().unwrap();
+    }
 }
 
 struct Fixture {
