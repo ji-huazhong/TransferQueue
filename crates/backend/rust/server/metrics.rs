@@ -17,11 +17,19 @@ pub(crate) struct RequestMetrics<'a> {
 
 impl Service {
     pub(crate) fn request_metrics(&self, packet: &ResponsePacket) -> RequestMetrics<'_> {
+        let request: Option<Request> = packet
+            .first()
+            .and_then(|frame| rmp_serde::from_slice(frame).ok());
+        if let Some(request) = &request
+            && let Ok(mut metrics) = self.metrics.lock()
+            && let Some(stats) = metrics.operation(&request.partition, &request.op)
+        {
+            stats.count += 1;
+            stats.samples += request.keys.len() as u64;
+        }
         RequestMetrics {
             service: self,
-            request: packet
-                .first()
-                .and_then(|frame| rmp_serde::from_slice(frame).ok()),
+            request,
             started: Instant::now(),
         }
     }
@@ -35,7 +43,6 @@ impl RequestMetrics<'_> {
             metrics.record(
                 &request.partition,
                 &request.op,
-                request.keys.len(),
                 self.started.elapsed().as_secs_f64(),
                 result.is_err(),
             );
@@ -58,29 +65,27 @@ struct Stats {
 }
 
 impl Metrics {
-    pub(super) fn record(
-        &mut self,
-        partition: &str,
-        operation: &str,
-        samples: usize,
-        seconds: f64,
-        failed: bool,
-    ) {
+    fn operation(&mut self, partition: &str, operation: &str) -> Option<&mut Stats> {
         let name = match operation {
             "put" => "PUT_DATA",
             "update" => "UPDATE_DATA",
             "get" | "get_rows" | "get_rma" | "get_rma_begin" => "GET_DATA",
-            _ => return,
+            _ => return None,
         };
-        let stats = self
-            .0
-            .entry(partition.to_owned())
-            .or_default()
-            .entry(name)
-            .or_default();
-        stats.count += 1;
+        Some(
+            self.0
+                .entry(partition.to_owned())
+                .or_default()
+                .entry(name)
+                .or_default(),
+        )
+    }
+
+    pub(super) fn record(&mut self, partition: &str, operation: &str, seconds: f64, failed: bool) {
+        let Some(stats) = self.operation(partition, operation) else {
+            return;
+        };
         stats.errors += u64::from(failed);
-        stats.samples += samples as u64;
         stats.seconds += seconds;
         stats.buckets[BOUNDS.partition_point(|bound| *bound < seconds)] += 1;
     }
@@ -117,5 +122,34 @@ impl Metrics {
                 ]),
             )
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arrivals_are_visible_before_the_handler_completes() {
+        let service = Service::default();
+        let request = Request {
+            op: "get_rows".into(),
+            partition: "unit".into(),
+            keys: vec!["0".into()],
+            ..Default::default()
+        };
+        let timer =
+            service.request_metrics(&vec![rmp_serde::to_vec_named(&request).unwrap().into()]);
+        {
+            let metrics = service.metrics.lock().unwrap();
+            let stats = &metrics.0["unit"]["GET_DATA"];
+            assert_eq!((stats.count, stats.samples, stats.errors), (1, 1, 0));
+            assert_eq!(stats.buckets.iter().sum::<u64>(), 0);
+        }
+        timer.finish(&Err::<(), _>("parser failed".into()));
+        let metrics = service.metrics.lock().unwrap();
+        let stats = &metrics.0["unit"]["GET_DATA"];
+        assert_eq!((stats.count, stats.errors), (1, 1));
+        assert_eq!(stats.buckets.iter().sum::<u64>(), 1);
     }
 }
