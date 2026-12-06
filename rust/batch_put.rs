@@ -80,11 +80,15 @@ fn slice_rows<T: Clone + PartialEq>(values: &RowValues<T>, rows: &Range<usize>) 
 }
 
 impl PutPlan {
-    pub fn matches_source_rows(&self, column: usize, sizes: &[usize]) -> bool {
+    pub fn matches_source_rows(
+        &self,
+        column: usize,
+        sizes: impl IntoIterator<Item = usize>,
+    ) -> bool {
         self.request
             .fields
             .get(column)
-            .is_some_and(|field| field.sizes.iter().copied().eq(sizes.iter().copied()))
+            .is_some_and(|field| field.sizes.iter().copied().eq(sizes))
     }
     pub fn new(
         keys: Vec<String>,

@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use numpy::{
-    IntoPyArray, PyArray1, PyReadonlyArray1,
-    ndarray::{ArrayView1, ShapeBuilder},
+    IntoPyArray, PyArray1, PyReadonlyArray1, PyReadonlyArray2,
+    ndarray::{ArrayView1, ShapeBuilder, s},
 };
 use pyo3::prelude::*;
 use pyo3::{
@@ -257,6 +257,7 @@ enum InputFrame<'py> {
 #[derive(FromPyObject)]
 enum PutSource<'py> {
     Strings(PyRef<'py, crate::object_column::StringColumn>),
+    Rows(PyReadonlyArray2<'py, u8>),
     Frame(InputFrame<'py>),
 }
 
@@ -264,6 +265,13 @@ impl PutSource<'_> {
     fn len(&self) -> PyResult<usize> {
         match self {
             Self::Strings(column) => Ok(column.total_length()),
+            Self::Rows(array) => {
+                let rows = array.as_array();
+                if !rows.is_empty() && rows.strides()[1] != 1 {
+                    return Err(PyValueError::new_err("put source rows must be contiguous"));
+                }
+                Ok(rows.len())
+            }
             Self::Frame(frame) => Ok(frame.bytes()?.len()),
         }
     }
@@ -471,9 +479,15 @@ impl Client {
                     return Err(PyValueError::new_err("put column byte length mismatch"));
                 }
                 if let PutSource::Strings(column) = frame
-                    && !plan.matches_source_rows(index, column.lengths())
+                    && !plan.matches_source_rows(index, column.lengths().iter().copied())
                 {
                     return Err(PyValueError::new_err("put string row lengths mismatch"));
+                }
+                if let PutSource::Rows(array) = frame {
+                    let (count, width) = array.as_array().dim();
+                    if !plan.matches_source_rows(index, std::iter::repeat_n(width, count)) {
+                        return Err(PyValueError::new_err("put tensor row lengths mismatch"));
+                    }
                 }
             }
         }
@@ -542,6 +556,31 @@ impl Client {
                                     vec![frame.bytes()?.get(range.clone()).ok_or_else(|| {
                                         PyValueError::new_err("put input changed byte length")
                                     })?]
+                                }
+                                (PutSource::Rows(array), None) => {
+                                    let rows = array.as_array();
+                                    if work.rows.end > rows.nrows()
+                                        || work.rows.len().checked_mul(rows.ncols())
+                                            != Some(range.len())
+                                    {
+                                        return Err(PyValueError::new_err(
+                                            "put input changed row layout",
+                                        ));
+                                    }
+                                    let selected = rows.slice_move(s![work.rows.clone(), ..]);
+                                    match selected.to_slice() {
+                                        Some(bytes) => vec![bytes],
+                                        None => selected
+                                            .into_outer_iter()
+                                            .map(|row| {
+                                                row.to_slice().ok_or_else(|| {
+                                                    PyValueError::new_err(
+                                                        "put source rows must be contiguous",
+                                                    )
+                                                })
+                                            })
+                                            .collect::<PyResult<Vec<_>>>()?,
+                                    }
                                 }
                                 _ => unreachable!(),
                             };

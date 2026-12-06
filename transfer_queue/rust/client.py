@@ -98,6 +98,14 @@ def _tensor_view(tensor):
     return tensor.detach().contiguous().reshape(-1).view(torch.uint8).numpy()
 
 
+def _tensor_rows(tensor):
+    # Hash routing leaves gaps between dense rows. Preserve those gaps until
+    # the native chunk has admission, then snapshot only its selected rows.
+    count = tensor.shape[0]
+    width = tensor.numel() // count
+    return tensor.detach().as_strided((count, width), (tensor.stride(0), 1)).view(torch.uint8).numpy()
+
+
 class _DenseColumn(NamedTuple):
     values: np.ndarray
     row_bytes: int
@@ -160,7 +168,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                             layout=dict(format="dense", shape=list(column.shape[1:]), size=row_bytes),
                         )
                     )
-                    columns.append(_tensor_view(column))
+                    columns.append(_tensor_rows(column))
                     continue
                 schema.append(
                     dict(
@@ -171,10 +179,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                         sizes=[row_bytes] * count,
                     )
                 )
-                # Borrow one byte view for the whole contiguous column. Each
-                # chunk only slices it; Rust still owns the per-shard snapshot
-                # before network waits. Keep strided normalization chunk-bound.
-                columns.append(_DenseColumn(_tensor_view(column), row_bytes) if column.is_contiguous() else column)
+                columns.append(_DenseColumn(_tensor_rows(column), row_bytes) if column[0].is_contiguous() else column)
                 continue
             with tracing.stage("python.prepare.nested_metadata"):
                 packed = _packed_jagged(column, count)
@@ -255,7 +260,7 @@ def _encode(columns, start, stop, native=None, *, defer_strings=False):
     payload = []
     for column in columns:
         if isinstance(column, _DenseColumn):
-            payload.append(column.values[start * column.row_bytes : stop * column.row_bytes])
+            payload.append(np.ascontiguousarray(column.values[start:stop]).reshape(-1))
         elif isinstance(column, _VariableColumn):
             payload.append(column.values[column.offsets[start] : column.offsets[stop]])
         elif isinstance(column, _rust._StringColumn):
@@ -586,17 +591,17 @@ class Client:
             if len(tags) != len(keys) or any(type(tag) is not dict for tag in tags):
                 raise ValueError("one metadata dict is required per key")
             tags = [_plain(tag) for tag in tags]
-        # Only inputs already exposing a contiguous host column use the whole
-        # batch entry. Other layouts retain chunk-bounded normalization. Default
-        # ZMQ keeps its existing per-call sequential admission semantics.
+        # Dense rows may have gaps after routing. Native snapshots remain chunk
+        # bounded; default ZMQ retains per-call sequential admission.
         native_batch = (
             self._chunk_budget is not None
             and isinstance(partition_id, str)
             and (
                 fields is None
                 or isinstance(fields, TensorDict)
+                and list(fields.batch_size) == [len(keys)]
                 and all(
-                    isinstance(column, torch.Tensor) and not column.is_nested and column.is_contiguous()
+                    isinstance(column, torch.Tensor) and not column.is_nested and column[0].is_contiguous()
                     for column in fields.values()
                 )
             )

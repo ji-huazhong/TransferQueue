@@ -62,6 +62,54 @@ async def test_native_nested_views_store_only_selected_tensor_values(storage):
     torch.testing.assert_close(owner.get_data(["x"], [0])["x"][0], rows[0])
 
 
+@pytest.mark.parametrize("pipeline_depth", [None, 2])
+@pytest.mark.parametrize("objects", [False, True])
+def test_native_batch_snapshots_strided_rows_with_mixed_columns(pipeline_depth, objects):
+    from tensordict import NonTensorStack
+
+    backing = torch.arange(128, dtype=torch.float32).reshape(16, 8)
+    selected = backing[1::3, 2:6]
+    expected = selected.clone()
+    scalars = torch.arange(16)[1::3]
+    rows = [torch.arange(length, dtype=torch.int64) for length in range(1, 6)]
+    values = [{"index": i} for i in range(5)] if objects else [f"row-{i}" for i in range(5)]
+    batch = TensorDict(
+        {
+            "dense": selected,
+            "scalar": scalars,
+            "ragged": torch.nested.as_nested_tensor(rows, layout=torch.jagged),
+            "object": NonTensorStack(*values),
+        },
+        batch_size=[5],
+    )
+    server = NativeStorageData(8, {"transport": "zmq"})
+    client = Client(server.server.endpoint, chunk_bytes=128, pipeline_depth=pipeline_depth)
+    try:
+        client.kv_batch_put([str(i) for i in range(5)], server.partition, batch)
+        backing.fill_(-1)
+        actual = client.kv_batch_get(["4", "0", "4"], server.partition)
+        torch.testing.assert_close(actual.get("dense"), expected[[4, 0, 4]])
+        torch.testing.assert_close(actual.get("scalar"), scalars[[4, 0, 4]])
+        for got, index in zip(actual.get("ragged").unbind(), [4, 0, 4], strict=True):
+            torch.testing.assert_close(got, rows[index])
+        assert actual.get("object").tolist() == [values[i] for i in [4, 0, 4]]
+    finally:
+        client.close()
+        server.close()
+
+
+def test_dense_row_preparation_borrows_strided_source():
+    import numpy as np
+
+    from transfer_queue.rust.client import _prepare
+
+    source = torch.arange(128, dtype=torch.float32).reshape(16, 8)[1::3, 2:6]
+    _, columns = _prepare(TensorDict({"x": source}, batch_size=[5]), 5, compact=True)
+    assert np.shares_memory(columns[0], source.numpy())
+    assert columns[0].shape == (5, 16)
+    assert columns[0].strides == (96, 1)
+
+
 @pytest.mark.asyncio
 async def test_native_update_uses_catalog_held_flags_and_rolls_back(storage):
     await request(storage, Operation.PUT, [0, 1], {"x": torch.tensor([[10], [20]])})
@@ -179,7 +227,10 @@ def test_shared_service_keeps_capacity_checkpoint_and_metrics_per_unit(storage, 
 
 @pytest.mark.parametrize(
     "transport",
-    ["zmq", pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA"))],
+    [
+        "zmq",
+        pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
+    ],
 )
 def test_native_service_supports_admin_writer_and_reader(transport):
     owner = NativeStorageData(8, {"transport": transport})
