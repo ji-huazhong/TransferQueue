@@ -6252,5 +6252,43 @@
       "system_seconds": 0.236655,
       "minor_faults": 32640
     }
+  ],
+  "put_receive_window_copies": [
+    {
+      "round": 1,
+      "count": 976,
+      "bytes": 8053063680,
+      "union_seconds": 1.474923983,
+      "cpu_seconds": 6.800041832,
+      "system_seconds": 6.454074,
+      "minor_faults": 1966083
+    },
+    {
+      "round": 2,
+      "count": 976,
+      "bytes": 8053063680,
+      "union_seconds": 0.863535959,
+      "cpu_seconds": 4.45799897,
+      "system_seconds": 4.028583,
+      "minor_faults": 1966080
+    },
+    {
+      "round": 3,
+      "count": 976,
+      "bytes": 8053063680,
+      "union_seconds": 0.791316563,
+      "cpu_seconds": 4.511650867,
+      "system_seconds": 4.091936,
+      "minor_faults": 1966080
+    },
+    {
+      "round": 4,
+      "count": 976,
+      "bytes": 8053063680,
+      "union_seconds": 0.781605748,
+      "cpu_seconds": 4.55820463,
+      "system_seconds": 4.140551,
+      "minor_faults": 1966080
+    }
   ]
 }
