@@ -451,10 +451,9 @@ struct PendingWindow {
 }
 
 impl PeerRead {
-    fn advance(
+    fn finish_ready(
         &mut self,
         engine: &mut ReadEngine,
-        operations: usize,
         available: &mut Vec<usize>,
         copies: &CopyExecutor,
     ) -> Result<()> {
@@ -505,6 +504,15 @@ impl PeerRead {
             }
         }
         self.tickets = pending;
+        Ok(())
+    }
+
+    fn advance(
+        &mut self,
+        engine: &mut ReadEngine,
+        operations: usize,
+        available: &mut Vec<usize>,
+    ) -> Result<()> {
         // At most one bounded plan window per owner turn for this peer.
         if self.tickets.len() < PEER_WINDOWS
             && let Some(plan) = &mut self.plan
@@ -738,15 +746,23 @@ fn read_wave(
         })
         .collect::<Result<Vec<_>>>()?;
     let mut active: Vec<PeerRead> = vec![];
+    let mut first_peer = 0;
     let mut engine = ReadEngine::new(Arc::clone(&peers[0].channel), budget, batches, capacity)?;
     let mut total = 0usize;
     let mut span = trace::Span::new("ucx.rma.group_readv", 0);
     let result = (|| -> std::result::Result<Stats, ReadError> {
         loop {
             engine.poll()?;
+            // Return every completed slot before refilling in rotating order;
+            // a large peer must not monopolize both shared receive windows.
             for peer in &mut active {
-                peer.advance(&mut engine, budget.operations, &mut available, copies)?;
+                peer.finish_ready(&mut engine, &mut available, copies)?;
             }
+            for offset in 0..active.len() {
+                let index = (first_peer + offset) % active.len();
+                active[index].advance(&mut engine, budget.operations, &mut available)?;
+            }
+            first_peer = (first_peer + 1) % active.len().max(1);
             let mut ready = None;
             for (index, state) in receiving.iter_mut().enumerate() {
                 if let Some(state) = state
