@@ -899,8 +899,8 @@ mod tests {
     use std::{sync::mpsc, time::Instant};
 
     fn partial_packet(payload: Option<&'static [u8]>, shared: bool, coalesced: bool) {
-        for cached in [false, true] {
-            partial_packet_with_cache(payload, shared, coalesced, cached);
+        for (cached, prefix) in [(false, false), (true, false), (true, true)] {
+            partial_packet_with_cache(payload, shared, coalesced, cached, prefix);
         }
     }
 
@@ -909,6 +909,7 @@ mod tests {
         shared: bool,
         coalesced: bool,
         cached: bool,
+        prefix: bool,
     ) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
@@ -924,6 +925,11 @@ mod tests {
             connection.send_bytes(&layout.counts()).unwrap();
             connection.send_bytes(&layout.encoded_lengths()).unwrap();
             connection.send_bytes(b"one").unwrap();
+            if prefix {
+                connection
+                    .send_bytes(if coalesced { b"good" } else { b"one" })
+                    .unwrap();
+            }
             if let Some(payload) = payload {
                 connection.send_bytes(payload).unwrap();
             }
@@ -1223,6 +1229,59 @@ mod tests {
         for (index, reply) in replies.iter().enumerate() {
             assert_eq!(reply[1].len(), sizes[index]);
             assert!(reply[1].iter().all(|byte| *byte == index as u8 + 11));
+        }
+    }
+
+    #[test]
+    fn cached_receives_preserve_ragged_payloads_with_one_or_two_slots() {
+        let frame_bytes = 64 * 1024;
+        let lengths = [3, frame_bytes, 0, 17, frame_bytes - 1, 1, frame_bytes];
+        for slots in [1, 2] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+            let server = thread::spawn(move || {
+                let (socket, _) = listener.accept().unwrap();
+                let mut connection =
+                    Connection::handshake(socket, Duration::from_secs(5), true).unwrap();
+                let layout = Layout::new(lengths.to_vec(), lengths.to_vec()).unwrap();
+                for round in 0..3 {
+                    connection.send_bytes(&layout.counts()).unwrap();
+                    connection.send_bytes(&layout.encoded_lengths()).unwrap();
+                    for (index, &length) in lengths.iter().enumerate() {
+                        connection
+                            .send_bytes(&vec![(round * 10 + index) as u8; length])
+                            .unwrap();
+                    }
+                }
+                let mut ack = [0];
+                check(connection.receive_bytes(&mut ack, Duration::from_secs(5))).unwrap();
+                assert_eq!(ack, [91]);
+            });
+            let mut connection = Connection::connect(&endpoint, Duration::from_secs(5)).unwrap();
+            let cache = Arc::new(BufferPool::new("test.pool", slots * frame_bytes));
+            connection.payload_cache = Some(Arc::clone(&cache));
+            let mut retained = Vec::new();
+            for _ in 0..3 {
+                retained.push(
+                    connection
+                        .receive_shared(Duration::from_secs(5))
+                        .unwrap()
+                        .unwrap(),
+                );
+                let window = connection.payload_window.as_ref().unwrap();
+                assert!(window.region.send_buffer(0..slots * frame_bytes).is_ok());
+                assert!(cache.reserve(1).is_none());
+            }
+            connection.send_bytes(&[91]).unwrap();
+            drop(connection);
+            assert!(cache.reserve(slots * frame_bytes).is_some());
+            server.join().unwrap();
+            for (round, packet) in retained.iter().enumerate() {
+                for (index, frame) in packet.iter().enumerate() {
+                    assert_eq!(frame.len(), lengths[index]);
+                    assert!(frame.iter().all(|&byte| byte == (round * 10 + index) as u8));
+                }
+            }
         }
     }
 }

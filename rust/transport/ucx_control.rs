@@ -19,12 +19,14 @@ unsafe extern "C" {
         channel: *mut c_void,
         data: *mut c_void,
         length: usize,
+        region: *mut c_void,
         timeout: f64,
         frame: *mut FrameTrace,
         progress: *mut ProgressTrace,
         operation: *mut *mut c_void,
     ) -> c_int;
     fn tq_ucx_receive_poll(operation: *mut c_void) -> c_int;
+    fn tq_ucx_receive_wait(operation: *mut c_void) -> c_int;
     fn tq_ucx_receive_destroy(operation: *mut c_void) -> c_int;
 }
 
@@ -75,29 +77,37 @@ impl Message {
     }
 }
 
-struct FrameReceive {
+// All owners must drain before releasing or accessing the borrowed receive
+// storage. Control frames own it; payload windows hold it through the call.
+pub(super) struct ReceiveOperation {
     native: Option<NonNull<c_void>>,
     _channel: Arc<Channel>,
-    bytes: Box<[u8]>,
     // Native code borrows both the Vec backing store and inline progress field.
     // Boxing keeps the latter stable as the surrounding state machine moves.
     diagnostic: Box<TransferTrace>,
     context: trace::Context,
     status: c_int,
+    length: usize,
+    index: usize,
+    payload: bool,
 }
-impl FrameReceive {
-    fn new(channel: Arc<Channel>, bytes: usize, remaining: Duration) -> Result<Self> {
-        let mut data = Vec::new();
-        data.try_reserve_exact(bytes).map_err(|e| e.to_string())?;
-        data.resize(bytes, 0);
-        let mut data = data.into_boxed_slice();
+impl ReceiveOperation {
+    /// The writable buffer and optional registration must remain live and
+    /// exclusively borrowed until this operation is drained or dropped.
+    pub(super) unsafe fn new(
+        channel: Arc<Channel>,
+        buffer: &Buffer,
+        remaining: Duration,
+        index: usize,
+    ) -> Result<Self> {
         let mut diagnostic = Box::new(TransferTrace::new(1));
         let mut native = std::ptr::null_mut();
         let status = unsafe {
             tq_ucx_receive_begin(
                 channel.as_ptr(),
-                data.as_mut_ptr().cast(),
-                data.len(),
+                buffer.data,
+                buffer.length,
+                buffer.region,
                 remaining.as_secs_f64(),
                 diagnostic.frames_ptr(),
                 diagnostic.progress_ptr(),
@@ -105,19 +115,27 @@ impl FrameReceive {
             )
         };
         if status != 0 {
-            diagnostic.emit(true, None, [bytes], status);
+            diagnostic.emit_at(
+                true,
+                (!buffer.region.is_null()).then_some(0),
+                [buffer.length],
+                status,
+                index,
+            );
             return Err(check(status).unwrap_err());
         }
         Ok(Self {
-            native: Some(NonNull::new(native).ok_or("empty control receive")?),
+            native: Some(NonNull::new(native).ok_or("empty receive operation")?),
             _channel: channel,
-            bytes: data,
             diagnostic,
             context: trace::context(),
             status: IN_PROGRESS,
+            length: buffer.length,
+            index,
+            payload: !buffer.region.is_null(),
         })
     }
-    fn poll(&mut self) -> Result<bool> {
+    pub(super) fn poll(&mut self) -> Result<bool> {
         self.status = unsafe { tq_ucx_receive_poll(self.native.unwrap().as_ptr()) };
         if self.status == IN_PROGRESS {
             Ok(false)
@@ -128,25 +146,59 @@ impl FrameReceive {
     fn release(&mut self) -> Result<()> {
         if let Some(native) = self.native.take() {
             // May block during exceptional drain. The buffer, channel and trace
-            // are still owned, including when destruction follows a Rust error.
+            // remain live, including when destruction follows a Rust error.
             self.status = unsafe { tq_ucx_receive_destroy(native.as_ptr()) };
             let _context = trace::enter(self.context);
-            self.diagnostic
-                .emit(true, None, [self.bytes.len()], self.status);
+            self.diagnostic.emit_at(
+                true,
+                self.payload.then_some(0),
+                [self.length],
+                self.status,
+                self.index,
+            );
         }
         check(self.status)
     }
-    fn take(mut self) -> Result<Box<[u8]>> {
-        if self.status != 0 {
-            return Err("control receive is not complete".into());
-        }
-        self.release()?;
-        Ok(std::mem::take(&mut self.bytes))
+    pub(super) fn wait(mut self) -> Result<()> {
+        self.status = unsafe { tq_ucx_receive_wait(self.native.unwrap().as_ptr()) };
+        self.release()
     }
 }
-impl Drop for FrameReceive {
+impl Drop for ReceiveOperation {
     fn drop(&mut self) {
         let _ = self.release();
+    }
+}
+
+struct FrameReceive {
+    // Field order drains native DMA before releasing its backing allocation.
+    operation: ReceiveOperation,
+    bytes: Box<[u8]>,
+}
+impl FrameReceive {
+    fn new(channel: Arc<Channel>, bytes: usize, remaining: Duration) -> Result<Self> {
+        let mut data = Vec::new();
+        data.try_reserve_exact(bytes).map_err(|e| e.to_string())?;
+        data.resize(bytes, 0);
+        let mut bytes = data.into_boxed_slice();
+        let buffer = Buffer {
+            data: bytes.as_mut_ptr().cast(),
+            length: bytes.len(),
+            region: std::ptr::null_mut(),
+        };
+        // SAFETY: the allocation moves into this owner and outlives operation.
+        let operation = unsafe { ReceiveOperation::new(channel, &buffer, remaining, 0)? };
+        Ok(Self { operation, bytes })
+    }
+    fn poll(&mut self) -> Result<bool> {
+        self.operation.poll()
+    }
+    fn take(mut self) -> Result<Box<[u8]>> {
+        if self.operation.status != 0 {
+            return Err("control receive is not complete".into());
+        }
+        self.operation.release()?;
+        Ok(std::mem::take(&mut self.bytes))
     }
 }
 

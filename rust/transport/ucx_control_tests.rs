@@ -186,6 +186,45 @@ fn dropping_between_frames_or_during_body_drains_before_returning_credit() {
 }
 
 #[test]
+fn registered_receive_drains_on_unwind_and_keeps_its_original_deadline() {
+    for unwind in [false, true] {
+        let channels = channels();
+        let mut region = registered::RegisteredRegion::owned(
+            Arc::clone(&channels[0]),
+            Arc::new(vec![7; 4096]),
+            0..4096,
+        )
+        .unwrap();
+        let buffer = region.send_buffer(0..4096).unwrap();
+        // SAFETY: the registered allocation outlives the entire operation.
+        let pending = unsafe {
+            ReceiveOperation::new(
+                Arc::clone(&channels[0]),
+                &buffer,
+                Duration::from_millis(20),
+                1,
+            )
+        }
+        .unwrap();
+        if unwind {
+            assert!(
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                    let _pending = pending;
+                    panic!("abandoned receive");
+                }))
+                .is_err()
+            );
+        } else {
+            thread::sleep(Duration::from_millis(40));
+            assert!(pending.wait().is_err());
+        }
+        region.bytes_mut().unwrap().fill(91);
+        region.unmap().unwrap();
+        assert!(region.shared_bytes().iter().all(|&byte| byte == 91));
+    }
+}
+
+#[test]
 fn one_deadline_covers_framing_body_and_credit_wait() {
     for body_posted in [false, true] {
         let channels = channels();

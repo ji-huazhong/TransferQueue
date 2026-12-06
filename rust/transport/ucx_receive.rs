@@ -13,6 +13,7 @@ pub(super) struct CachedWindow {
     pub(super) region: registered::RegisteredRegion<'static>,
     reservation: Option<crate::buffers::CacheReservation>,
     length: usize,
+    slots: usize,
 }
 
 impl CachedWindow {
@@ -21,14 +22,18 @@ impl CachedWindow {
         pool: &Arc<BufferPool>,
         length: usize,
     ) -> Result<Option<Self>> {
-        let Some(reservation) = pool.reserve(length) else {
+        let Some((slots, size, reservation)) = [2usize, 1].into_iter().find_map(|slots| {
+            let size = length.checked_mul(slots)?;
+            Some((slots, size, pool.reserve(size)?))
+        }) else {
             return Ok(None);
         };
-        let bytes = Arc::new(vec![0; length]);
+        let bytes = Arc::new(vec![0; size]);
         Ok(Some(Self {
-            region: registered::RegisteredRegion::owned(Arc::clone(channel), bytes, 0..length)?,
+            region: registered::RegisteredRegion::owned(Arc::clone(channel), bytes, 0..size)?,
             reservation: Some(reservation),
             length,
+            slots,
         }))
     }
 
@@ -43,7 +48,7 @@ impl CachedWindow {
 
     pub(super) fn receive(
         &mut self,
-        channel: &Channel,
+        channel: &Arc<Channel>,
         lengths: &[usize],
         timeout: Duration,
     ) -> Result<(Vec<u8>, Arc<Vec<u8>>)> {
@@ -64,35 +69,43 @@ impl CachedWindow {
         let deadline = Instant::now()
             .checked_add(timeout)
             .ok_or("receive deadline overflow")?;
-        for (index, &length) in lengths.iter().enumerate() {
-            let buffer = if index == 0 {
-                Buffer {
-                    data: header.as_mut_ptr().cast(),
-                    length,
-                    region: std::ptr::null_mut(),
-                }
-            } else {
-                self.region.bytes_mut()?;
-                self.region.send_buffer(0..length)?
-            };
+        self.region.bytes_mut()?;
+        let mut buffers = vec![Buffer {
+            data: header.as_mut_ptr().cast(),
+            length: header_size,
+            region: std::ptr::null_mut(),
+        }];
+        for (index, &length) in payload.iter().enumerate() {
+            let start = (index % self.slots) * self.length;
+            buffers.push(self.region.send_buffer(start..start + length)?);
+        }
+        let post = |index: usize| -> Result<control_receive::ReceiveOperation> {
             let remaining = deadline
                 .checked_duration_since(Instant::now())
                 .filter(|time| !time.is_zero())
                 .ok_or("UCX receive window timeout")?;
-            let mut diagnostic = TransferTrace::new(1);
-            let status = unsafe {
-                tq_ucx_recvv(
-                    channel.as_ptr(),
-                    &buffer,
-                    1,
-                    remaining.as_secs_f64(),
-                    diagnostic.frames_ptr(),
-                    diagnostic.progress_ptr(),
+            // SAFETY: header and registered slots outlive every operation. Only
+            // the next, disjoint slot is posted while copying a completed slot.
+            let mut operation = unsafe {
+                control_receive::ReceiveOperation::new(
+                    Arc::clone(channel),
+                    &buffers[index],
+                    remaining,
+                    index,
                 )
-            };
-            diagnostic.emit_at(true, (index > 0).then_some(0), [length], status, index);
-            check(status)?;
+            }?;
+            operation.poll()?;
+            Ok(operation)
+        };
+        let mut pending = Some(post(0)?);
+        for (index, buffer) in buffers.iter().enumerate() {
+            pending.take().unwrap().wait()?;
+            let has_next = index + 1 < buffers.len();
+            if has_next && (index == 0 || self.slots > 1) {
+                pending = Some(post(index + 1)?);
+            }
             if index > 0 {
+                let length = buffer.length;
                 let copying = trace::Span::new("ucx.receive_window_copy", length as u64);
                 // SAFETY: this receive completed exactly and drained. Its slot
                 // is exclusively held until copying to the private slab ends.
@@ -104,6 +117,11 @@ impl CachedWindow {
                 }
                 offset += length;
                 copying.finish(0);
+            }
+            // Small cache budgets retain the one-slot path without borrowing
+            // extra memory or reusing a slot whose bytes are still being copied.
+            if has_next && pending.is_none() {
+                pending = Some(post(index + 1)?);
             }
         }
         // No payload bytes become readable after a short/failed receive.

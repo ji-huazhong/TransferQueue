@@ -607,11 +607,11 @@ struct tq_ucx_receive {
     ucs_status_t status;
 };
 
-// The caller has observed a terminal request. Reuse the synchronous receiver's
-// exact-length check and trace/request cleanup without entering its wait loop.
-static void finish_receive(tq_ucx_receive *operation) {
+// Both polling and blocking reception use the same exact-length validation
+// and native request cleanup; terminal polls pass a zero wait budget.
+static void finish_receive(tq_ucx_receive *operation, double timeout) {
     size_t received = 0;
-    operation->status = wait_request(operation->channel, operation->request, 0,
+    operation->status = wait_request(operation->channel, operation->request, timeout,
                                      &received, operation->frame);
     operation->request = NULL;
     if (operation->status == UCS_OK && received != operation->length)
@@ -624,11 +624,11 @@ static void abort_receive(tq_ucx_receive *operation, ucs_status_t error) {
     cancel_request(operation->channel, operation->request);
     while (request_status(operation->request) == UCS_INPROGRESS)
         progress(operation->channel);
-    finish_receive(operation);
+    finish_receive(operation, 0);
     operation->status = error;
 }
 
-int tq_ucx_receive_begin(tq_ucx *channel, void *data, size_t length, double timeout,
+int tq_ucx_receive_begin(tq_ucx *channel, void *data, size_t length, const tq_region *region, double timeout,
                          tq_ucx_frame *frame, tq_ucx_progress *observation,
                          tq_ucx_receive **output) {
     if (!output) return UCS_ERR_INVALID_PARAM;
@@ -644,7 +644,7 @@ int tq_ucx_receive_begin(tq_ucx *channel, void *data, size_t length, double time
     operation->deadline = now() + timeout; operation->frame = frame;
     operation->observation = observation; operation->status = UCS_INPROGRESS;
     if (observation) { memset(observation, 0, sizeof(*observation)); observation->start = now_ns(); }
-    operation->request = post(channel, data, length, 1, NULL, frame);
+    operation->request = post(channel, data, length, 1, region, frame);
     if (UCS_PTR_IS_ERR(operation->request)) {
         int status = UCS_PTR_STATUS(operation->request);
         free(operation); return status;
@@ -667,15 +667,33 @@ int tq_ucx_receive_poll(tq_ucx_receive *operation) {
     channel->progress = operation->observation;
     ucs_status_t error = channel->owner->error != UCS_OK ? channel->owner->error : channel->error;
     if (error != UCS_OK) abort_receive(operation, error);
-    else if (request_status(operation->request) != UCS_INPROGRESS) finish_receive(operation);
+    else if (request_status(operation->request) != UCS_INPROGRESS) finish_receive(operation, 0);
     else if (now() >= operation->deadline) abort_receive(operation, UCS_ERR_TIMED_OUT);
     else {
         progress(channel);
         error = channel->owner->error != UCS_OK ? channel->owner->error : channel->error;
         if (error != UCS_OK) abort_receive(operation, error);
-        else if (request_status(operation->request) != UCS_INPROGRESS) finish_receive(operation);
+        else if (request_status(operation->request) != UCS_INPROGRESS) finish_receive(operation, 0);
     }
     if (operation->status != UCS_INPROGRESS && operation->observation) {
+        tq_ucx_progress *p = operation->observation;
+        p->end = now_ns();
+        outside_progress(p, p->calls ? p->last_return : p->start, p->end, p->calls ? 2 : 0);
+    }
+    channel->progress = previous;
+    return operation->status;
+}
+
+int tq_ucx_receive_wait(tq_ucx_receive *operation) {
+    if (!operation) return UCS_ERR_INVALID_PARAM;
+    if (operation->status != UCS_INPROGRESS) return operation->status;
+    tq_ucx *channel = operation->channel;
+    tq_ucx_progress *previous = channel->progress;
+    channel->progress = operation->observation;
+    ucs_status_t error = channel->owner->error != UCS_OK ? channel->owner->error : channel->error;
+    if (error != UCS_OK) abort_receive(operation, error);
+    else finish_receive(operation, operation->deadline - now());
+    if (operation->observation) {
         tq_ucx_progress *p = operation->observation;
         p->end = now_ns();
         outside_progress(p, p->calls ? p->last_return : p->start, p->end, p->calls ? 2 : 0);
