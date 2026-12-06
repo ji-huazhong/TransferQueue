@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
+import os
+
 import pytest
 import torch
+from tensordict import TensorDict
 
 from transfer_queue.storage.payload_transfer import Operation, RequestHeader, TransferError
 
 pytest.importorskip("transfer_queue._rust")
 
+from transfer_queue.rust.client import Client
 from transfer_queue.rust.storage import NativePayloadTransfer, NativeStorageData
 
 
@@ -155,3 +159,27 @@ def test_shared_service_keeps_capacity_checkpoint_and_metrics_per_unit(storage, 
     finally:
         transfer.shutdown()
         second.close()
+
+
+@pytest.mark.parametrize(
+    "transport",
+    ["zmq", pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA"))],
+)
+def test_native_service_supports_admin_writer_and_reader(transport):
+    owner = NativeStorageData(8, {"transport": transport})
+    clients = []
+    try:
+        # Keep both client pools open alongside the owner's administrative connection.
+        for _ in range(2):
+            clients.append(Client(owner.server.endpoint, backend=transport, concurrency=8, connection_mode="ready"))
+        writer, reader = clients
+        batch = TensorDict({"x": torch.arange(6).reshape(2, 3)}, batch_size=[2])
+        writer.kv_batch_put(["0", "1"], owner.partition, batch)
+        assert torch.equal(reader.kv_batch_get(["1", "0"], owner.partition)["x"], batch["x"].flip(0))
+        assert owner.active_key_count == 2
+        owner.clear([0, 1])
+        assert reader.kv_list(owner.partition) == {owner.partition: {}}
+    finally:
+        for client in clients:
+            client.close()
+        owner.close()

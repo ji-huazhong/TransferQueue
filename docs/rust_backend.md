@@ -64,6 +64,12 @@ Run `cargo test --locked` and `python -m pytest -q tests/test_rust_native.py`
 to check the native build. Integration acceptance additionally requires the
 queue API, sampler, checkpoint and transport tests on the selected backend.
 
+`backend.SimpleStorage.native_workers` defaults to 64. It sets native ZMQ
+worker threads or UCX connection slots per storage node. Each client can hold
+eight UCX connections, and storage administration holds one more; size this
+limit for all concurrent clients. On an RDMA host, run
+`TQ_TEST_UCX=1 python -m pytest -q tests/test_rust_storage.py` to check this topology.
+
 Current limits inherited from the native data plane:
 
 - Host memory only; application tensors are copied to CPU before native transfer.

@@ -34,7 +34,7 @@ def _server(config):
     backend = config.get("transport", "zmq")
     ip = get_node_ip_address()
     address = f"tcp://{ip}:*" if backend == "zmq" else f"ucx://{ip}:0"
-    return _rust.Server(backend, address)
+    return _rust.Server(backend, address, workers=config.get("native_workers", 64))
 
 
 @ray.remote(num_cpus=1)
