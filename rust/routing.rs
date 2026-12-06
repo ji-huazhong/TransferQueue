@@ -772,6 +772,7 @@ impl Client {
         lease: Option<&ReadLease>,
     ) -> std::result::Result<PreparedRead, crate::output::ReadError> {
         self.check_process()?;
+        grant.reclaim_with(&self.copies);
         let mut request = request.clone();
         if let Some(lease) = lease {
             if lease.released.load(Ordering::Acquire) {

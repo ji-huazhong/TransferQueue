@@ -180,6 +180,55 @@ impl CopyExecutor {
         self.limit
     }
 
+    /// Reclaim owned interior pages before the allocator releases the address.
+    /// The existing pool joins every discard here; no work or memory is deferred.
+    pub(crate) fn discard_pages(&self, bytes: &mut [MaybeUninit<u8>]) {
+        #[cfg(target_os = "linux")]
+        {
+            // Amortize pool handoff and VM syscalls over large allocations.
+            if bytes.len() < 1024 * 1024 || self.pid != std::process::id() {
+                return;
+            }
+            let Some(pool) = self.pool.get() else {
+                return;
+            };
+            let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+            if page <= 0 {
+                return;
+            }
+            let page = page as usize;
+            let edge = (page - bytes.as_ptr() as usize % page) % page;
+            let length = bytes.len().saturating_sub(edge) / page * page;
+            if length == 0 {
+                return;
+            }
+            let width = (length / page).div_ceil(self.limit) * page;
+            let span = trace::Span::new("output.discard_pages", length as u64);
+            let context = trace::context();
+            let failures: usize = pool.install(|| {
+                bytes[edge..edge + length]
+                    .par_chunks_mut(width)
+                    .map(|part| {
+                        let _context = trace::enter(context);
+                        let worker = trace::Span::new("output.discard_worker", part.len() as u64);
+                        // SAFETY: these whole pages lie inside an exclusively owned
+                        // allocation with no live DMA, registration owners or user aliases.
+                        // Edge pages may contain allocator metadata and remain untouched.
+                        let status = unsafe {
+                            libc::madvise(part.as_mut_ptr().cast(), part.len(), libc::MADV_DONTNEED)
+                        };
+                        worker.finish(status);
+                        usize::from(status != 0)
+                    })
+                    .sum()
+            });
+            // A failed hint is harmless: the normal allocator release follows.
+            span.finish(i32::from(failures != 0));
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = bytes;
+    }
+
     /// Scatter a completed, immutable receive window into exclusive output
     /// slices. Reuse the byte-balanced planner, independently of wire size.
     /// Only slice metadata is allocated; all nested work finishes before the
@@ -429,6 +478,31 @@ pub(crate) mod kernels {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn discards_only_exclusive_interior_pages_and_joins_before_returning() {
+        let copies = CopyExecutor::new(3).unwrap();
+        copies.run(|| ()).unwrap();
+        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+        let mut bytes = vec![MaybeUninit::new(91u8); 4 * 1024 * 1024 + 2 * page];
+        let first = page + 7;
+        let last = bytes.len() - page - 5;
+        let address = bytes.as_ptr() as usize;
+        let start = first + (page - (address + first) % page) % page;
+        let end = last - (address + last) % page;
+        copies.discard_pages(&mut bytes[first..last]);
+        for (index, byte) in bytes.into_iter().enumerate() {
+            // Private anonymous pages become zero; only their bytes may change.
+            assert_eq!(
+                unsafe { byte.assume_init() },
+                if (start..end).contains(&index) { 0 } else { 91 }
+            );
+        }
+        let mut small = [MaybeUninit::new(17u8); 64];
+        copies.discard_pages(&mut small);
+        assert!(small.iter().all(|byte| unsafe { byte.assume_init() } == 17));
+    }
 
     #[test]
     fn logical_ranges_cross_empty_pieces_and_preserve_repeated_order() {

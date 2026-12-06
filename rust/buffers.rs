@@ -146,7 +146,7 @@ impl Idle {
 pub struct BufferPool {
     pid: u32,
     idle: Mutex<Idle>,
-    max_bytes: usize,
+    pub(crate) max_bytes: usize,
     trace_stage: &'static str,
 }
 
