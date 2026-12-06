@@ -17,6 +17,39 @@ use std::{
 // Keep spare work for Rayon stealing as overlapping copy calls come and go.
 const TASKS_PER_WORKER: usize = 4;
 
+/// Copy into a private output whose pages may still need backing. On Linux,
+/// the kernel can fault and copy pages in one call; denied or partial calls
+/// fall back to the ordinary complete copy before any bytes are published.
+pub(crate) fn copy_cold(source: &[u8], target: &mut [MaybeUninit<u8>]) {
+    assert_eq!(source.len(), target.len());
+    #[cfg(target_os = "linux")]
+    if source.len() >= 64 * 1024 {
+        let source_iov = libc::iovec {
+            iov_base: source.as_ptr().cast_mut().cast(),
+            iov_len: source.len(),
+        };
+        let target_iov = libc::iovec {
+            iov_base: target.as_mut_ptr().cast(),
+            iov_len: target.len(),
+        };
+        let span = trace::Span::new("copy.page_copy", source.len() as u64);
+        // SAFETY: only this process is addressed. Both disjoint slices remain
+        // live throughout the synchronous syscall; target is exclusively owned.
+        let copied =
+            unsafe { libc::process_vm_writev(libc::getpid(), &source_iov, 1, &target_iov, 1, 0) };
+        let complete = copied >= 0 && copied as usize == source.len();
+        span.finish(i32::from(!complete)); // 1 means ordinary-copy fallback.
+        if complete {
+            return;
+        }
+    }
+    // SAFETY: equal disjoint slices; partial kernel writes are private and may
+    // be overwritten. No typed initialized output exists until the caller joins.
+    unsafe {
+        std::ptr::copy_nonoverlapping(source.as_ptr(), target.as_mut_ptr().cast(), source.len())
+    };
+}
+
 struct CopyActivity<'a>(&'a AtomicUsize);
 
 impl<'a> CopyActivity<'a> {
@@ -45,6 +78,7 @@ pub struct CopyPlan<'a> {
     pieces: Vec<&'a [u8]>,
     offsets: Vec<usize>,
     context: trace::Context,
+    cold_output: bool,
     #[cfg(all(test, target_arch = "aarch64"))]
     pub(crate) kernel: kernels::Kernel,
 }
@@ -65,6 +99,7 @@ impl<'a> CopyPlan<'a> {
             pieces,
             offsets,
             context: trace::context(),
+            cold_output: false,
             #[cfg(all(test, target_arch = "aarch64"))]
             kernel: kernels::Kernel::Standard,
         })
@@ -124,6 +159,12 @@ impl<'a> CopyPlan<'a> {
             let amount = (self.pieces[row].len() - source_offset).min(destination.len() - copied);
             let source = &self.pieces[row][source_offset..source_offset + amount];
             let target = &mut destination[copied..copied + amount];
+            if self.cold_output {
+                copy_cold(source, target);
+                copied += amount;
+                row += 1;
+                continue;
+            }
             #[cfg(all(test, target_arch = "aarch64"))]
             if self.kernel != kernels::Kernel::Standard {
                 kernels::copy(source, target, self.kernel);
@@ -253,7 +294,9 @@ impl CopyExecutor {
             .map(|out| {
                 let start = offset;
                 offset += out.len();
-                CopyPlan::new(vec![&source[start..offset]])
+                let mut plan = CopyPlan::new(vec![&source[start..offset]])?;
+                plan.cold_output = true;
+                Ok(plan)
             })
             .collect::<Result<Vec<_>>>()?;
         self.copy(destinations, &plans, stage)
@@ -478,6 +521,33 @@ pub(crate) mod kernels {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cold_copies_preserve_unaligned_edges_and_repeated_writes() {
+        for length in [0, 1, 65535, 65536, 65537, 1024 * 1024 + 13] {
+            let source: Vec<u8> = (0..length + 7).map(|i| (i % 251) as u8).collect();
+            let mut bytes = vec![MaybeUninit::new(252u8); length + 11];
+            for _ in 0..2 {
+                copy_cold(&source[7..], &mut bytes[3..3 + length]);
+                assert!(
+                    bytes[..3]
+                        .iter()
+                        .all(|byte| unsafe { byte.assume_init() } == 252)
+                );
+                assert!(
+                    bytes[3 + length..]
+                        .iter()
+                        .all(|byte| unsafe { byte.assume_init() } == 252)
+                );
+                assert!(
+                    bytes[3..3 + length]
+                        .iter()
+                        .zip(&source[7..])
+                        .all(|(byte, &expected)| unsafe { byte.assume_init() } == expected)
+                );
+            }
+        }
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

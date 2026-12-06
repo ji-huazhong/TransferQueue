@@ -97,10 +97,9 @@ impl CachedWindow {
                 // SAFETY: this receive completed exactly and drained. Its slot
                 // is exclusively held until copying to the private slab ends.
                 unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        buffer.data.cast::<u8>(),
-                        bytes.as_mut_ptr().add(offset),
-                        length,
+                    crate::copy_executor::copy_cold(
+                        std::slice::from_raw_parts(buffer.data.cast::<u8>(), length),
+                        &mut bytes.spare_capacity_mut()[offset..offset + length],
                     );
                 }
                 offset += length;
