@@ -1,0 +1,297 @@
+{
+  "baseline_source": "5e2fa19",
+  "candidate_change": "allocate receive groups after admission and recycle last-owner buffers within the existing client cache",
+  "candidate_hashes": {
+    "rust/batch_read.rs": "bd7cccf4d274a3737e7fe2c9d5179fd374f1a5631978bf799ae0ce4a5246e166",
+    "rust/buffers.rs": "9f30d5e21dd632e48553d782cfb640ae3c455d72414d40734c64616a619281f0",
+    "rust/output.rs": "79495213094f750ab1cddf4ae7b9f35a72a438bf2ebf1f6488098d43fdf17b04",
+    "rust/output_allocation.rs": "20cf05f129c5d06b89b39f07221e8af68dba8c69bd0338cd03b8d78540478969",
+    "rust/routing.rs": "2c573ced062092bce5c1b6f98a04cf080fe816cfbe5c09f6212f9944da575c69"
+  },
+  "process_policy": "one fresh process per case; four rounds including first; fixed geometry, workers and cache budget",
+  "limitations": [
+    "CPU receive allocation/first-touch and final assembly are isolated diagnostics, not public API E2E",
+    "No usable RDMA device files on the development host; no registration timing or MR-cache claim",
+    "Final output remains independently allocated; final assembly source initialization is outside the timer"
+  ],
+  "cases": {
+    "reuse-candidate-assembly": [
+      {
+        "advice_errors": [],
+        "allocation_seconds": 0.00070204,
+        "copy_seconds": 0.442816266,
+        "copy_workers": 8,
+        "major_faults": 0,
+        "minor_faults": 23409,
+        "mode": "Demand",
+        "payload_bytes": 8053063680,
+        "preparation_seconds": 1.0589999999999775e-06,
+        "process_peak_rss_bytes": 16068583424,
+        "release_seconds": 0.031879401,
+        "round": 1,
+        "scope": "CPU allocation, optional private-page preparation, production WriteGrant/CopyExecutor, release; no network or public API",
+        "storage_units": 16,
+        "system_seconds": 1.876347,
+        "total_seconds": 0.475398766,
+        "user_seconds": 1.5414729999999999
+      },
+      {
+        "advice_errors": [],
+        "allocation_seconds": 0.000538715,
+        "copy_seconds": 0.362135003,
+        "copy_workers": 8,
+        "major_faults": 0,
+        "minor_faults": 13280,
+        "mode": "Demand",
+        "payload_bytes": 8053063680,
+        "preparation_seconds": 7.429999999999893e-07,
+        "process_peak_rss_bytes": 16069689344,
+        "release_seconds": 0.03158821,
+        "round": 2,
+        "scope": "CPU allocation, optional private-page preparation, production WriteGrant/CopyExecutor, release; no network or public API",
+        "storage_units": 16,
+        "system_seconds": 1.1390249999999993,
+        "total_seconds": 0.394262671,
+        "user_seconds": 1.633464
+      },
+      {
+        "advice_errors": [],
+        "allocation_seconds": 0.000545787,
+        "copy_seconds": 0.39698952200000004,
+        "copy_workers": 8,
+        "major_faults": 0,
+        "minor_faults": 17539,
+        "mode": "Demand",
+        "payload_bytes": 8053063680,
+        "preparation_seconds": 1.284999999999958e-06,
+        "process_peak_rss_bytes": 16069758976,
+        "release_seconds": 0.031723375,
+        "round": 3,
+        "scope": "CPU allocation, optional private-page preparation, production WriteGrant/CopyExecutor, release; no network or public API",
+        "storage_units": 16,
+        "system_seconds": 1.1660720000000007,
+        "total_seconds": 0.429259969,
+        "user_seconds": 1.6393370000000012
+      },
+      {
+        "advice_errors": [],
+        "allocation_seconds": 0.000467632,
+        "copy_seconds": 0.393232172,
+        "copy_workers": 8,
+        "major_faults": 0,
+        "minor_faults": 13463,
+        "mode": "Demand",
+        "payload_bytes": 8053063680,
+        "preparation_seconds": 8.569999999999954e-07,
+        "process_peak_rss_bytes": 16072908800,
+        "release_seconds": 0.033220979,
+        "round": 4,
+        "scope": "CPU allocation, optional private-page preparation, production WriteGrant/CopyExecutor, release; no network or public API",
+        "storage_units": 16,
+        "system_seconds": 1.2563899999999997,
+        "total_seconds": 0.42692164,
+        "user_seconds": 1.7006119999999996
+      }
+    ],
+    "receive_uncached_16": [
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 66938,
+        "reuse": false,
+        "round": 1,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.117885914,
+        "storage_units": 16,
+        "system_seconds": 0.754945,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 65792,
+        "reuse": false,
+        "round": 2,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.105217303,
+        "storage_units": 16,
+        "system_seconds": 0.661393,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 63751,
+        "reuse": false,
+        "round": 3,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.117779628,
+        "storage_units": 16,
+        "system_seconds": 0.7265350000000002,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 68342,
+        "reuse": false,
+        "round": 4,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.104173878,
+        "storage_units": 16,
+        "system_seconds": 0.6631859999999996,
+        "workers": 8
+      }
+    ],
+    "receive_pooled_16": [
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 4483,
+        "reuse": true,
+        "round": 1,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.015916973,
+        "storage_units": 16,
+        "system_seconds": 0.07184,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 2693,
+        "reuse": true,
+        "round": 2,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.010883694,
+        "storage_units": 16,
+        "system_seconds": 0.037995,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 2181,
+        "reuse": true,
+        "round": 3,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.011241271,
+        "storage_units": 16,
+        "system_seconds": 0.036611000000000005,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 2177,
+        "reuse": true,
+        "round": 4,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.011033938,
+        "storage_units": 16,
+        "system_seconds": 0.03626399999999999,
+        "workers": 8
+      }
+    ],
+    "receive_uncached_8": [
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 52079,
+        "reuse": false,
+        "round": 1,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.13493114,
+        "storage_units": 8,
+        "system_seconds": 0.894407,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 52412,
+        "reuse": false,
+        "round": 2,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.136278718,
+        "storage_units": 8,
+        "system_seconds": 0.9277699999999999,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 51900,
+        "reuse": false,
+        "round": 3,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.174246544,
+        "storage_units": 8,
+        "system_seconds": 1.1891439999999998,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 51391,
+        "reuse": false,
+        "round": 4,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.15803636,
+        "storage_units": 8,
+        "system_seconds": 1.0974269999999997,
+        "workers": 8
+      }
+    ],
+    "receive_pooled_8": [
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 7502,
+        "reuse": true,
+        "round": 1,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.040664769,
+        "storage_units": 8,
+        "system_seconds": 0.193849,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 3970,
+        "reuse": true,
+        "round": 2,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.020422603,
+        "storage_units": 8,
+        "system_seconds": 0.10636500000000002,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 3966,
+        "reuse": true,
+        "round": 3,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.021190535,
+        "storage_units": 8,
+        "system_seconds": 0.10459800000000002,
+        "workers": 8
+      },
+      {
+        "cache_capacity_bytes": 268435456,
+        "logical_bytes": 8053063680,
+        "minor_faults": 3966,
+        "reuse": true,
+        "round": 4,
+        "scope": "receive allocation, CPU first touch and release; no registration, payload copy, network or public API",
+        "seconds": 0.021065256,
+        "storage_units": 8,
+        "system_seconds": 0.10491099999999998,
+        "workers": 8
+      }
+    ]
+  }
+}

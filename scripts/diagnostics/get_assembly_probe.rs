@@ -186,3 +186,101 @@ fn assembly_hugepage_advice() {
 fn assembly_populate_write() {
     assembly(Preparation::PopulateWrite);
 }
+
+fn receive_preparation(reuse: bool, units: usize) {
+    let rows = 4096 / units;
+    let row_bytes = 32768 * 4;
+    let keys: Vec<_> = (0..rows).map(|row| row.to_string()).collect();
+    let fields: Vec<_> = (0..15)
+        .map(|column| Field {
+            name: column.to_string(),
+            kind: "tensor".into(),
+            dtype: "float32".into(),
+            shapes: crate::row_values::RowValues::Repeated {
+                value: vec![32768],
+                count: rows,
+            },
+            sizes: crate::row_values::RowValues::Repeated {
+                value: row_bytes,
+                count: rows,
+            },
+        })
+        .collect();
+    let pool = Arc::new(BufferPool::new("test.receive_pool", 256 * 1024 * 1024));
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+    for round in 1..=4 {
+        let next = AtomicUsize::new(0);
+        let before = usage();
+        let start = Instant::now();
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        if index >= units * 8 {
+                            break;
+                        }
+                        let first = (index % 8) * 2;
+                        let count = 2.min(fields.len() - first);
+                        let output = BatchOutput::receive(
+                            keys.clone(),
+                            fields[first..first + count].to_vec(),
+                            reuse.then_some(&pool),
+                        )
+                        .unwrap();
+                        for column in &output.columns {
+                            for offset in (0..rows * row_bytes).step_by(page) {
+                                // Private unpublished storage has no writers or readers.
+                                // Touch one byte per page; no initialized result is exposed.
+                                unsafe {
+                                    column
+                                        .pointer
+                                        .as_ptr()
+                                        .add(offset)
+                                        .write(MaybeUninit::new(1))
+                                };
+                            }
+                        }
+                        drop(output);
+                    }
+                });
+            }
+        });
+        let elapsed = start.elapsed().as_secs_f64();
+        let after = usage();
+        println!(
+            "{}",
+            serde_json::json!({
+                "reuse":reuse, "storage_units":units, "workers":8, "round":round,
+                "logical_bytes":4096 * row_bytes * 15, "cache_capacity_bytes":256 * 1024 * 1024,
+                "seconds":elapsed, "minor_faults":after.ru_minflt-before.ru_minflt,
+                "system_seconds":cpu_seconds(after.ru_stime)-cpu_seconds(before.ru_stime),
+                "scope":"receive allocation, CPU first touch and release; no registration, payload copy, network or public API"
+            })
+        );
+    }
+}
+
+#[test]
+#[ignore = "explicit receive allocation/first-touch screening"]
+fn receive_uncached_16() {
+    receive_preparation(false, 16);
+}
+
+#[test]
+#[ignore = "explicit receive allocation/first-touch screening"]
+fn receive_pooled_16() {
+    receive_preparation(true, 16);
+}
+
+#[test]
+#[ignore = "explicit receive allocation/first-touch screening"]
+fn receive_uncached_8() {
+    receive_preparation(false, 8);
+}
+
+#[test]
+#[ignore = "explicit receive allocation/first-touch screening"]
+fn receive_pooled_8() {
+    receive_preparation(true, 8);
+}
