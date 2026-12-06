@@ -115,7 +115,7 @@ def mock_yr_datasystem():
     with (
         mock.patch.dict("sys.modules", {"yr": yr_mock, "yr.datasystem": ds_mock}),
         mock.patch("transfer_queue.storage.clients.yuanrong_client.YUANRONG_DATASYSTEM_IMPORTED", True, create=True),
-        mock.patch("transfer_queue.storage.clients.yuanrong_client.datasystem", ds_mock),
+        mock.patch("transfer_queue.storage.clients.yuanrong_client.datasystem", ds_mock, create=True),
         mock.patch(
             "transfer_queue.storage.clients.yuanrong_client.find_reachable_host", side_effect=mock_find_reachable_host
         ),
