@@ -4,6 +4,7 @@ pyzmq
 hydra-core
 numpy
 msgspec
+msgpack>=1.0
 psutil
 omegaconf
 prometheus_client>=0.20.0
