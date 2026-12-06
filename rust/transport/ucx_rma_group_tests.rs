@@ -16,6 +16,7 @@ thread_local! {
     static COPY_GATE: RefCell<Option<CopyGate>> = const { RefCell::new(None) };
     static READ_ERROR: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
     static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+    static AFTER_WINDOWS: RefCell<Option<(usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
 }
 
 pub(super) struct CopyGate {
@@ -81,6 +82,15 @@ pub(super) fn completed_window() {
             notify.send(()).unwrap();
         }
     });
+    AFTER_WINDOWS.with(|slot| {
+        let mut gate = slot.borrow_mut();
+        if let Some((remaining, _)) = gate.as_mut() {
+            *remaining -= 1;
+            if *remaining == 0 {
+                gate.take().unwrap().1.send(()).unwrap();
+            }
+        }
+    });
 }
 
 struct ResetGate;
@@ -92,6 +102,7 @@ impl Drop for ResetGate {
         COPY_GATE.with(|slot| slot.borrow_mut().take());
         READ_ERROR.with(|slot| slot.borrow_mut().take());
         COPYING.with(|slot| slot.borrow_mut().take());
+        AFTER_WINDOWS.with(|slot| slot.borrow_mut().take());
     }
 }
 
@@ -599,8 +610,8 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
 }
 
 #[test]
-fn next_source_prepares_before_output_copy_finishes_and_late_failure_drains() {
-    for fail in [false, true] {
+fn next_wave_reads_before_output_copy_finishes_and_late_failure_drains() {
+    for (fail, missing_source) in [(false, false), (true, false), (false, true)] {
         let _reset = ResetGate;
         let service = Service::default();
         let keys: Vec<_> = (0..3).map(|i| format!("row-{i}")).collect();
@@ -624,7 +635,6 @@ fn next_source_prepares_before_output_copy_finishes_and_late_failure_drains() {
         );
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
-        let (next_sent, next_received) = mpsc::channel();
         let worker = thread::spawn(move || {
             let (socket, _) = listener.accept().unwrap();
             let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
@@ -632,16 +642,23 @@ fn next_source_prepares_before_output_copy_finishes_and_late_failure_drains() {
             connection.payload_cache = Some(Arc::clone(&cache));
             let mut address = None;
             for index in 0..3 {
-                let packet = connection.receive_shared(TIMEOUT).unwrap().unwrap();
-                if index == 1 {
-                    next_sent.send(()).unwrap();
+                let packet = match connection.receive_shared(TIMEOUT) {
+                    Ok(Some(packet)) => packet,
+                    Err(_) if fail => break,
+                    Err(error) => panic!("source request failed: {error}"),
+                    Ok(None) => panic!("source request timed out"),
+                };
+                if missing_source && index == 2 {
+                    let get: Request = rmp_serde::from_slice(&packet[0]).unwrap();
+                    service
+                        .prepare_frames(vec![frame(&request("clear", get.keys))])
+                        .unwrap();
                 }
                 let result = connection.reply(&service, packet, &cache);
-                if fail && index == 1 {
-                    assert!(result.is_err(), "failed copy left a remote export live");
+                if result.is_err() {
+                    assert!(fail, "source failed before copies drained: {result:?}");
                     break;
                 }
-                result.unwrap();
                 let window = connection.payload_window.as_ref().unwrap();
                 assert_eq!(*address.get_or_insert(window.address()), window.address());
             }
@@ -651,6 +668,12 @@ fn next_source_prepares_before_output_copy_finishes_and_late_failure_drains() {
         let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, 2 * BYTES).unwrap();
         let (started, copying) = mpsc::channel();
         let (release, resume) = mpsc::channel();
+        let (next_read, read_ahead) = mpsc::channel();
+        AFTER_WINDOWS.with(|slot| *slot.borrow_mut() = Some((2, next_read)));
+        let (failure, failed) = mpsc::channel();
+        if missing_source {
+            READ_ERROR.with(|slot| *slot.borrow_mut() = Some(failure));
+        }
         let active = Arc::new(AtomicBool::new(true));
         COPY_GATE.with(|slot| {
             *slot.borrow_mut() = Some(CopyGate {
@@ -664,9 +687,12 @@ fn next_source_prepares_before_output_copy_finishes_and_late_failure_drains() {
         let observed = Arc::clone(&output);
         let witness = thread::spawn(move || {
             copying.recv_timeout(TIMEOUT).unwrap();
-            next_received
+            read_ahead
                 .recv_timeout(TIMEOUT)
-                .expect("next source waited for output copy");
+                .expect("next Read waited for the previous output copy");
+            if missing_source {
+                failed.recv_timeout(TIMEOUT).unwrap();
+            }
             assert!(active.load(Ordering::Acquire));
             assert!(
                 observed.finish().is_err(),
@@ -693,6 +719,9 @@ fn next_source_prepares_before_output_copy_finishes_and_late_failure_drains() {
         if fail {
             assert!(matches!(result, Err(ReadError::Invalid(ref message))
                 if message == "injected output copy failure"));
+            assert!(output.finish().is_err());
+        } else if missing_source {
+            assert!(matches!(result, Err(ReadError::Response(_))));
             assert!(output.finish().is_err());
         } else {
             result.unwrap();
