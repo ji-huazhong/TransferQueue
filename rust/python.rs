@@ -943,12 +943,12 @@ impl ReadBatch {
         budget: Option<&ChunkBudget>,
     ) -> PyResult<()> {
         detach_request(py, || {
-            let transfer = match budget {
-                Some(budget) => self.inner.execute_all(&self.client, &budget.inner),
-                None => (0..self.inner.group_count())
-                    .try_for_each(|index| self.inner.execute(&self.client, index)),
-            }
-            .and_then(|()| self.inner.write_output(&output.inner, index, &self.client));
+            let transfer = self.inner.execute_into(
+                &output.inner,
+                index,
+                &self.client,
+                budget.map(|budget| &budget.inner),
+            );
             let release = self
                 .inner
                 .release_lease()

@@ -6,7 +6,7 @@
 use crate::{
     Result,
     batch_budget::{Budget, Permit},
-    output::{BatchOutput, ReadError},
+    output::{BatchOutput, ReadError, WriteGrant},
     output_allocation::OutputColumn,
     protocol::{self, ColumnLayout, Field, Packet, Request},
     read_plan,
@@ -184,25 +184,54 @@ impl ReadBatch {
         Ok((output, schema))
     }
 
-    pub fn write_output(
+    pub fn execute_into(
         &self,
         output: &Arc<BatchOutput>,
         index: usize,
         client: &Client,
+        budget: Option<&Arc<Budget>>,
     ) -> std::result::Result<(), ReadError> {
         let grant = output.begin(index, &self.keys)?;
-        let columns = self.finish_columns()?;
-        let response = protocol::Response {
-            keys: self.keys.clone(),
-            fields: self.fields.clone(),
-            ..Default::default()
+        let copy = |grant: WriteGrant, fields: &[Field], columns: Vec<OutputColumn>| {
+            let response = protocol::Response {
+                keys: self.keys.clone(),
+                fields: fields.to_vec(),
+                ..Default::default()
+            };
+            let reply = (
+                (0..self.keys.len()).collect(),
+                response,
+                columns.iter().map(|column| &column[..]).collect(),
+            );
+            grant.write(&[reply], client.copy_executor())
         };
-        let reply = (
-            (0..self.keys.len()).collect(),
-            response,
-            columns.iter().map(|column| &column[..]).collect(),
-        );
-        grant.write(&[reply], client.copy_executor())
+        if let (Destination::Columns { groups, .. }, Some(budget)) = (&self.destination, budget) {
+            let columns: Vec<_> = groups.iter().map(|group| group.clone().collect()).collect();
+            let mut grants: Vec<_> = grant
+                .split_by(&[(0..self.keys.len()).collect()], &columns)?
+                .into_iter()
+                .map(Some)
+                .collect();
+            // Consume each completed group while its credit is still held.
+            // Compact receive columns can drop before later groups finish.
+            self.execute_all_with(client, budget, |index| {
+                let (fields, columns) = self.finish_group_columns(index)?;
+                let grant = grants[index]
+                    .take()
+                    .ok_or("read group already assembled".to_string())?;
+                copy(grant, fields, columns)
+            })
+        } else {
+            match budget {
+                Some(budget) => self.execute_all(client, budget)?,
+                None => {
+                    for index in 0..self.group_count() {
+                        self.execute(client, index)?;
+                    }
+                }
+            }
+            copy(grant, &self.fields, self.finish_columns()?)
+        }
     }
 
     pub fn prepare(
@@ -647,6 +676,11 @@ impl ReadBatch {
     }
 
     pub fn finish_group(&self, index: usize) -> Result<(Vec<u8>, Vec<OutputColumn>)> {
+        let (fields, payload) = self.finish_group_columns(index)?;
+        Ok((self.export_schema(fields)?, payload))
+    }
+
+    fn finish_group_columns(&self, index: usize) -> Result<(&[Field], Vec<OutputColumn>)> {
         self.check_process()?;
         let Destination::Columns {
             groups,
@@ -661,7 +695,7 @@ impl ReadBatch {
             .map_err(|_| "read batch publication poisoned")?;
         let group = groups.get(index).ok_or("invalid read batch group")?;
         let payload = outputs[index].finish()?;
-        Ok((self.export_schema(&self.fields[group.clone()])?, payload))
+        Ok((&self.fields[group.clone()], payload))
     }
 
     pub fn release_lease(&self) -> Result<()> {
@@ -692,20 +726,25 @@ mod tests {
 
     #[test]
     fn completed_column_group_is_owned_while_later_group_still_writes() {
-        check_early_group(false, false);
+        check_early_group(false, false, false);
     }
 
     #[test]
     fn object_group_is_consumed_before_earlier_tensor_group_finishes() {
-        check_early_group(true, false);
+        check_early_group(true, false, false);
     }
 
     #[test]
     fn completed_later_group_is_consumed_while_first_submitted_group_is_blocked() {
-        check_early_group(false, true);
+        check_early_group(false, true, false);
     }
 
-    fn check_early_group(object_first: bool, reverse_completion: bool) {
+    #[test]
+    fn assembly_releases_completed_receive_group_while_another_reply_is_blocked() {
+        check_early_group(false, true, true);
+    }
+
+    fn check_early_group(object_first: bool, reverse_completion: bool, assemble: bool) {
         let context = zmq::Context::new();
         let socket = context.socket(zmq::ROUTER).unwrap();
         socket.set_linger(0).unwrap();
@@ -772,6 +811,10 @@ mod tests {
             order
         };
         let first = completion_order[0];
+        let Destination::Columns { outputs, .. } = &batch.destination else {
+            unreachable!()
+        };
+        let first_allocations = outputs[first].weak_allocations();
         let (consumed_tx, consumed_rx) = mpsc::channel();
         let peer = thread::spawn(move || {
             let mut packets = vec![
@@ -785,7 +828,21 @@ mod tests {
             });
             for (position, packet) in packets.into_iter().enumerate() {
                 if position == 1 {
-                    consumed_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+                    if assemble {
+                        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                        while first_allocations
+                            .iter()
+                            .any(|allocation| allocation.upgrade().is_some())
+                        {
+                            assert!(
+                                std::time::Instant::now() < deadline,
+                                "receive group retained while waiting for another reply"
+                            );
+                            thread::sleep(Duration::from_millis(1));
+                        }
+                    } else {
+                        consumed_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+                    }
                 }
                 let index = completion_order[position];
                 let request: Request = rmp_serde::from_slice(&packet[2]).unwrap();
@@ -801,6 +858,19 @@ mod tests {
             }
         });
         let budget = Budget::new(8, 2, 5.0).unwrap();
+        if assemble {
+            let (output, _) = ReadBatch::merged_output(&[&batch], &[vec![1, 0]]).unwrap();
+            batch
+                .execute_into(&output, 0, &client, Some(&budget))
+                .unwrap();
+            let columns = output.finish().unwrap();
+            peer.join().unwrap();
+            assert_eq!(budget.usage().unwrap(), (0, 0));
+            assert_eq!(columns[0].as_ref(), &[1; 4]);
+            assert_eq!(columns[1].as_ref(), &[2; 4]);
+            assert!(batch.finish().is_err());
+            return;
+        }
         let mut results = [None, None];
         batch
             .execute_all_with(&client, &budget, |index| {

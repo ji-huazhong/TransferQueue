@@ -264,6 +264,21 @@ impl BatchOutput {
             .collect())
     }
 
+    #[cfg(test)]
+    pub(crate) fn weak_allocations(&self) -> Vec<std::sync::Weak<Allocation>> {
+        let _state = self.state.lock().unwrap();
+        self.columns
+            .iter()
+            // SAFETY: the state lock excludes publication taking these owners.
+            .map(|column| {
+                unsafe { &*column.owner.get() }
+                    .as_ref()
+                    .map(Arc::downgrade)
+                    .unwrap()
+            })
+            .collect()
+    }
+
     #[cfg(all(test, feature = "ucx"))]
     pub(crate) fn has_exclusive_allocations(&self) -> bool {
         let _state = self.state.lock().unwrap();
