@@ -70,7 +70,7 @@ fn fixture(channel: &Arc<Channel>) -> Fixture {
         .unwrap();
     let packed = unsafe { std::slice::from_raw_parts(key.cast::<u8>(), length) }.to_vec();
     unsafe { tq_ucx_key_release(key) };
-    let descriptor = Descriptor {
+    let mut descriptor = Descriptor {
         version: 1,
         response: Response {
             keys,
@@ -89,10 +89,7 @@ fn fixture(channel: &Arc<Channel>) -> Fixture {
         }]],
     };
     let write = grant
-        .prepare_registered(
-            &rmp_serde::to_vec_named(&descriptor.response).unwrap(),
-            &[expected.len()],
-        )
+        .prepare_registered(&mut descriptor.response, &[expected.len()])
         .unwrap();
     let keys = vec![RemoteKey::new(channel, &descriptor.regions[0]).unwrap()];
     let lease = Rc::new(ReadLease {

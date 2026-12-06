@@ -233,14 +233,13 @@ fn inputs(
         .zip(groups)
         .map(|(grant, group)| {
             let allocations = grant.registration_allocations()?;
-            let response = Response {
+            let mut response = Response {
                 keys: keys.clone(),
                 fields: group.iter().map(|&column| fields[column].clone()).collect(),
                 ..Default::default()
             };
-            let header = rmp_serde::to_vec_named(&response).map_err(|e| e.to_string())?;
             let write = grant
-                .prepare_registered(&header, &vec![rows * row_bytes; group.len()])
+                .prepare_registered(&mut response, &vec![rows * row_bytes; group.len()])
                 .map_err(|e| match e {
                     ReadError::Invalid(e) | ReadError::Response(e) => e,
                 })?;
@@ -525,9 +524,9 @@ fn page_preparation_preserves_values_and_rejects_partial_grants() {
     let mut response_field = field;
     response_field.shapes = crate::row_values::RowValues::Repeated { value:vec![length], count:1 };
     response_field.sizes = crate::row_values::RowValues::Repeated { value:length, count:1 };
-    let response = Response { keys:vec![keys[0].clone()], fields:vec![response_field], ..Default::default() };
+    let mut response = Response { keys:vec![keys[0].clone()], fields:vec![response_field], ..Default::default() };
     let write = children.remove(0).prepare_registered(
-        &rmp_serde::to_vec_named(&response).unwrap(), &[length]).unwrap();
+        &mut response, &[length]).unwrap();
     assert!(populate_pages(&write.outputs()[0], length * 2).is_err());
     drop(write);
     drop(children);

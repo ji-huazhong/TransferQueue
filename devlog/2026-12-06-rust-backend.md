@@ -238,6 +238,18 @@ PYTHONPATH=. python scripts/diagnostics/get_decode_probe.py container-first
 PYTHONPATH=. python scripts/diagnostics/get_decode_probe.py fields-first
 ```
 
+### RDMA 响应保持已解码状态
+
+RDMA descriptor 已包含结构化 `Response`，接收端此前为调用输出校验而重新
+MessagePack 编码，校验内部又解码一次。现在注册准备直接接收结构化响应；
+来自网络的普通流式回复仍在进入校验前解码。compact layout 展开、行与字段校验、
+长度校验和失败后的写授权回收共用原来的路径，不减少验证，也不修改线格式。
+
+UCX release 编译通过，启用 UCX feature 的输出校验测试 23 passed，覆盖 compact、
+重复/乱序行、变长与空列、未完成/失败结果不能发布。Notebook 没有可用 RDMA
+设备文件；两个实际 UCX 传输测试返回 `Destination is unreachable`，不能计为通过。
+本项尚无独立阶段计时或实际 RC/E2E 性能结论。
+
 ### 普通 Medium 的 Notebook CPU 筛选
 
 [可重跑的诊断](../scripts/diagnostics/get_assembly_probe.rs)直接调用生产

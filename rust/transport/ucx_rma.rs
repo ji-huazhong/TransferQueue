@@ -553,7 +553,7 @@ pub(super) fn call_group(
                 } = receiving[index].take().unwrap();
                 wait.finish(0);
                 let _context = trace::enter(context);
-                let descriptor: Descriptor = match rmp_serde::from_slice(&message.bytes) {
+                let mut descriptor: Descriptor = match rmp_serde::from_slice(&message.bytes) {
                     Ok(value) => value,
                     Err(error) => {
                         if let Ok(Response {
@@ -571,9 +571,7 @@ pub(super) fn call_group(
                     .iter()
                     .try_fold(0usize, |n, &s| n.checked_add(s))
                     .ok_or("RMA peer byte overflow".to_string())?;
-                let header =
-                    rmp_serde::to_vec_named(&descriptor.response).map_err(|e| e.to_string())?;
-                let write = grant.prepare_registered(&header, &sizes)?;
+                let write = grant.prepare_registered(&mut descriptor.response, &sizes)?;
                 let keys = descriptor
                     .regions
                     .iter()

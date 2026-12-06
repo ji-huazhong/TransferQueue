@@ -576,15 +576,14 @@ impl WriteGrant {
     #[cfg(any(feature = "ucx", test))]
     fn stream_columns(
         &self,
-        header: &[u8],
+        response: &mut Response,
         lengths: &[usize],
     ) -> std::result::Result<Vec<usize>, ReadError> {
         self.chunk.output.check_process()?;
         let validate = trace::Span::new("output.validate", 0);
-        let mut response: Response = rmp_serde::from_slice(header).map_err(|e| e.to_string())?;
         response.expand(self.rows.len())?;
         let positions: Vec<_> = (0..self.rows.len()).collect();
-        let columns = self.validate_response(&positions, &response, lengths)?;
+        let columns = self.validate_response(&positions, response, lengths)?;
         validate.finish(0);
         Ok(columns)
     }
@@ -601,7 +600,8 @@ impl WriteGrant {
         lengths: &[usize],
         consume: impl FnOnce(&[RegisteredOutput]) -> Result<()>,
     ) -> std::result::Result<(), ReadError> {
-        let prepared = self.prepare_registered(header, lengths)?;
+        let mut response = rmp_serde::from_slice(header).map_err(|e| e.to_string())?;
+        let prepared = self.prepare_registered(&mut response, lengths)?;
         consume(prepared.outputs())?;
         // SAFETY: the caller's callback contract guarantees completion and
         // registration release before a successful return.
@@ -614,10 +614,10 @@ impl WriteGrant {
     #[cfg(feature = "ucx")]
     pub(crate) fn prepare_registered(
         self,
-        header: &[u8],
+        response: &mut Response,
         lengths: &[usize],
     ) -> std::result::Result<RegisteredWrite, ReadError> {
-        let columns = self.stream_columns(header, lengths)?;
+        let columns = self.stream_columns(response, lengths)?;
         let destinations = columns
             .into_iter()
             .map(|column| RegisteredOutput {
@@ -653,7 +653,8 @@ impl WriteGrant {
         lengths: &[usize],
         consume: impl FnOnce(Vec<&mut [MaybeUninit<u8>]>) -> Result<()>,
     ) -> std::result::Result<(), ReadError> {
-        let columns = self.stream_columns(header, lengths)?;
+        let mut response = rmp_serde::from_slice(header).map_err(|e| e.to_string())?;
+        let columns = self.stream_columns(&mut response, lengths)?;
         let mut slices = Vec::new();
         for column in columns {
             for &row in &self.rows {
@@ -1022,10 +1023,9 @@ mod tests {
                     response.fields.reverse();
                     payload.reverse();
                     response.compact();
-                    let header = rmp_serde::to_vec_named(&response).unwrap();
                     let lengths = payload.iter().map(|b| b.len()).collect::<Vec<_>>();
                     (
-                        grant.prepare_registered(&header, &lengths).unwrap(),
+                        grant.prepare_registered(&mut response, &lengths).unwrap(),
                         payload,
                     )
                 })
@@ -1086,12 +1086,12 @@ mod tests {
             .split(&[vec![0, 2], vec![1, 3]])
             .unwrap()
             .into_iter();
-        let (_, response, payload) = reply(&out, 0, vec![0, 2]);
+        let (_, mut response, payload) = reply(&out, 0, vec![0, 2]);
         let lengths: Vec<_> = payload.iter().map(|b| b.len()).collect();
         let first = grants
             .next()
             .unwrap()
-            .prepare_registered(&rmp_serde::to_vec_named(&response).unwrap(), &lengths)
+            .prepare_registered(&mut response, &lengths)
             .unwrap();
         let (_, mut response, _) = reply(&out, 0, vec![1, 3]);
         response.keys[0] = "wrong-peer-row".into();
@@ -1099,7 +1099,7 @@ mod tests {
             grants
                 .next()
                 .unwrap()
-                .prepare_registered(&rmp_serde::to_vec_named(&response).unwrap(), &lengths)
+                .prepare_registered(&mut response, &lengths)
                 .is_err()
         );
         assert!(out.finish().is_err());
