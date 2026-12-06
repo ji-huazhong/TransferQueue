@@ -318,6 +318,188 @@
       ]
     },
     {
+      "environment": "B",
+      "integration_source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+      "cases": [
+        {
+          "implementation": "integration",
+          "source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+          "storage_units": 16,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.249588018283248,
+              "get_seconds": 5.306372503750026
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.5354894204065204,
+              "get_seconds": 5.892708239145577
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.3313613962382078,
+              "get_seconds": 5.851775448769331
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.3112701084464788,
+              "get_seconds": 3.6936594862490892
+            }
+          ]
+        },
+        {
+          "implementation": "integration",
+          "source": "f1e2ed6a854803dd6b1330217b018a2a698fcdec",
+          "storage_units": 16,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 4.0277966083958745,
+              "get_seconds": 6.2389380829408765
+            },
+            {
+              "round": 2,
+              "put_seconds": 2.1378263514488935,
+              "get_seconds": 4.726443729363382
+            },
+            {
+              "round": 3,
+              "put_seconds": 2.1089665684849024,
+              "get_seconds": 3.8554266644641757
+            },
+            {
+              "round": 4,
+              "put_seconds": 2.0874610347673297,
+              "get_seconds": 3.8167301239445806
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 1,
+          "kind": "normal",
+          "size": "medium",
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.7673677736893296,
+              "get_seconds": 2.951816761866212
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.6522864857688546,
+              "get_seconds": 2.9301716377958655
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.5047702211886644,
+              "get_seconds": 2.9488630117848516
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.4316991213709116,
+              "get_seconds": 2.90364826656878
+            }
+          ]
+        },
+        {
+          "implementation": "reference",
+          "source": "bf17900fca021fab7ecb76f3217f1913efcc7888",
+          "storage_units": 1,
+          "kind": "complex",
+          "size": "medium",
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.580266708508134,
+              "get_seconds": 2.99130083527416
+            },
+            {
+              "round": 2,
+              "put_seconds": 1.3628252418711782,
+              "get_seconds": 2.8281812984496355
+            },
+            {
+              "round": 3,
+              "put_seconds": 1.6458942592144012,
+              "get_seconds": 2.072636665776372
+            },
+            {
+              "round": 4,
+              "put_seconds": 1.319122669287026,
+              "get_seconds": 2.384766550734639
+            }
+          ]
+        }
+      ],
+      "diagnostics": [
+        {
+          "kind": "normal",
+          "storage_units": 16,
+          "get_seconds": 3.4886982403695583,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 240,
+              "union_seconds": 3.267215541563928,
+              "bytes": 8053063680
+            },
+            "ucx.rma.group_readv": {
+              "count": 128,
+              "union_seconds": 0.11468815430998802,
+              "bytes": 8053063680
+            },
+            "output.copy": {
+              "count": 16,
+              "union_seconds": 1.4873848613351583,
+              "bytes": 8053063680
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.0004297681152820587,
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "kind": "complex",
+          "storage_units": 16,
+          "get_seconds": 4.214551662094891,
+          "stages": {
+            "ucx.rma.output_map": {
+              "count": 240,
+              "union_seconds": 3.2136281561106443,
+              "bytes": 6711029760
+            },
+            "ucx.rma.group_readv": {
+              "count": 128,
+              "union_seconds": 0.13576329685747623,
+              "bytes": 6711029760
+            },
+            "output.copy": {
+              "count": 16,
+              "union_seconds": 1.7498117834329605,
+              "bytes": 6711029760
+            },
+            "python.decode": {
+              "count": 1,
+              "union_seconds": 0.7086366321891546,
+              "bytes": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "environment": "A",
       "integration_source": "e4f3ac4",
       "cases": [
@@ -721,5 +903,9 @@
       "diagnostics": []
     }
   ],
-  "comparison_scope": "Same physical node pair and workload; integration uses 16 or 8 logical SUs; standalone reference uses one native storage unit and ignores backend.SimpleStorage.num_data_storage_units. Ratios describe integration overhead, not configuration-equivalent reproduction."
+  "comparison_scope": "Same physical node pair and workload; integration uses 16 or 8 logical SUs; standalone reference uses one native storage unit and ignores backend.SimpleStorage.num_data_storage_units. Ratios describe integration overhead, not configuration-equivalent reproduction.",
+  "target_gbps": {
+    "medium_put": 200,
+    "medium_get": 200
+  }
 }

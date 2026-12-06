@@ -74,13 +74,20 @@ E2E 是 PUT 与 GET 的合计有效吞吐，不是整个四步流程的耗时吞
 | 普通 Medium | 50.67 | 13.76 | 21.18 | 40.22 | 23.62 | 29.49 | 0.72× |
 | Complex Medium | 26.38 | 15.22 | 19.23 | 35.36 | 26.05 | 29.77 | 0.65× |
 
-普通 PUT 的提升不能抵消 GET 的差距，两类 E2E 均未达到 0.9×。
+普通 PUT 的提升不能抵消 GET 的差距，E2E 比值也不能替代分项验收。
 上述两类 Medium 的 PUT、GET 也均低于 200 Gb/s。
 普通 GET 四轮约为 5.684、5.035、3.251、5.806 秒，仍有明显波动。
 逐轮字节数与耗时保存在 [脱敏数据](data/2026-12-06-medium.json)，可按上面的公式重算。
 
-环境 B 的同版本任务已开始启动，尚无完整结果，不能用旧版本数据表示本次修复效果。
-其最近一次完整旧版对照（`0dc7e2f`，16 SU）如下：
+环境 B 的同版本 16 SU 与参考版对照也已完成四轮：
+
+| 数据 | 集成 PUT | 集成 GET | 集成 E2E | 参考 PUT | 参考 GET | 参考 E2E |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 普通 Medium | 39.83 | 12.88 | 19.02 | 37.52 | 21.96 | 27.32 |
+| Complex Medium | 22.40 | 11.99 | 15.57 | 33.38 | 21.34 | 25.69 |
+
+两份实现的 PUT、GET 都远低于 200 Gb/s；既需削减接入开销，也需继续定位 native 路径。
+该组的 8 SU 检查尚未完成。以下保留环境 B 的旧版对照（`0dc7e2f`，16 SU），不混作新修复结果：
 
 | 数据 | 集成 PUT / GET / E2E | 参考 PUT / GET / E2E | E2E 比值 |
 | --- | ---: | ---: | ---: |
@@ -141,6 +148,24 @@ complex 的最终 Python 解码约为 0.659 秒。它们和注册、Read 可能�
 8 SU 独立诊断的普通/complex 累计注册量均为 native 读取量的 1 倍。
 注册放大已消除，但 complex E2E 仍下降约 13%，不能判定通用性通过。
 本组 6 个用例全部完成四轮，两节点结果归档已通过完整性校验。
+
+环境 B 的最新独立诊断进一步确认接收注册仍是主要开销：
+
+| 数据 | GET 秒 | 注册区间并集秒 | Read 区间并集秒 | 结果复制区间并集秒 |
+| --- | ---: | ---: | ---: | ---: |
+| 普通 Medium | 3.489 | 3.267 | 0.115 | 1.487 |
+| Complex Medium | 4.215 | 3.214 | 0.136 | 1.750 |
+
+这里的 Read 区间包含软件提交、推进和等待，不能称为纯 DMA；各列区间可能重叠。
+本组端口计数显示 8 个 RDMA 端口均有近似均衡的字节增量，每端口每方向约 9.38 GB。
+这支持多端口实际参与，不能证明它们持续满载。端口计数还包含预检和独立诊断，不与单次 API 时间相除。
+
+参考开发记录中，[有界注册窗口与输出重排](https://github.com/ji-huazhong/tq_rust/blob/b216bab/docs/design/registered-stream-probe.md)
+提供了可借鉴的所有权与复用规则，但其机制吞吐不包含完整 API，不能直接作为本项目收益。
+[渐进注册](https://github.com/ji-huazhong/tq_rust/blob/b216bab/docs/design/incremental-target-registration.md)、
+[预触页](https://github.com/ji-huazhong/tq_rust/blob/b216bab/docs/design/get-cold-preparation-next.md)和
+[接收准备资源观测](https://github.com/ji-huazhong/tq_rust/blob/b216bab/docs/results/cluster-a-receive-resources-20261206/README.md)
+也记录了完整收益不成立或原因未决的边界，后续不能把这些实验直接当作已验证的产品优化。
 
 ## 验证与后续工作
 
