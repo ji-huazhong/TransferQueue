@@ -66,6 +66,23 @@ struct ShardRequest {
 
 pub struct PreparedRequest(Prepared);
 
+/// Admitted PUTs retain snapshots until their response is consumed. Returning
+/// them earlier can overflow the idle cache while their producer still waits.
+pub(crate) struct PendingBuffers {
+    buffers: Vec<Arc<Vec<u8>>>,
+    pool: Arc<BufferPool>,
+}
+
+impl Drop for PendingBuffers {
+    fn drop(&mut self) {
+        for owner in self.buffers.drain(..) {
+            if let Ok(bytes) = Arc::try_unwrap(owner) {
+                self.pool.recycle(bytes);
+            }
+        }
+    }
+}
+
 /// Typed metadata and private grants; no registration or I/O has started.
 pub(crate) struct PreparedRead(pub(crate) Vec<crate::transport::OutputRequest>);
 
@@ -109,7 +126,7 @@ enum Pending {
 impl PendingRequest {
     /// Diagnostic-only completion probe; never waits or returns caller credit.
     #[cfg(test)]
-    fn probe_ready(&mut self) -> bool {
+    pub(crate) fn probe_ready(&mut self) -> bool {
         match &mut self.0 {
             Pending::Single(reply) => reply.probe_ready(),
             Pending::Reply(_) => true,
@@ -643,6 +660,33 @@ impl Client {
                 Ok(PendingRequest(Pending::Routed(request, calls)))
             }
         }
+    }
+
+    pub(crate) fn retain_put_buffers(&self, prepared: &PreparedRequest) -> Option<PendingBuffers> {
+        let pool = self.send_buffers.as_ref()?;
+        let mut buffers = BTreeMap::new();
+        let mut retain = |packet: &[Frame]| {
+            for frame in packet {
+                if let Frame::Shared { owner, .. } = frame {
+                    buffers
+                        .entry(Arc::as_ptr(owner))
+                        .or_insert_with(|| Arc::clone(owner));
+                }
+            }
+        };
+        match &prepared.0 {
+            Prepared::Single(packet) => retain(packet),
+            Prepared::Routed(_, shards) => {
+                for shard in shards {
+                    retain(&shard.packet);
+                }
+            }
+            Prepared::Reply(_) => (),
+        }
+        Some(PendingBuffers {
+            buffers: buffers.into_values().collect(),
+            pool: Arc::clone(pool),
+        })
     }
 
     fn plan(&self, packet: &[&[u8]]) -> Result<Plan> {
@@ -1332,6 +1376,49 @@ fn merge_map(entries: &mut BTreeMap<String, Value>, value: &Value) -> Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retained_snapshots_recycle_after_completion_without_reclaiming_live_aliases() {
+        let client = Client::new(
+            "ucx".into(),
+            vec!["ucx://127.0.0.1:1".into()],
+            1,
+            Duration::from_secs(1),
+            1,
+            1,
+            128,
+        )
+        .unwrap();
+        let pool = client.send_buffers.as_ref().unwrap();
+        for shared_elsewhere in [false, true] {
+            let bytes = vec![17; 64];
+            let address = bytes.as_ptr();
+            let prepared = PreparedRequest(Prepared::Single(
+                Frame::split_payload(bytes, &[31, 0, 33]).unwrap(),
+            ));
+            let retained = client.retain_put_buffers(&prepared).unwrap();
+            assert_eq!(retained.buffers.len(), 1);
+            let alias = shared_elsewhere.then(|| Arc::clone(&retained.buffers[0]));
+            let Prepared::Single(packet) = prepared.0 else {
+                unreachable!();
+            };
+            for frame in packet {
+                frame.recycle(pool);
+            }
+            let held = pool.take(64);
+            assert_ne!(held.as_ptr(), address);
+            drop(retained);
+            let recycled = pool.take(64);
+            if let Some(alias) = alias {
+                assert_ne!(recycled.as_ptr(), address);
+                assert_eq!(*alias, vec![17; 64]);
+            } else {
+                assert_eq!(recycled.as_ptr(), address);
+                assert!(recycled.is_empty());
+            }
+        }
+        client.close();
+    }
 
     #[test]
     fn endpoint_clients_reuse_one_client_owned_cache_without_opening_connections() {

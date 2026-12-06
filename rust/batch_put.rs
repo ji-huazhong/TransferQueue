@@ -7,7 +7,7 @@ use crate::{
     Result,
     batch_budget::{Budget, Permit},
     protocol::{self, ColumnLayout, Field, Request, Response},
-    routing::{Client, PendingRequest, PreparedRequest, RequestProfile},
+    routing::{Client, PendingBuffers, PendingRequest, PreparedRequest, RequestProfile},
     row_values::RowValues,
     storage_index::StorageIndex,
     trace,
@@ -237,8 +237,10 @@ pub struct Work {
 }
 
 struct PendingChunk {
-    // Rust drops fields in declaration order: drain before releasing credit.
+    // Drain, recycle snapshots, then return credit so the admitted producer
+    // can reuse those addresses without competing with a completion burst.
     request: PendingRequest,
+    _buffers: Option<PendingBuffers>,
     _permit: Permit,
     index: usize,
     context: trace::Context,
@@ -342,9 +344,11 @@ impl PutRun {
     /// Submission or error draining may wait for I/O. Run outside the GIL.
     pub fn submit(&mut self, work: Work, prepared: PreparedRequest) -> Result<()> {
         let _context = trace::enter(work.context);
+        let buffers = self.client.retain_put_buffers(&prepared);
         let request = self.client.submit_prepared(prepared, &mut self.profile)?;
         self.pending.push_back(PendingChunk {
             request,
+            _buffers: buffers,
             _permit: work.permit,
             index: work.index,
             context: work.context,
@@ -413,6 +417,80 @@ mod tests {
                 size,
             },
         }
+    }
+
+    #[cfg(feature = "ucx")]
+    #[test]
+    fn completed_puts_keep_snapshots_until_consumption_and_recycle_before_credit() {
+        let mut server = crate::transport::Server::start("ucx", "ucx://127.0.0.1:0", 4, 0).unwrap();
+        let bytes = 64 * 1024;
+        let client = Arc::new(
+            Client::new(
+                "ucx".into(),
+                vec![server.endpoint.clone()],
+                2,
+                Duration::from_secs(10),
+                2,
+                4,
+                bytes,
+            )
+            .unwrap(),
+        );
+        let pool = client.receive_buffers().unwrap();
+        for abandon in [false, true] {
+            let budget = Budget::new(bytes * 3, 3, 10.0).unwrap();
+            let plan = PutPlan::new(
+                (0..3).map(|i| format!("k{i}")).collect(),
+                "p".into(),
+                vec![dense(bytes)],
+                None,
+                None,
+                bytes,
+            )
+            .unwrap();
+            let mut run = PutRun::new(
+                client.clone(),
+                plan,
+                budget.clone(),
+                RequestProfile::new(false),
+            );
+            let mut addresses = vec![];
+            for value in 0..3 {
+                let seed = pool.take(bytes);
+                addresses.push(seed.as_ptr());
+                pool.recycle(seed);
+                let work = run.advance().unwrap().unwrap();
+                let mut source = vec![value; bytes];
+                let prepared = run.snapshot(&work, &[&source]).unwrap();
+                source.fill(99);
+                run.submit(work, prepared).unwrap();
+            }
+            let deadline = std::time::Instant::now() + Duration::from_secs(10);
+            while !run.pending.iter_mut().all(|p| p.request.probe_ready()) {
+                assert!(std::time::Instant::now() < deadline);
+                thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(budget.usage().unwrap(), (bytes * 3, 3));
+            let held = pool.take(bytes);
+            assert!(!addresses.contains(&held.as_ptr()));
+            if !abandon {
+                for (index, address) in addresses.iter().enumerate() {
+                    run.consume().unwrap();
+                    let recycled = pool.take(bytes);
+                    assert_eq!(recycled.as_ptr(), *address);
+                    assert_eq!(budget.usage().unwrap(), (bytes * (2 - index), 2 - index));
+                }
+                run.finish().unwrap();
+            }
+            drop(run);
+            assert_eq!(budget.usage().unwrap(), (0, 0));
+            if abandon {
+                let recycled = pool.take(bytes);
+                assert_eq!(recycled.as_ptr(), addresses[0]);
+            }
+        }
+        client.close();
+        server.close().unwrap();
     }
 
     #[test]
