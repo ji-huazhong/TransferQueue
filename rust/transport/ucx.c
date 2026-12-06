@@ -189,10 +189,13 @@ int tq_ucx_region_map(tq_ucx *channel, void *address, size_t length, tq_region *
     ucp_mem_map_params_t params;
     memset(&params, 0, sizeof(params));
     params.field_mask = UCP_MEM_MAP_PARAM_FIELD_ADDRESS | UCP_MEM_MAP_PARAM_FIELD_LENGTH |
-                        UCP_MEM_MAP_PARAM_FIELD_MEMORY_TYPE;
+                        UCP_MEM_MAP_PARAM_FIELD_MEMORY_TYPE | UCP_MEM_MAP_PARAM_FIELD_FLAGS;
     params.address = address;
     params.length = length;
     params.memory_type = UCS_MEMORY_TYPE_HOST;
+    // UCX uses on-demand registration where supported, otherwise ordinary
+    // registration. Completion/drain still precedes every unmap and release.
+    params.flags = UCP_MEM_MAP_NONBLOCK;
     ucs_status_t status = ucp_mem_map(channel->owner->context->handle, &params, &mapped->memh);
     if (status != UCS_OK) { free(mapped); return status; }
     mapped->owner = channel->owner; mapped->address = address; mapped->length = length;

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Context-bound host registration and a transport-only diagnostic using the
-//! same post/progress/cancel path as ordinary packets. No shared UCP contexts.
+//! same post/progress/cancel path as ordinary packets.
 use super::*;
 use std::ops::Range;
 use std::time::Instant;

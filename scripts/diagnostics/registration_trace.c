@@ -48,7 +48,7 @@ static observation begin(void) {
 }
 
 static void record(const char *name, observation start, uintptr_t address,
-                   size_t length, uintptr_t handle, int status, int saved_errno) {
+                   size_t length, uintptr_t handle, unsigned flags, int status, int saved_errno) {
     uint64_t end = clock_ns(CLOCK_MONOTONIC);
     uint64_t cpu = clock_ns(CLOCK_THREAD_CPUTIME_ID) - start.cpu;
     struct rusage usage;
@@ -79,11 +79,11 @@ static void record(const char *name, observation start, uintptr_t address,
             "{\"n\":\"%s\",\"t\":%"PRIu64",\"d\":%"PRIu64
             ",\"cpu_ns\":%"PRIu64",\"minor_faults\":%ld,\"major_faults\":%ld"
             ",\"depth\":%u,\"address\":%"PRIuPTR",\"bytes\":%zu"
-            ",\"handle\":%"PRIuPTR",\"status\":%d,\"errno\":%d}\n",
+            ",\"handle\":%"PRIuPTR",\"flags\":%u,\"status\":%d,\"errno\":%d}\n",
             name, start.time, end - start.time, cpu,
             usage.ru_minflt - start.usage.ru_minflt,
             usage.ru_majflt - start.usage.ru_majflt, start.depth,
-            address, length, handle, status, saved_errno);
+            address, length, handle, flags, status, saved_errno);
         if (size > 0 && (size_t)size < sizeof(line) && write(trace_fd, line, size) == size) {
             trace_bytes += size;
         } else {
@@ -117,7 +117,7 @@ struct ibv_mr *ibv_reg_mr(struct ibv_pd *pd, void *address, size_t length, int f
     observation start = begin();
     errno = incoming_errno;
     struct ibv_mr *result = next(pd, address, length, flags);
-    record("ibv_reg_mr", start, (uintptr_t)address, length, (uintptr_t)result,
+    record("ibv_reg_mr", start, (uintptr_t)address, length, (uintptr_t)result, flags,
            result ? 0 : -1, errno);
     return result;
 }
@@ -131,7 +131,7 @@ struct ibv_mr *ibv_reg_mr_iova2(struct ibv_pd *pd, void *address, size_t length,
     observation start = begin();
     errno = incoming_errno;
     struct ibv_mr *result = next(pd, address, length, iova, flags);
-    record("ibv_reg_mr_iova2", start, (uintptr_t)address, length, (uintptr_t)result,
+    record("ibv_reg_mr_iova2", start, (uintptr_t)address, length, (uintptr_t)result, flags,
            result ? 0 : -1, errno);
     return result;
 }
@@ -145,6 +145,6 @@ int ibv_dereg_mr(struct ibv_mr *mr) {
     observation start = begin();
     errno = incoming_errno;
     int result = next(mr);
-    record("ibv_dereg_mr", start, 0, 0, handle, result, errno);
+    record("ibv_dereg_mr", start, 0, 0, handle, 0, result, errno);
     return result;
 }
