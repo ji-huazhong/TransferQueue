@@ -12,7 +12,6 @@ import torch
 from tensordict import NonTensorStack, TensorDict
 
 from transfer_queue import _rust
-from transfer_queue.metadata import KVBatchMeta
 
 from . import tracing
 from .pipeline import ChunkBudget, run_chunks, run_submissions
@@ -681,54 +680,6 @@ class Client:
         )
         return names
 
-    def kv_put(self, key, partition_id, fields=None, tag=None, data_parser=None):
-        if fields is not None and not isinstance(fields, TensorDict):
-            values = {}
-            for name, value in fields.items():
-                if isinstance(value, torch.Tensor):
-                    if value.is_nested:
-                        raise ValueError("use kv_batch_put for nested tensors")
-                    values[name] = value.unsqueeze(0)
-                else:
-                    values[name] = NonTensorStack.from_list([_plain(value)])
-            fields = TensorDict(values, batch_size=[1])
-        return self.kv_batch_put([key], partition_id, fields, None if tag is None else [tag], data_parser)
-
-    def kv_update(self, key, partition_id, fields, merge_fn, finalize=True):
-        if type(fields) is not dict or not fields or any(not isinstance(name, str) or not name for name in fields):
-            raise TypeError("fields must be a non-empty dict with string field names")
-        values = {
-            name: value.unsqueeze(0) if isinstance(value, torch.Tensor) else NonTensorStack.from_list([_plain(value)])
-            for name, value in fields.items()
-        }
-        return self.kv_batch_update([key], partition_id, TensorDict(values, [1]), merge_fn, finalize)
-
-    def kv_batch_update(self, keys, partition_id, fields, merge_fn, finalize=True):
-        if type(keys) is not list or not keys or any(not isinstance(key, str) for key in keys):
-            raise TypeError("keys must be a non-empty list of strings")
-        if not isinstance(fields, TensorDict) or not fields.keys():
-            raise TypeError("fields must be a non-empty TensorDict")
-        if not callable(merge_fn):
-            raise TypeError("merge_fn must be callable")
-        if type(finalize) is not bool:
-            raise TypeError("finalize must be a boolean")
-        keys = _keys(keys)
-        if len(set(keys)) != len(keys):
-            raise ValueError("duplicate keys")
-        schema, columns = _prepare(fields, len(keys))
-        if len(_chunks(schema, len(keys), self._chunk_bytes)) != 1:
-            raise ValueError("updates must fit one transfer block to preserve per-SU atomicity")
-        response, _ = self._call(
-            "update",
-            partition_id,
-            keys,
-            _encode(columns, 0, len(keys), self._native),
-            fields=schema,
-            callback=cloudpickle.dumps(merge_fn),
-            finalize=finalize,
-        )
-        return KVBatchMeta(keys, response["tags"], partition_id, response["data"])
-
     @tracing.api("api.get")
     def kv_batch_get(self, keys, partition_id, select_fields=None, data_parser=None, parser_args=None):
         keys = _keys(keys)
@@ -768,14 +719,6 @@ class Client:
     def _get_native_chunk(self, batch, index):
         batch.execute(index)
 
-    @tracing.timed("python.call")
-    def _get_into(self, output, index, partition, keys, names):
-        header = dict(version=1, op="get", partition=partition, keys=keys, select_fields=names)
-        trace = _rust.trace_context(None)
-        if trace is not None:
-            header["trace"] = trace
-        self._native.get_into(msgpack.packb(header, use_bin_type=True), output, index)
-
     def _get_with_parser(self, keys, partition, select_fields, parser, args):
         layout, _ = self._call("layout", partition, keys, select_fields=_names(select_fields))
         names = [field["name"] for field in layout["fields"]]
@@ -795,11 +738,6 @@ class Client:
         if response["keys"] != keys or {field["name"] for field in response["fields"]} != set(names):
             raise RuntimeError("data_parser response changed keys or fields")
         return _decode(response["fields"], payload, len(keys), self._native)
-
-    def kv_batch_get_by_meta(self, meta, select_fields=None):
-        if select_fields is not None and not set(_names(select_fields)).issubset(meta.fields or []):
-            raise ValueError("requested fields are absent from metadata")
-        return self.kv_batch_get(meta.keys, meta.partition_id, meta.fields if select_fields is None else select_fields)
 
     def kv_list(self, partition_id=None):
         return self._call("list", partition_id or "")[0]["data"]
