@@ -10,7 +10,7 @@ use std::path::Path;
 enum Input {
     Target(OwnerInput),
     Source {
-        request: Request,
+        request: Box<Request>,
         columns: Vec<ColumnReadLease>,
     },
 }
@@ -78,7 +78,7 @@ fn source_inputs(
             }))
             .map_err(|e| e.to_string())?;
             Ok(Input::Source {
-                request,
+                request: Box::new(request),
                 columns: group
                     .into_iter()
                     .map(|c| leases[c].take().unwrap())
