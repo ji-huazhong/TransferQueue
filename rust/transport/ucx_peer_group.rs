@@ -86,17 +86,15 @@ impl PeerGroup {
         mut requests: Vec<OutputRequest>,
         buffers: Option<&BufferPool>,
     ) -> std::result::Result<(), crate::output::ReadError> {
-        let mut indexes = std::collections::BTreeSet::new();
-        if requests.is_empty()
-            || requests
-                .iter()
-                .any(|r| r.endpoint >= self.peers.len() || !indexes.insert(r.endpoint))
-        {
-            return Err("RMA output group requires distinct valid peers"
-                .to_string()
-                .into());
+        if requests.is_empty() || requests.iter().any(|r| r.endpoint >= self.peers.len()) {
+            return Err("RMA output group requires valid peers".to_string().into());
         }
-        let indexes: Vec<_> = indexes.into_iter().collect();
+        let indexes: Vec<_> = requests
+            .iter()
+            .map(|r| r.endpoint)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
         for &index in &indexes {
             self.prepare_peer(index)?;
         }

@@ -425,16 +425,12 @@ impl Client {
         requests: Vec<OutputRequest>,
         completion: Option<Arc<CompletionSignal>>,
     ) -> Result<PendingWrite> {
-        if self.shared.backend != "ucx-rma"
-            || requests.is_empty()
-            || requests.len() > self.shared.endpoints.len()
-        {
+        if self.shared.backend != "ucx-rma" || requests.is_empty() {
             return Err("invalid grouped output submission".into());
         }
-        let mut seen = std::collections::BTreeSet::new();
         for request in &requests {
-            if request.endpoint >= self.shared.endpoints.len() || !seen.insert(request.endpoint) {
-                return Err("grouped output requires distinct valid peers".into());
+            if request.endpoint >= self.shared.endpoints.len() {
+                return Err("grouped output requires valid peers".into());
             }
             protocol::validate_packet(&request.packet)?;
         }

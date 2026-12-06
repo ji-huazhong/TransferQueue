@@ -278,6 +278,8 @@ struct Target {
 }
 impl Target {
     fn new(channel: &Arc<Channel>, owner: OutputAllocation) -> Result<Self> {
+        #[cfg(test)]
+        group_tests::mapped_target(owner.len());
         let mut handle = std::ptr::null_mut();
         let span = trace::Span::new("ucx.rma.output_map", owner.len() as u64);
         if owner.len() > 0 {
@@ -443,24 +445,81 @@ impl PeerRead {
     }
 }
 
-/// Each peer is fully validated before its DMA; output remains private until
-/// every peer finishes and all group registrations and ACKs have been released.
+/// Repeated requests to a peer run in order on the same owner. Their disjoint
+/// output grants share registrations until the complete group has drained.
 pub(super) fn call_group(
     peers: &mut [&mut Connection],
     requests: Vec<crate::transport::OutputRequest>,
     buffers: Option<&BufferPool>,
     owner_id: u64,
 ) -> std::result::Result<(), ReadError> {
-    let mut seen = std::collections::BTreeSet::new();
-    if requests.is_empty()
-        || requests
-            .iter()
-            .any(|r| r.endpoint >= peers.len() || !seen.insert(r.endpoint))
-    {
-        return Err("RMA output group requires distinct valid peers"
-            .to_string()
-            .into());
+    if requests.is_empty() || requests.iter().any(|r| r.endpoint >= peers.len()) {
+        return Err("RMA output group requires valid peers".to_string().into());
     }
+    let mut allocations: Vec<OutputAllocation> = vec![];
+    let mut queued: Vec<VecDeque<_>> = (0..peers.len()).map(|_| VecDeque::new()).collect();
+    for request in requests {
+        for allocation in request.grant.registration_allocations()? {
+            if !allocations.iter().any(|a| a.same_allocation(&allocation)) {
+                allocations.push(allocation);
+            }
+        }
+        queued[request.endpoint].push_back(request);
+    }
+    let mut targets = None;
+    let mut completed = vec![];
+    loop {
+        let wave: Vec<_> = queued.iter_mut().filter_map(VecDeque::pop_front).collect();
+        if wave.is_empty() {
+            break;
+        }
+        completed.extend(read_wave(
+            peers,
+            wave,
+            buffers,
+            owner_id,
+            &mut allocations,
+            &mut targets,
+        )?);
+    }
+    let mut targets = Rc::try_unwrap(targets.unwrap())
+        .map_err(|_| "RMA registration still retained".to_string())?;
+    for target in &mut targets {
+        target.unmap()?;
+    }
+    drop(targets);
+    for output in completed {
+        let _context = trace::enter(output.context);
+        trace::record(
+            "ucx.rma.completion",
+            trace::now(),
+            0,
+            output.bytes as u64,
+            0,
+            [output.reads as u64, output.reads as u64, 0, 0],
+        );
+        // Every wave is acknowledged and drained, and all registrations are
+        // released. A later-wave error instead drops all grants as failed.
+        unsafe { output.write.complete() };
+    }
+    Ok(())
+}
+
+struct CompletedOutput {
+    write: crate::output::RegisteredWrite,
+    context: trace::Context,
+    bytes: usize,
+    reads: usize,
+}
+
+fn read_wave(
+    peers: &mut [&mut Connection],
+    requests: Vec<crate::transport::OutputRequest>,
+    buffers: Option<&BufferPool>,
+    owner_id: u64,
+    allocations: &mut Vec<OutputAllocation>,
+    targets: &mut Option<Rc<Vec<Target>>>,
+) -> std::result::Result<Vec<CompletedOutput>, ReadError> {
     let mut budget = peers[0]
         .rma_budget
         .ok_or("missing RMA group budget".to_string())?;
@@ -477,14 +536,6 @@ pub(super) fn call_group(
     let capacity = batches
         .checked_mul(budget.operations)
         .ok_or("Read plan capacity overflow".to_string())?;
-    let mut allocations: Vec<OutputAllocation> = vec![];
-    for request in &requests {
-        for allocation in request.grant.registration_allocations()? {
-            if !allocations.iter().any(|a| a.same_allocation(&allocation)) {
-                allocations.push(allocation);
-            }
-        }
-    }
     let mut pending = vec![];
     for request in requests {
         let peer = &mut peers[request.endpoint];
@@ -500,12 +551,17 @@ pub(super) fn call_group(
     owner_context.0[6] = owner_id;
     owner_context.0[7] = trace::id();
     let _owner = trace::enter(owner_context);
-    let targets = Rc::new(
-        allocations
-            .into_iter()
-            .map(|a| Target::new(&peers[0].channel, a))
-            .collect::<Result<Vec<_>>>()?,
-    );
+    if targets.is_none() {
+        // Source preparation runs remotely while this owner registers output.
+        // Later requests reuse the same owner-local registrations.
+        *targets = Some(Rc::new(
+            std::mem::take(allocations)
+                .into_iter()
+                .map(|a| Target::new(&peers[0].channel, a))
+                .collect::<Result<Vec<_>>>()?,
+        ));
+    }
+    let targets = Rc::clone(targets.as_ref().unwrap());
     let metadata = control_receive::MetadataBudget::new();
     let mut receiving = pending
         .into_iter()
@@ -680,33 +736,21 @@ pub(super) fn call_group(
         writes.push((peer.endpoint, write, peer.context, peer.bytes, peer.ordinal));
     }
     release_keys.finish(0);
-    let mut targets =
-        Rc::try_unwrap(targets).map_err(|_| "RMA registration still retained".to_string())?;
-    for target in &mut targets {
-        target.unmap()?;
-    }
-    drop(targets);
     let acknowledge = trace::Span::new("ucx.rma.acknowledge", 0);
     for (endpoint, _, context, _, _) in &writes {
         let _context = trace::enter(*context);
         peers[*endpoint].send_bytes(&[0xd3])?;
     }
     acknowledge.finish(0);
-    for (_, write, context, bytes, reads) in writes {
-        let _context = trace::enter(context);
-        trace::record(
-            "ucx.rma.completion",
-            trace::now(),
-            0,
-            bytes as u64,
-            0,
-            [reads as u64, reads as u64, 0, 0],
-        );
-        // Full checked ledger, drained engine, no registrations or extra lease,
-        // and all group ACKs succeeded. Only now may a grant be marked complete.
-        unsafe { write.complete() };
-    }
-    Ok(())
+    Ok(writes
+        .into_iter()
+        .map(|(_, write, context, bytes, reads)| CompletedOutput {
+            write,
+            context,
+            bytes,
+            reads,
+        })
+        .collect())
 }
 
 impl Connection {

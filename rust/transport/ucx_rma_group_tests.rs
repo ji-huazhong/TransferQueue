@@ -12,6 +12,11 @@ type CompletionGate = (mpsc::Sender<()>, Arc<BatchOutput>);
 thread_local! {
     static FIRST_WINDOW: RefCell<Option<CompletionGate>> = const { RefCell::new(None) };
     static COMPLETION: RefCell<Option<(usize, usize, usize)>> = const { RefCell::new(None) };
+    static MAPPINGS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+}
+
+pub(super) fn mapped_target(bytes: usize) {
+    MAPPINGS.with(|m| m.borrow_mut().push(bytes));
 }
 
 pub(super) fn record_completion(limit: usize, peak: usize, bytes: usize) {
@@ -32,6 +37,7 @@ impl Drop for ResetGate {
     fn drop(&mut self) {
         FIRST_WINDOW.with(|slot| slot.borrow_mut().take());
         COMPLETION.with(|slot| slot.borrow_mut().take());
+        MAPPINGS.with(|slot| slot.borrow_mut().clear());
     }
 }
 
@@ -109,6 +115,7 @@ fn server(
     index: usize,
     gate: Option<mpsc::Receiver<()>>,
     malformed: bool,
+    requests: usize,
 ) -> (String, mpsc::Sender<()>, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
@@ -116,64 +123,78 @@ fn server(
     let worker = thread::spawn(move || {
         let (socket, _) = listener.accept().unwrap();
         let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
-        let packet = connection.receive(TIMEOUT).unwrap().unwrap();
-        assert_eq!(packet, vec![b"request".to_vec()]);
-        let owner = Arc::new(vec![index as u8 + 7; BYTES]);
-        let source =
-            registered::RegisteredRegion::owned(Arc::clone(&connection.channel), owner, 0..BYTES)
-                .unwrap();
-        let buffer = source.send_buffer(0..BYTES).unwrap();
-        let mut key = std::ptr::null_mut();
-        let mut length = 0;
-        check(unsafe {
-            tq_ucx_region_pack(
-                connection.channel.as_ptr(),
-                buffer.region,
-                &mut key,
-                &mut length,
+        let mut sources = vec![];
+        for offset in 0..requests {
+            let index = index + offset;
+            let packet = connection.receive(TIMEOUT).unwrap().unwrap();
+            assert_eq!(packet, vec![b"request".to_vec()]);
+            let owner = Arc::new(vec![index as u8 + 7; BYTES]);
+            let source = registered::RegisteredRegion::owned(
+                Arc::clone(&connection.channel),
+                owner,
+                0..BYTES,
             )
-        })
-        .unwrap();
-        let packed = unsafe { std::slice::from_raw_parts(key.cast::<u8>(), length) }.to_vec();
-        unsafe { tq_ucx_key_release(key) };
-        let descriptor = Descriptor {
-            version: if malformed { 2 } else { 1 },
-            response: Response {
-                keys: vec![format!("row-{index}")],
-                fields: vec![field(1)],
-                ..Default::default()
-            },
-            regions: vec![RegionDescriptor {
-                address: buffer.data as usize as u64,
-                length: BYTES,
-                key: rmpv::Value::Binary(packed),
-            }],
-            payload: vec![vec![SourceSpan {
-                region: 0,
-                offset: 0,
-                length: BYTES,
-            }]],
-        };
-        if let Some(gate) = gate {
-            // The fast peer must finish a real window before this peer emits
-            // even its counts frame. An all-descriptor barrier cannot pass.
-            gate.recv_timeout(TIMEOUT)
-                .expect("ready peer blocked on delayed peer");
-        }
-        connection
-            .send_frames(&[Frame::Owned(rmp_serde::to_vec_named(&descriptor).unwrap())])
             .unwrap();
-        // A real source keeps progressing UCX while waiting for ACK. This is
-        // also necessary for the local test transport's active-message path.
-        let mut ack = [0];
-        let status = connection.receive_bytes(&mut ack, TIMEOUT);
-        if status == 0 {
-            assert_eq!(ack, [0xd3]);
+            let buffer = source.send_buffer(0..BYTES).unwrap();
+            let mut key = std::ptr::null_mut();
+            let mut length = 0;
+            check(unsafe {
+                tq_ucx_region_pack(
+                    connection.channel.as_ptr(),
+                    buffer.region,
+                    &mut key,
+                    &mut length,
+                )
+            })
+            .unwrap();
+            let packed = unsafe { std::slice::from_raw_parts(key.cast::<u8>(), length) }.to_vec();
+            unsafe { tq_ucx_key_release(key) };
+            let descriptor = Descriptor {
+                version: if malformed && offset + 1 == requests {
+                    2
+                } else {
+                    1
+                },
+                response: Response {
+                    keys: vec![format!("row-{index}")],
+                    fields: vec![field(1)],
+                    ..Default::default()
+                },
+                regions: vec![RegionDescriptor {
+                    address: buffer.data as usize as u64,
+                    length: BYTES,
+                    key: rmpv::Value::Binary(packed),
+                }],
+                payload: vec![vec![SourceSpan {
+                    region: 0,
+                    offset: 0,
+                    length: BYTES,
+                }]],
+            };
+            if offset == 0
+                && let Some(gate) = &gate
+            {
+                // The fast peer must finish a real window before this peer emits
+                // even its counts frame. An all-descriptor barrier cannot pass.
+                gate.recv_timeout(TIMEOUT)
+                    .expect("ready peer blocked on delayed peer");
+            }
+            connection
+                .send_frames(&[Frame::Owned(rmp_serde::to_vec_named(&descriptor).unwrap())])
+                .unwrap();
+            // A real source keeps progressing UCX while waiting for ACK. This is
+            // also necessary for the local test transport's active-message path.
+            let mut ack = [0];
+            let status = connection.receive_bytes(&mut ack, TIMEOUT);
+            if status == 0 {
+                assert_eq!(ack, [0xd3]);
+            }
+            sources.push(source);
         }
         // Keep the export alive through client success or error/drain. These
         // raw test servers use an out-of-band lifetime gate, not product ACK.
         done.recv_timeout(TIMEOUT).unwrap();
-        drop(source);
+        drop(sources);
     });
     (endpoint, release, worker)
 }
@@ -185,7 +206,10 @@ fn delayed_peer(malformed: bool, credit: Option<usize>) {
     let (completed, gate) = mpsc::channel();
     FIRST_WINDOW.with(|slot| *slot.borrow_mut() = Some((completed, Arc::clone(&output))));
     let _reset = ResetGate;
-    let servers = [server(0, None, false), server(1, Some(gate), malformed)];
+    let servers = [
+        server(0, None, false, 1),
+        server(1, Some(gate), malformed, 1),
+    ];
     let endpoints: Vec<_> = servers.iter().map(|s| s.0.clone()).collect();
     let mut group = PeerGroup::connect(&endpoints, TIMEOUT, 128).unwrap();
     let requests = (0..2)
@@ -245,4 +269,45 @@ fn group_admission_credit_bounds_both_peers_and_split_reads() {
 #[test]
 fn reduced_credit_still_drains_after_late_peer_failure() {
     delayed_peer(true, Some(37));
+}
+
+#[test]
+fn repeated_peer_reads_share_registration_and_fail_atomically() {
+    for malformed in [false, true] {
+        let _reset = ResetGate;
+        MAPPINGS.with(|slot| slot.borrow_mut().clear());
+        let keys: Vec<_> = (0..3).map(|i| format!("row-{i}")).collect();
+        let output = Arc::new(
+            BatchOutput::new(keys.clone(), vec![field(3)], vec![(0, 1), (1, 2), (2, 3)]).unwrap(),
+        );
+        let (endpoint, release, worker) = server(0, None, malformed, 3);
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, 128).unwrap();
+        let requests = (0..3)
+            .map(|index| OutputRequest {
+                endpoint: 0,
+                packet: vec![Frame::Owned(b"request".to_vec())],
+                grant: output.begin(index, &keys[index..index + 1]).unwrap(),
+                context: trace::context(),
+                read_bytes: std::num::NonZeroUsize::new(73),
+            })
+            .collect();
+        let result = group.call_into(requests, None);
+        drop(group);
+        release.send(()).unwrap();
+        worker.join().unwrap();
+        MAPPINGS.with(|slot| assert_eq!(*slot.borrow(), vec![3 * BYTES]));
+        if malformed {
+            assert!(result.is_err());
+            assert!(
+                output.finish().is_err(),
+                "an earlier wave published partial output"
+            );
+        } else {
+            result.unwrap();
+            assert_eq!(
+                output.finish().unwrap(),
+                vec![[vec![7; BYTES], vec![8; BYTES], vec![9; BYTES]].concat()]
+            );
+        }
+    }
 }
