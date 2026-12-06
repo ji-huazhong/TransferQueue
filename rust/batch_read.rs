@@ -11,6 +11,7 @@ use crate::{
     protocol::{self, ColumnLayout, Field, Packet, Request},
     read_plan,
     routing::Client,
+    row_values::RowValues,
     trace,
 };
 use std::{
@@ -124,11 +125,10 @@ impl ReadBatch {
         crate::read_plan::validate_order(&order, count)?;
         let mut keys = vec![String::new(); count];
         let mut fields = batches[0].fields.clone();
-        let mut shapes = vec![vec![vec![]; count]; fields.len()];
-        let mut sizes = vec![vec![0; count]; fields.len()];
+        let mut sources = vec![(0, 0); count];
         let mut ranges = Vec::with_capacity(batches.len());
         let mut start = 0;
-        for (batch, rows) in batches.iter().zip(positions) {
+        for (index, (batch, rows)) in batches.iter().zip(positions).enumerate() {
             batch.check_process()?;
             match &batch.destination {
                 Destination::Direct(state) => {
@@ -160,24 +160,30 @@ impl ReadBatch {
             }
             for (local, &row) in rows.iter().enumerate() {
                 keys[row] = batch.keys[local].clone();
-                for (column, field) in batch.fields.iter().enumerate() {
-                    shapes[column][row] = field.shapes[local].clone();
-                    sizes[column][row] = field.sizes[local];
-                }
+                sources[row] = (index, local);
             }
             ranges.push((start, start + rows.len()));
             start += rows.len();
         }
-        for ((field, shapes), sizes) in fields.iter_mut().zip(shapes).zip(sizes) {
-            if field.kind == "tensor"
-                && shapes
+        for (column, field) in fields.iter_mut().enumerate() {
+            field.shapes = RowValues::from_refs(
+                sources
                     .iter()
-                    .any(|shape| shape.get(1..) != shapes[0].get(1..))
+                    .map(|&(index, row)| &batches[index].fields[column].shapes[row]),
+            );
+            field.sizes = RowValues::from_refs(
+                sources
+                    .iter()
+                    .map(|&(index, row)| &batches[index].fields[column].sizes[row]),
+            );
+            if field.kind == "tensor"
+                && field
+                    .shapes
+                    .iter()
+                    .any(|shape| shape.get(1..) != field.shapes[0].get(1..))
             {
                 return Err("incompatible read batch fields".into());
             }
-            field.shapes = shapes.into();
-            field.sizes = sizes.into();
         }
         let schema = batches[0].export_schema(&fields)?;
         let output = Arc::new(BatchOutput::mapped(keys, fields, ranges, Some(order))?);
@@ -721,6 +727,8 @@ impl ReadBatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    include!("../scripts/diagnostics/get_layout_probe.rs");
     use crate::protocol::Response;
     use std::{sync::mpsc, thread, time::Duration};
 

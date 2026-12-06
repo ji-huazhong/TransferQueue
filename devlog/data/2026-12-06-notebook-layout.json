@@ -1,0 +1,157 @@
+{
+  "baseline_source": "92afe16",
+  "candidate_change": "merge row metadata by reference without per-row shape clones",
+  "candidate_file": "rust/batch_read.rs",
+  "candidate_file_sha256": "d591f182cf97f8b1b89adb13db4f32e75408692452069821b2b75c2b1aab57fa",
+  "diagnostic": "scripts/diagnostics/get_layout_probe.rs",
+  "scope": "CPU merged layout/output planning and release; no payload touch, network or public API",
+  "process_policy": "one fresh process per version; four rounds including first, 100 calls per round; identical fixture and resource settings",
+  "baseline": [
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 1,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00377222711,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 2,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.0037395794799999996,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 3,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.003940203440000001,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 4,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00403871633,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 1,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00378574613,
+      "storage_units": 16
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 2,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.0037898758500000003,
+      "storage_units": 16
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 3,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.0037830961800000003,
+      "storage_units": 16
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 4,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.0038120552,
+      "storage_units": 16
+    }
+  ],
+  "candidate": [
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 1,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.0007917277999999999,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 2,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00080637347,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 3,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.0007994650300000001,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 4,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.0007971187,
+      "storage_units": 8
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 1,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00079900899,
+      "storage_units": 16
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 2,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00079193789,
+      "storage_units": 16
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 3,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00079828892,
+      "storage_units": 16
+    },
+    {
+      "calls": 100,
+      "fields": 15,
+      "round": 4,
+      "rows": 4096,
+      "scope": "merged layout/output planning and release; no payload touch, network or public API",
+      "seconds_per_call": 0.00079420803,
+      "storage_units": 16
+    }
+  ]
+}

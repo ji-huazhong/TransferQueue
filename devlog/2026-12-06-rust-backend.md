@@ -189,6 +189,30 @@ complex 的最终 Python 解码约为 0.659 秒。它们和注册、Read 可能�
 
 ## 验证与后续工作
 
+### GET layout 合并保持紧凑表示
+
+此前多 SU 合并会把相同 shape 展开为每行一个对象，再转回 `RowValues`。
+现在只构造逻辑行到来源行的映射，借用原 shape/size 构造紧凑元数据；
+保留批次状态、字段兼容性、行排列和结果发布校验，没有依赖固定 SU 数。
+
+Notebook 上使用同一普通 Medium fixture、每组四轮含首轮，每轮 100 次。
+计时包含 merged layout、虚拟输出分配与释放，不触碰 payload，不执行网络或公开 API。
+[逐轮数据](data/2026-12-06-notebook-layout.json)记录基线和候选源码文件校验值。
+
+| SU | 修改前每次 ms | 修改后每次 ms | 耗时下降 |
+| --- | ---: | ---: | ---: |
+| 16 | 3.793 | 0.796 | 79.0% |
+| 8 | 3.873 | 0.799 | 79.4% |
+
+重跑命令：
+
+```sh
+cargo test --release --locked --lib batch_read::tests::merge_layout_metadata -- --exact --ignored --nocapture --test-threads=1
+```
+
+这减少约 3 ms 的规划开销，不等于 GET 吞吐已达标。普通 Medium 在 200 Gb/s 下
+整个 PUT 或 GET 各只有约 322 ms；仍需解决注册和复制的秒级耗时。
+
 ### 普通 Medium 的 Notebook CPU 筛选
 
 [可重跑的诊断](../scripts/diagnostics/get_assembly_probe.rs)直接调用生产
