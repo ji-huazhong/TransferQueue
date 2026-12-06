@@ -1,0 +1,679 @@
+// Copyright 2026 Huawei Technologies Co., Ltd. All Rights Reserved.
+// Copyright 2026 The TransferQueue Team
+// SPDX-License-Identifier: Apache-2.0
+
+//! A client-owned CPU pool. Scoped work completes before borrowed input returns.
+use crate::{Result, copy_observation, trace};
+use rayon::{ThreadPool, prelude::*};
+use std::{
+    mem::MaybeUninit,
+    sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
+
+// Scheduling hint only: no permits, admission limit, or payload ownership.
+// Keep spare work for Rayon stealing as overlapping copy calls come and go.
+const TASKS_PER_WORKER: usize = 4;
+
+struct CopyActivity<'a>(&'a AtomicUsize);
+
+impl<'a> CopyActivity<'a> {
+    fn enter(active: &'a AtomicUsize) -> (Self, usize) {
+        let count = active.fetch_add(1, Ordering::Relaxed) + 1;
+        (Self(active), count)
+    }
+}
+
+impl Drop for CopyActivity<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+fn task_width(total: usize, workers: usize, active: usize) -> usize {
+    let tasks = (workers * TASKS_PER_WORKER)
+        .div_ceil(active)
+        .clamp(1, workers);
+    total.div_ceil(tasks).max(1)
+}
+
+/// A logical byte stream assembled from borrowed, already validated row slices.
+/// Tasks may cross row boundaries; no source borrow outlives the pool call.
+pub struct CopyPlan<'a> {
+    pieces: Vec<&'a [u8]>,
+    offsets: Vec<usize>,
+    context: trace::Context,
+    #[cfg(all(test, target_arch = "aarch64"))]
+    pub(crate) kernel: kernels::Kernel,
+}
+
+impl<'a> CopyPlan<'a> {
+    pub fn new(pieces: Vec<&'a [u8]>) -> Result<Self> {
+        let mut offsets = vec![0usize];
+        for piece in &pieces {
+            offsets.push(
+                offsets
+                    .last()
+                    .unwrap()
+                    .checked_add(piece.len())
+                    .ok_or("copy size overflow")?,
+            );
+        }
+        Ok(Self {
+            pieces,
+            offsets,
+            context: trace::context(),
+            #[cfg(all(test, target_arch = "aarch64"))]
+            kernel: kernels::Kernel::Standard,
+        })
+    }
+
+    pub fn len(&self) -> usize {
+        *self.offsets.last().unwrap()
+    }
+
+    pub fn pieces(&self) -> &[&'a [u8]] {
+        &self.pieces
+    }
+
+    /// Select logical byte ranges without materializing an intermediate frame.
+    /// Ranges may cross pieces, repeat or reorder bytes; empty ranges are valid.
+    /// The returned plan borrows the original owners, not this plan's metadata.
+    pub fn select(&self, ranges: impl IntoIterator<Item = std::ops::Range<usize>>) -> Result<Self> {
+        let mut pieces = Vec::new();
+        for range in ranges {
+            if range.start > range.end || range.end > self.len() {
+                return Err("copy source range out of bounds".into());
+            }
+            if range.is_empty() {
+                continue;
+            }
+            let mut index = self
+                .offsets
+                .partition_point(|&offset| offset <= range.start)
+                - 1;
+            let mut start = range.start;
+            while start < range.end {
+                let end = range.end.min(self.offsets[index + 1]);
+                if start < end {
+                    pieces.push(
+                        &self.pieces[index][start - self.offsets[index]..end - self.offsets[index]],
+                    );
+                }
+                start = end;
+                index += 1;
+            }
+        }
+        Self::new(pieces)
+    }
+
+    fn first_piece(&self, start: usize, maximum: usize) -> &[u8] {
+        let row = self.offsets.partition_point(|&offset| offset <= start) - 1;
+        let offset = start - self.offsets[row];
+        let piece = &self.pieces[row][offset..];
+        &piece[..maximum.min(piece.len())]
+    }
+
+    fn copy_range(&self, destination: &mut [MaybeUninit<u8>], start: usize) {
+        let mut row = self.offsets.partition_point(|&offset| offset <= start) - 1;
+        let mut copied = 0;
+        while copied < destination.len() {
+            let source_offset = start + copied - self.offsets[row];
+            let amount = (self.pieces[row].len() - source_offset).min(destination.len() - copied);
+            let source = &self.pieces[row][source_offset..source_offset + amount];
+            let target = &mut destination[copied..copied + amount];
+            #[cfg(all(test, target_arch = "aarch64"))]
+            if self.kernel != kernels::Kernel::Standard {
+                kernels::copy(source, target, self.kernel);
+                copied += amount;
+                row += 1;
+                continue;
+            }
+            // SAFETY: equal, in-bounds lengths; callers supply exclusive target
+            // slices which cannot alias the immutable sources. No u8 view of
+            // uninitialized output is created. The validated plan covers it all.
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    source.as_ptr(),
+                    target.as_mut_ptr().cast::<u8>(),
+                    amount,
+                );
+            }
+            copied += amount;
+            row += 1;
+        }
+    }
+}
+
+pub struct CopyExecutor {
+    limit: usize,
+    active: AtomicUsize,
+    // Diagnostic replay only; absent from the product layout and API.
+    #[cfg(test)]
+    probe: performance::Settings,
+    pool: OnceLock<ThreadPool>,
+    initialize: Mutex<()>,
+    pid: u32,
+    sampling: copy_observation::Sampling,
+}
+
+impl CopyExecutor {
+    pub fn new(limit: usize) -> Result<Self> {
+        if !(1..=64).contains(&limit) {
+            return Err("copy_concurrency must be in 1..64".into());
+        }
+        Ok(Self {
+            limit,
+            active: AtomicUsize::new(0),
+            #[cfg(test)]
+            probe: Default::default(),
+            pool: OnceLock::new(),
+            initialize: Mutex::new(()),
+            pid: std::process::id(),
+            sampling: Default::default(),
+        })
+    }
+
+    pub fn limit(&self) -> usize {
+        self.limit
+    }
+
+    /// Scatter a completed, immutable receive window into exclusive output
+    /// slices. Reuse the byte-balanced planner, independently of wire size.
+    /// Only slice metadata is allocated; all nested work finishes before the
+    /// caller may release its receive-window lease.
+    #[cfg(any(feature = "ucx", test))]
+    pub fn scatter(
+        &self,
+        source: &[u8],
+        destinations: Vec<&mut [MaybeUninit<u8>]>,
+        stage: &'static str,
+    ) -> Result<()> {
+        let total = destinations
+            .iter()
+            .try_fold(0usize, |sum, out| sum.checked_add(out.len()))
+            .ok_or("scatter size overflow")?;
+        if total != source.len() {
+            return Err("scatter source and destination lengths differ".into());
+        }
+        let mut offset = 0;
+        let plans = destinations
+            .iter()
+            .map(|out| {
+                let start = offset;
+                offset += out.len();
+                CopyPlan::new(vec![&source[start..offset]])
+            })
+            .collect::<Result<Vec<_>>>()?;
+        self.copy(destinations, &plans, stage)
+    }
+
+    pub fn copy(
+        &self,
+        destinations: Vec<&mut [MaybeUninit<u8>]>,
+        plans: &[CopyPlan<'_>],
+        stage: &'static str,
+    ) -> Result<()> {
+        if destinations.len() != plans.len()
+            || destinations
+                .iter()
+                .zip(plans)
+                .any(|(out, plan)| out.len() != plan.len())
+        {
+            return Err("copy plan and destination lengths differ".into());
+        }
+        let total = plans
+            .iter()
+            .try_fold(0usize, |sum, p| sum.checked_add(p.len()))
+            .ok_or("copy size overflow")?;
+        let (_activity, active) = CopyActivity::enter(&self.active);
+        let width = task_width(total, self.limit(), active);
+        #[cfg(test)]
+        let (width, _probe_activity) = self.probe.plan(width, total, self.limit());
+        let observing = copy_observation::enabled();
+        let planning = observing.then(|| trace::Span::new("copy.plan", total as u64));
+        let ranges = destinations.len();
+        let mut tasks = vec![];
+        let mut batch = vec![];
+        let mut used = 0usize;
+        for (destination, plan) in destinations.into_iter().zip(plans) {
+            let mut destination = destination;
+            let mut start = 0;
+            while !destination.is_empty() {
+                let length = (width - used).min(destination.len());
+                let (part, rest) = destination.split_at_mut(length);
+                batch.push((part, start, plan));
+                start += length;
+                used += length;
+                destination = rest;
+                if used == width {
+                    tasks.push((std::mem::take(&mut batch), used));
+                    used = 0;
+                }
+            }
+        }
+        if !batch.is_empty() {
+            tasks.push((batch, used));
+        }
+        if let Some(planning) = planning {
+            planning.finish(0);
+            trace::record(
+                "copy.plan_shape",
+                trace::now(),
+                0,
+                total as u64,
+                0,
+                [
+                    tasks.len() as u64,
+                    ranges as u64,
+                    plans.iter().map(|p| p.pieces.len() as u64).sum(),
+                    width as u64,
+                ],
+            );
+        }
+        let sampled_task = self.sampling.task(tasks.len());
+        let ready = if observing { trace::now() } else { 0 };
+        // Caller-thread wall/CPU around the synchronous pool handoff and join.
+        // Includes pool initialization, task work and observation when enabled;
+        // it is not a measurement of scheduler delay or memcpy alone.
+        let _execution = observing.then(|| trace::Span::new("copy.execute", total as u64));
+        // Task width depends on bytes and overlapping calls, not peers or fields. Rayon
+        // shares these tasks across this client's fixed pool, including a large
+        // single field or one endpoint. Split mutable slices prove disjointness.
+        self.run(|| {
+            tasks
+                .into_par_iter()
+                .enumerate()
+                .for_each(|(index, (batch, task_bytes))| {
+                    let _task_context = trace::enter(batch[0].2.context);
+                    let id = if observing { trace::id() } else { 0 };
+                    copy_observation::ready_wait(
+                        "copy.task_ready_wait",
+                        ready,
+                        id,
+                        task_bytes,
+                        batch.len(),
+                    );
+                    let mut sample = sampled_task == Some(index);
+                    let mut tasks = batch.into_iter().peekable();
+                    while let Some((destination, start, plan)) = tasks.next() {
+                        let context = plan.context;
+                        let _context = trace::enter(context);
+                        let mut bytes = destination.len();
+                        let source = sample.then(|| plan.first_piece(start, destination.len()));
+                        if let Some(source) = source {
+                            copy_observation::pages(
+                                id,
+                                false,
+                                source,
+                                &destination[..source.len()],
+                            );
+                        }
+                        let mut span = trace::Span::new(stage, 0);
+                        plan.copy_range(destination, start);
+                        while tasks
+                            .peek()
+                            .is_some_and(|(_, _, plan)| plan.context == context)
+                        {
+                            let (destination, start, plan) = tasks.next().unwrap();
+                            bytes += destination.len();
+                            plan.copy_range(destination, start);
+                        }
+                        span.set_bytes(bytes as u64);
+                        drop(span);
+                        if let Some(source) = source {
+                            copy_observation::pages(id, true, source, &destination[..source.len()]);
+                        }
+                        sample = false;
+                    }
+                })
+        })
+    }
+
+    pub fn copy_owned(
+        &self,
+        destinations: &mut [Vec<u8>],
+        plans: &[CopyPlan<'_>],
+        stage: &'static str,
+    ) -> Result<()> {
+        if destinations.len() != plans.len()
+            || destinations
+                .iter()
+                .zip(plans)
+                .any(|(out, p)| !out.is_empty() || out.capacity() < p.len())
+        {
+            return Err("snapshot buffers must be empty with sufficient capacity".into());
+        }
+        let slices = destinations
+            .iter_mut()
+            .zip(plans)
+            .map(|(out, plan)| &mut out.spare_capacity_mut()[..plan.len()])
+            .collect();
+        self.copy(slices, plans, stage)?;
+        for (out, plan) in destinations.iter_mut().zip(plans) {
+            // SAFETY: every byte was initialized above; borrowed tasks are
+            // drained before copy returns. Failure leaves Vec lengths at zero.
+            unsafe {
+                out.set_len(plan.len());
+            }
+        }
+        Ok(())
+    }
+
+    pub fn run<T: Send>(&self, task: impl FnOnce() -> T + Send) -> Result<T> {
+        Ok(self.ready_pool()?.install(task))
+    }
+
+    /// Keep the producer on its calling thread (e.g. the UCX owner). Only
+    /// explicitly spawned, borrowed CPU work runs in our reusable pool. Every
+    /// child is joined on success, error and unwind before returning.
+    #[cfg(any(feature = "ucx", test))]
+    pub fn scope<'scope, T>(&self, task: impl FnOnce(&rayon::Scope<'scope>) -> T) -> Result<T> {
+        Ok(self.ready_pool()?.in_place_scope(task))
+    }
+
+    fn ready_pool(&self) -> Result<&ThreadPool> {
+        // Initialization occurs on the caller before any network work. Racing
+        // initializers must not create independent pools with separate budgets.
+        // A failed build is returned rather than cached as a permanent failure.
+        if self.pid != std::process::id() {
+            return Err("copy executor cannot be used after fork".into());
+        }
+        if self.pool.get().is_none() {
+            let preparing =
+                copy_observation::enabled().then(|| trace::Span::new("copy.pool_ready", 0));
+            let _guard = self
+                .initialize
+                .lock()
+                .map_err(|_| "copy pool initialization failed")?;
+            if self.pool.get().is_none() {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(self.limit)
+                    .thread_name(|i| format!("tq-copy-{i}"))
+                    .build()
+                    .map_err(|e| format!("copy pool creation failed: {e}"))?;
+                let _ = self.pool.set(pool);
+            }
+            if let Some(preparing) = preparing {
+                preparing.finish(0);
+            }
+        }
+        Ok(self.pool.get().unwrap())
+    }
+}
+
+impl Drop for CopyExecutor {
+    fn drop(&mut self) {
+        // Parent workers do not exist in the child. Do not enter an inherited
+        // Rayon registry; the child releases these process-local pages on exit.
+        if self.pid != std::process::id()
+            && let Some(pool) = self.pool.take()
+        {
+            std::mem::forget(pool);
+        }
+    }
+}
+
+#[cfg(test)]
+mod performance {
+    include!("../scripts/diagnostics/copy_probe.rs");
+}
+
+#[cfg(all(test, target_arch = "aarch64"))]
+pub(crate) mod kernels {
+    include!("../scripts/diagnostics/copy_kernels.rs");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn logical_ranges_cross_empty_pieces_and_preserve_repeated_order() {
+        let plan = CopyPlan::new(vec![b"", b"ab", b"", b"cdef", b"", b"gh", b""]).unwrap();
+        let selected = plan.select([3..8, 0..0, 0..3, 2..6, 8..8]).unwrap();
+        let mut output = vec![Vec::with_capacity(selected.len())];
+        CopyExecutor::new(4)
+            .unwrap()
+            .copy_owned(&mut output, &[selected], "test.copy")
+            .unwrap();
+        assert_eq!(output[0], b"defghabccdef");
+        assert!(plan.select([0..9]).is_err());
+        assert!(plan.select([std::ops::Range { start: 3, end: 2 }]).is_err());
+        assert_eq!(
+            CopyPlan::new(vec![]).unwrap().select([0..0]).unwrap().len(),
+            0
+        );
+    }
+    use std::{collections::HashSet, sync::Barrier};
+
+    #[test]
+    fn adaptive_split_preserves_low_load_supply_and_bounded_work() {
+        for workers in [1, 2, 3, 8, 32, 64] {
+            for total in [0, 1, 129, 8191, 8 * 1024 * 1024] {
+                for active in 1..=TASKS_PER_WORKER {
+                    assert_eq!(
+                        task_width(total, workers, active),
+                        total.div_ceil(workers).max(1)
+                    );
+                }
+                let mut previous = 0;
+                for active in 1..=256 {
+                    let width = task_width(total, workers, active);
+                    assert!(width >= previous);
+                    assert!(total.div_ceil(width) <= workers);
+                    previous = width;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn activity_is_released_during_unwind_without_reserving_workers() {
+        let executor = CopyExecutor::new(2).unwrap();
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            executor
+                .scope(|scope| {
+                    scope.spawn(|_| {
+                        let (_guard, count) = CopyActivity::enter(&executor.active);
+                        assert!(count > 0);
+                        panic!("injected scoped failure");
+                    });
+                })
+                .unwrap();
+        }));
+        assert!(failed.is_err());
+        assert_eq!(executor.active.load(Ordering::Relaxed), 0);
+        let plan = CopyPlan::new(vec![b"still usable"]).unwrap();
+        let mut out = [Vec::with_capacity(plan.len())];
+        executor.copy_owned(&mut out, &[plan], "test.copy").unwrap();
+        assert_eq!(out[0], b"still usable");
+        assert_eq!(executor.active.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn overlapping_ragged_copies_preserve_bytes_and_release_activity() {
+        let executor = CopyExecutor::new(8).unwrap();
+        let barrier = Barrier::new(16);
+        std::thread::scope(|scope| {
+            for producer in 0..16 {
+                let executor = &executor;
+                let barrier = &barrier;
+                scope.spawn(move || {
+                    let source: Vec<u8> = (0..128 * 1024 + producer * 127)
+                        .map(|i| ((i + producer * 17) % 251) as u8)
+                        .collect();
+                    let (head, tail) = source.split_at(117);
+                    let plans = [CopyPlan::new(vec![tail, &[], head]).unwrap()];
+                    let expected: Vec<u8> = tail.iter().chain(head).copied().collect();
+                    let mut output = [Vec::with_capacity(source.len())];
+                    barrier.wait();
+                    for _ in 0..4 {
+                        output[0].clear();
+                        executor
+                            .copy_owned(&mut output, &plans, "test.copy")
+                            .unwrap();
+                        assert_eq!(output[0], expected);
+                    }
+                });
+            }
+        });
+        assert_eq!(executor.active.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn scatters_windows_across_unaligned_rows_inside_existing_pool() {
+        let source: Vec<u8> = (0..1009).map(|i| (i % 251) as u8).collect();
+        for workers in [1, 2, 3, 8] {
+            let executor = CopyExecutor::new(workers).unwrap();
+            let mut output = vec![MaybeUninit::new(0); source.len()];
+            executor
+                .scope(|scope| {
+                    scope.spawn(|_| {
+                        // Match a message crossing fields and rows, including an
+                        // empty row, with reverse physical destination order.
+                        let (left, right) = output.split_at_mut(129);
+                        executor
+                            .scatter(&source, vec![right, &mut [], left], "test.scatter")
+                            .unwrap();
+                    });
+                })
+                .unwrap();
+            let actual: Vec<_> = output
+                .into_iter()
+                .map(|v| unsafe { v.assume_init() })
+                .collect();
+            assert_eq!(&actual[129..], &source[..880]);
+            assert_eq!(&actual[..129], &source[880..]);
+            executor
+                .scatter(&[], vec![&mut []], "test.scatter")
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn scatter_rejects_incomplete_or_excess_destinations_before_writing() {
+        let executor = CopyExecutor::new(2).unwrap();
+        for source in [&[9u8; 62][..], &[9u8; 64][..]] {
+            let mut canary = [MaybeUninit::new(71); 63];
+            assert!(
+                executor
+                    .scatter(source, vec![&mut canary], "test.scatter")
+                    .is_err()
+            );
+            // SAFETY: initialized canary; rejection must leave it untouched.
+            assert!(canary.iter().all(|v| unsafe { v.assume_init() == 71 }));
+        }
+    }
+
+    #[test]
+    fn producer_scope_keeps_owner_thread_and_drains_borrowed_work_on_error() {
+        let executor = CopyExecutor::new(2).unwrap();
+        let caller = std::thread::current().id();
+        let mut bytes = [0; 32];
+        let result = executor
+            .scope(|scope| {
+                assert_eq!(std::thread::current().id(), caller);
+                for destination in bytes.chunks_mut(8) {
+                    scope.spawn(move |_| {
+                        assert_ne!(std::thread::current().id(), caller);
+                        destination.fill(37);
+                    });
+                }
+                Err::<(), _>("receive failed")
+            })
+            .unwrap();
+        assert_eq!(result, Err("receive failed"));
+        assert_eq!(bytes, [37; 32]);
+    }
+
+    #[test]
+    fn reuses_bounded_workers_for_scoped_borrows() {
+        let executor = CopyExecutor::new(2).unwrap();
+        let barrier = Barrier::new(2);
+        let mut all = HashSet::new();
+        for _ in 0..4 {
+            let values = [17, 29];
+            let ids: Vec<_> = executor
+                .run(|| {
+                    values
+                        .par_iter()
+                        .map(|value| {
+                            assert!(*value == 17 || *value == 29);
+                            barrier.wait();
+                            std::thread::current().id()
+                        })
+                        .collect()
+                })
+                .unwrap();
+            assert_ne!(ids[0], ids[1]);
+            all.extend(ids);
+        }
+        assert_eq!(all.len(), 2);
+    }
+
+    #[test]
+    fn copies_across_empty_and_variable_rows_with_one_large_column() {
+        let source: Vec<u8> = (0..1009).map(|i| (i % 251) as u8).collect();
+        let plans = [
+            CopyPlan::new(vec![
+                &[],
+                &source[17..900],
+                &[],
+                &source[..17],
+                &source[900..],
+                &[],
+            ])
+            .unwrap(),
+            CopyPlan::new(vec![&[], &[]]).unwrap(),
+        ];
+        let expected: Vec<_> = source[17..900]
+            .iter()
+            .chain(&source[..17])
+            .chain(&source[900..])
+            .copied()
+            .collect();
+        for workers in [1, 2, 3, 8, 64] {
+            let executor = CopyExecutor::new(workers).unwrap();
+            let mut out = [Vec::with_capacity(source.len() * 2), Vec::new()];
+            executor.copy_owned(&mut out, &plans, "test.copy").unwrap();
+            assert_eq!(out[0], expected);
+            assert!(out[1].is_empty());
+        }
+    }
+
+    #[test]
+    fn rejects_mismatched_destinations_before_writing_or_publishing() {
+        let executor = CopyExecutor::new(2).unwrap();
+        let source = [9; 64];
+        let plans = [CopyPlan::new(vec![&source]).unwrap()];
+        let mut short = [Vec::with_capacity(8)];
+        assert!(
+            executor
+                .copy_owned(&mut short, &plans, "test.copy")
+                .is_err()
+        );
+        assert!(short[0].is_empty());
+        let mut published = [vec![31; 64]];
+        assert!(
+            executor
+                .copy_owned(&mut published, &plans, "test.copy")
+                .is_err()
+        );
+        assert_eq!(published[0], vec![31; 64]);
+        let mut canary = [MaybeUninit::new(71); 63];
+        assert!(
+            executor
+                .copy(vec![&mut canary], &plans, "test.copy")
+                .is_err()
+        );
+        // SAFETY: the entire array was initialized and rejection writes nothing.
+        assert!(
+            canary
+                .iter()
+                .all(|value| unsafe { value.assume_init() == 71 })
+        );
+    }
+}

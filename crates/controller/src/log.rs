@@ -48,7 +48,7 @@ pub(crate) fn emit(level: Level, controller_id: &str, args: Arguments<'_>) {
     let mut stderr = io::stderr().lock();
     let _ = writeln!(
         stderr,
-        "{timestamp} - {} - transfer_queue.rust_controller - [{controller_id}]: {args}",
+        "{timestamp} - {} - transfer_queue.rust.controller - [{controller_id}]: {args}",
         level.label()
     );
 }

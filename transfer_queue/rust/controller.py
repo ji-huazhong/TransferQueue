@@ -96,9 +96,9 @@ class RustControllerActor:
                 "using the built-in default FIFO sampling instead."
             )
         try:
-            from transfer_queue._controller_engine import ControllerEngine
+            from transfer_queue._rust import ControllerEngine
         except ImportError as error:
-            raise RuntimeError("The Rust Controller requires a build with the _controller_engine extension") from error
+            raise RuntimeError("The Rust Controller requires a build with the _rust extension") from error
 
         controller_id = f"TQ_CONTROLLER_{uuid4().hex[:8]}"
         ip = get_node_ip_address()

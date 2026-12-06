@@ -1,0 +1,115 @@
+// Copyright 2026 Huawei Technologies Co., Ltd. All Rights Reserved.
+// Copyright 2026 The TransferQueue Team
+// SPDX-License-Identifier: Apache-2.0
+
+//! All peers sharing a worker move together and stay on one RPC owner thread.
+use super::*;
+use crate::transport::OutputRequest;
+
+pub(crate) struct PeerGroup {
+    // Never return individual connections: they would otherwise be Send-able
+    // while accessing the same SERIALIZED worker from different threads.
+    peers: Vec<Option<Connection>>,
+    endpoints: Vec<String>,
+    channel: Channel,
+    timeout: Duration,
+    target: usize,
+    budget: rma::Budget,
+    trace_id: u64,
+}
+
+impl PeerGroup {
+    pub fn connect(endpoints: &[String], timeout: Duration, bytes: usize) -> Result<Self> {
+        require_rdma_tls()?;
+        if endpoints.is_empty() || endpoints.len() > 64 {
+            return Err("RMA group requires 1..64 peers".into());
+        }
+        let budget = rma::Budget::new(bytes)?;
+        let target =
+            packet_wire::configured_target(std::env::var("TQ_UCX_COALESCE_BYTES").ok().as_deref())?
+                .min(bytes);
+        Ok(Self {
+            peers: (0..endpoints.len()).map(|_| None).collect(),
+            endpoints: endpoints.to_vec(),
+            // A native owner handle without an endpoint. All actual peer
+            // channels share this worker; no spare network connection exists.
+            channel: Channel::open_mode(true)?,
+            timeout,
+            target,
+            budget,
+            trace_id: trace::id(),
+        })
+    }
+
+    fn prepare_peer(&mut self, index: usize) -> Result<()> {
+        let slot = self.peers.get_mut(index).ok_or("invalid peer index")?;
+        if slot.is_some() {
+            return Ok(());
+        }
+        let address = self.endpoints[index]
+            .strip_prefix("ucx://")
+            .ok_or("expected ucx://host:port")?
+            .to_socket_addrs()
+            .map_err(|e| e.to_string())?
+            .next()
+            .ok_or("empty UCX address")?;
+        let (channel, stream) = connect_prepared(address, self.timeout, || {
+            let mut error = std::ptr::null();
+            let channel =
+                NonNull::new(unsafe { tq_ucx_open_peer(self.channel.as_ptr(), &mut error) })
+                    .ok_or_else(|| unsafe {
+                        CStr::from_ptr(error).to_string_lossy().into_owned()
+                    })?;
+            Ok(Channel(channel, true))
+        })?;
+        let mut peer =
+            Connection::finish_handshake(channel, stream, self.timeout, false, self.target)?;
+        peer.rma_budget = Some(self.budget);
+        *slot = Some(peer);
+        Ok(())
+    }
+
+    pub fn call(
+        &mut self,
+        peer: usize,
+        packet: Vec<Frame>,
+        buffers: Option<&BufferPool>,
+    ) -> Result<Vec<Frame>> {
+        // Lazy mode must not contact an unrelated failed storage endpoint.
+        // Explicit readiness still invokes a ping on every planned peer.
+        self.prepare_peer(peer)?;
+        self.peers[peer].as_mut().unwrap().call(packet, buffers)
+    }
+
+    pub fn call_into(
+        &mut self,
+        mut requests: Vec<OutputRequest>,
+        buffers: Option<&BufferPool>,
+    ) -> std::result::Result<(), crate::output::ReadError> {
+        let mut indexes = std::collections::BTreeSet::new();
+        if requests.is_empty()
+            || requests
+                .iter()
+                .any(|r| r.endpoint >= self.peers.len() || !indexes.insert(r.endpoint))
+        {
+            return Err("RMA output group requires distinct valid peers"
+                .to_string()
+                .into());
+        }
+        let indexes: Vec<_> = indexes.into_iter().collect();
+        for &index in &indexes {
+            self.prepare_peer(index)?;
+        }
+        for request in &mut requests {
+            request.endpoint = indexes.binary_search(&request.endpoint).unwrap();
+        }
+        let mut peers: Vec<_> = self
+            .peers
+            .iter_mut()
+            .enumerate()
+            .filter(|(index, _)| indexes.binary_search(index).is_ok())
+            .map(|(_, slot)| slot.as_mut().unwrap())
+            .collect();
+        rma::call_group(&mut peers, requests, buffers, self.trace_id)
+    }
+}

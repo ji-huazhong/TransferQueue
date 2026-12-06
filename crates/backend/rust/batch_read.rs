@@ -1,0 +1,885 @@
+// Copyright 2026 Huawei Technologies Co., Ltd. All Rights Reserved.
+// Copyright 2026 The TransferQueue Team
+// SPDX-License-Identifier: Apache-2.0
+
+//! One native GET layout/plan, retained through all bounded chunk executions.
+use crate::{
+    Result,
+    batch_budget::{Budget, Permit},
+    output::{BatchOutput, ReadError},
+    output_allocation::OutputColumn,
+    protocol::{self, ColumnLayout, Field, Packet, Request},
+    read_plan,
+    routing::Client,
+    trace,
+};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    ops::Range,
+    sync::{Arc, Mutex},
+};
+
+enum DirectState {
+    Pending,
+    Reading,
+    Complete(Packet),
+    Failed,
+    Published,
+}
+
+enum Destination {
+    Direct(Mutex<DirectState>),
+    Mapped(Arc<BatchOutput>),
+    Columns {
+        // Each existing column group owns a complete independent output. A
+        // finished group can transfer ownership while other groups still write;
+        // no new partial-initialization or raw-pointer read authority is needed.
+        outputs: Vec<Arc<BatchOutput>>,
+        groups: Vec<Range<usize>>,
+        publication: Mutex<()>,
+    },
+}
+
+/// Keep neighboring fields together while balancing payload across the existing
+/// owner budget. Contiguous groups can coalesce ranges in shared source slabs;
+/// a largest-column-first scatter would destroy that opportunity. The minimax
+/// partition costs O(columns * log(total bytes)), with no payload inspection.
+fn column_groups(sizes: &[usize], owners: usize) -> Result<Vec<Range<usize>>> {
+    if sizes.is_empty() || owners == 0 {
+        return Err("column grouping requires fields and owners".into());
+    }
+    // Empty fields still carry validation work and must be covered once.
+    let sizes: Vec<_> = sizes.iter().map(|&size| size.max(1)).collect();
+    let count = owners.min(sizes.len());
+    let mut low = *sizes.iter().max().unwrap();
+    let mut high = sizes
+        .iter()
+        .try_fold(0usize, |sum, &n| sum.checked_add(n))
+        .ok_or("column grouping byte overflow")?;
+    while low < high {
+        let capacity = low + (high - low) / 2;
+        let (mut groups, mut used) = (1, 0);
+        for &size in &sizes {
+            if size > capacity - used {
+                groups += 1;
+                used = 0;
+            }
+            used += size;
+        }
+        if groups <= count {
+            high = capacity;
+        } else {
+            low = capacity + 1;
+        }
+    }
+    let (mut start, mut used) = (0, 0);
+    let mut groups = Vec::with_capacity(count);
+    for (index, &size) in sizes.iter().enumerate() {
+        // Reserve at least one column for each remaining group, including an
+        // all-empty batch. Neither gaps nor duplicated columns are permitted.
+        if index > start && (size > low - used || sizes.len() - index == count - groups.len() - 1) {
+            groups.push(start..index);
+            start = index;
+            used = 0;
+        }
+        used += size;
+    }
+    groups.push(start..sizes.len());
+    Ok(groups)
+}
+
+pub struct ReadBatch {
+    pid: u32,
+    request: Request,
+    keys: Vec<String>,
+    fields: Vec<Field>,
+    order: Vec<usize>,
+    // Only index/weight cross into the existing Python admission scheduler.
+    weights: Vec<usize>,
+    ranges: Vec<(usize, usize)>,
+    destination: Destination,
+    lease: Option<crate::routing::ReadLease>,
+}
+
+struct PendingChunk {
+    // Drain writes before returning credit, on success, error and unwind.
+    request: crate::routing::PendingRead,
+    _permit: Permit,
+    context: trace::Context,
+    index: usize,
+}
+
+impl ReadBatch {
+    pub fn prepare(
+        client: &Arc<Client>,
+        keys: Vec<String>,
+        partition: String,
+        select_fields: Option<Vec<String>>,
+        limit: usize,
+    ) -> std::result::Result<Self, ReadError> {
+        client.check_process()?;
+        if keys.is_empty()
+            || keys.iter().any(String::is_empty)
+            || limit == 0
+            || limit > protocol::MAX_BYTES / 2
+        {
+            return Err("invalid read batch keys or chunk limit".to_string().into());
+        }
+        let mut request = Request {
+            version: protocol::VERSION,
+            op: "layout".into(),
+            partition,
+            keys,
+            fields: vec![],
+            select_fields,
+            tags: None,
+            callback: None,
+            parser_args: None,
+            finalize: true,
+            compact_fields: true,
+            read_lease: None,
+            trace: None,
+        };
+        let layout = trace::Span::new("batch_read.layout", 0);
+        let mut lease = None;
+        let result = if client.direct_rma {
+            client.begin_read(&request).map(|(response, owner)| {
+                lease = Some(owner);
+                (response, vec![])
+            })
+        } else {
+            client.read_owned(&request)
+        };
+        layout.finish(i32::from(result.is_err()));
+        let (response, payload) = result?;
+        if !payload.is_empty() || response.fields.is_empty() {
+            return Err("invalid layout response".to_string().into());
+        }
+        let planning = trace::Span::new("batch_read.plan", 0);
+        let fields = response.fields;
+        let names: BTreeSet<_> = fields.iter().map(|f| &f.name).collect();
+        if fields.len() >= protocol::MAX_FRAMES
+            || names.len() != fields.len()
+            || names.iter().any(|n| n.is_empty())
+        {
+            return Err("invalid read batch fields".to_string().into());
+        }
+        let field_bytes = fields
+            .iter()
+            .map(|f| f.validate_rows(request.keys.len()))
+            .collect::<Result<Vec<_>>>()?;
+        let total = field_bytes.iter().try_fold(0usize, |n, &size| {
+            n.checked_add(size)
+                .ok_or_else(|| "read batch size overflow".to_string())
+        })?;
+        request.op = "get".into();
+        request.select_fields = Some(fields.iter().map(|f| f.name.clone()).collect());
+        let (order, ranges, destination) = if client.direct_rma {
+            let count = request.keys.len();
+            let groups = column_groups(&field_bytes, client.read_parallelism())?;
+            let outputs = groups
+                .iter()
+                .map(|group| {
+                    BatchOutput::new(
+                        request.keys.clone(),
+                        fields[group.clone()].to_vec(),
+                        vec![(0, count)],
+                    )
+                    .map(Arc::new)
+                })
+                .collect::<Result<Vec<_>>>()?;
+            (
+                (0..count).collect(),
+                vec![(0, count); groups.len()],
+                Destination::Columns {
+                    outputs,
+                    groups,
+                    publication: Mutex::new(()),
+                },
+            )
+        } else if total <= limit {
+            // Keep a one-chunk result in its existing owned buffers. Reordering
+            // would introduce an otherwise unnecessary final payload copy.
+            (
+                (0..request.keys.len()).collect(),
+                vec![(0, request.keys.len())],
+                Destination::Direct(Mutex::new(DirectState::Pending)),
+            )
+        } else {
+            let plan = read_plan::plan(&fields, request.keys.len(), response.read_groups, limit)
+                .map_err(ReadError::Response)?;
+            let output = BatchOutput::mapped(
+                request.keys.clone(),
+                fields.clone(),
+                plan.ranges.clone(),
+                Some(plan.order.clone()),
+            )?;
+            (
+                plan.order,
+                plan.ranges,
+                Destination::Mapped(Arc::new(output)),
+            )
+        };
+        let weights = if let Destination::Columns { groups, .. } = &destination {
+            // Final output is already owned; no whole-column receive buffer is
+            // allocated. Charge the actual owner Read window, capped by this
+            // client's admission granule so small valid budgets still work.
+            // The same credit reaches the Read engine in prepare_chunk; a PUT
+            // slab setting must not silently halve GET concurrency. See
+            // docs/design/direct-read-admission.md for resource boundaries.
+            let limit = client
+                .read_window_bytes()
+                .map_or(limit, |n| limit.min(n.get()));
+            groups
+                .iter()
+                .map(|group| {
+                    field_bytes[group.clone()]
+                        .iter()
+                        .sum::<usize>()
+                        .min(limit)
+                        .max(1)
+                })
+                .collect()
+        } else {
+            ranges
+                .iter()
+                .map(|&(start, stop)| {
+                    order[start..stop]
+                        .iter()
+                        .map(|&row| fields.iter().map(|f| f.sizes[row]).sum::<usize>())
+                        .sum()
+                })
+                .collect()
+        };
+        let keys = std::mem::take(&mut request.keys);
+        planning.finish(0);
+        Ok(Self {
+            pid: std::process::id(),
+            request,
+            keys,
+            fields,
+            order,
+            weights,
+            ranges,
+            destination,
+            lease,
+        })
+    }
+
+    fn check_process(&self) -> Result<()> {
+        if self.pid != std::process::id() {
+            return Err("read batch cannot be used after fork".into());
+        }
+        Ok(())
+    }
+
+    pub fn plans(&self) -> Result<Vec<(usize, usize, usize)>> {
+        self.check_process()?;
+        Ok(self
+            .weights
+            .iter()
+            .enumerate()
+            .map(|(i, &weight)| (i, i + 1, weight))
+            .collect())
+    }
+
+    fn request(&self, index: usize) -> Result<Request> {
+        self.check_process()?;
+        let &(start, stop) = self
+            .ranges
+            .get(index)
+            .ok_or_else(|| "invalid read batch chunk".to_string())?;
+        let mut request = self.request.clone();
+        request.keys = self.order[start..stop]
+            .iter()
+            .map(|&row| self.keys[row].clone())
+            .collect();
+        Ok(request)
+    }
+
+    fn prepare_chunk(
+        &self,
+        client: &Client,
+        index: usize,
+    ) -> std::result::Result<crate::routing::PreparedRead, ReadError> {
+        let mut request = self.request(index)?;
+        let grant = match &self.destination {
+            Destination::Columns {
+                groups, outputs, ..
+            } => {
+                request.select_fields = Some(
+                    self.fields[groups[index].clone()]
+                        .iter()
+                        .map(|field| field.name.clone())
+                        .collect(),
+                );
+                outputs[index].begin(0, &request.keys)?
+            }
+            Destination::Mapped(output) => output.begin(index, &request.keys)?,
+            Destination::Direct(_) => {
+                return Err("direct read has no output grant".to_string().into());
+            }
+        };
+        let prepared = client.prepare_read(&request, grant, self.lease.as_ref())?;
+        Ok(if client.direct_rma {
+            prepared.with_read_bytes(std::num::NonZeroUsize::new(self.weights[index]).unwrap())
+        } else {
+            prepared
+        })
+    }
+
+    /// Plan one credit-bounded window, then submit to the existing I/O owners.
+    /// No Python task or new execution pool is needed for an ordinary GET.
+    pub fn execute_all(
+        &self,
+        client: &Client,
+        budget: &Arc<Budget>,
+    ) -> std::result::Result<(), ReadError> {
+        self.execute_all_with(client, budget, |_| Ok(()))
+    }
+
+    /// Completion runs on the submitting caller, after all writers of this
+    /// group have drained. Other admitted I/O owners keep progressing. Keep
+    /// credit until consumption completes, so a slow decoder applies backpressure.
+    pub fn execute_all_with(
+        &self,
+        client: &Client,
+        budget: &Arc<Budget>,
+        mut completed: impl FnMut(usize) -> std::result::Result<(), ReadError>,
+    ) -> std::result::Result<(), ReadError> {
+        self.check_process()?;
+        client.check_process()?;
+        if matches!(&self.destination, Destination::Direct(_)) {
+            let _permit = budget
+                .reserve(self.weights[0], true)?
+                .ok_or("read admission made no progress".to_string())?;
+            self.execute(client, 0)?;
+            return completed(0);
+        }
+        let completion = self
+            .has_column_groups()
+            .then(|| Arc::new(crate::client::CompletionSignal::default()));
+        let origin = trace::context();
+        let execution_order = self.decode_order();
+        let mut next = 0;
+        let mut pending = VecDeque::<PendingChunk>::new();
+        while next < self.weights.len() || !pending.is_empty() {
+            let mut prepared = vec![];
+            {
+                let _planning = trace::Span::new("batch_read.prepare_window", 0);
+                while next < self.weights.len() {
+                    let index = execution_order[next];
+                    let Some(permit) = budget.reserve(
+                        self.weights[index],
+                        pending.is_empty() && prepared.is_empty(),
+                    )?
+                    else {
+                        break;
+                    };
+                    let mut context = origin;
+                    context.0[3] = index as u64;
+                    let _context = trace::enter(context);
+                    prepared.push((self.prepare_chunk(client, index)?, permit, context, index));
+                    next += 1;
+                }
+            }
+            for (prepared, permit, context, index) in prepared {
+                let _context = trace::enter(context);
+                pending.push_back(PendingChunk {
+                    request: client.submit_read_notified(prepared, completion.clone())?,
+                    _permit: permit,
+                    context,
+                    index,
+                });
+            }
+            if pending.is_empty() {
+                return Err("read admission made no progress".to_string().into());
+            }
+            // Scan in decode priority, but never let an unfinished large group
+            // block a smaller sealed group. Sleeping uses batch-local completion
+            // notifications, not polling or extra waiter threads.
+            let position = if let Some(signal) = &completion {
+                let _waiting = trace::Span::new("batch_read.await_ready_group", 0);
+                signal.wait(|| {
+                    pending
+                        .iter_mut()
+                        .position(|chunk| chunk.request.probe_ready())
+                })?
+            } else {
+                0 // Row-mapped paths retain their prior FIFO behavior.
+            };
+            let chunk = pending.remove(position).unwrap();
+            let _context = trace::enter(chunk.context);
+            if let Err(error) = chunk.request.wait() {
+                // Preserve submission-order network error precedence even if a
+                // later group completes first. Drain all already submitted work;
+                // no additional groups or decoder callbacks start after failure.
+                let priority = |index| execution_order.iter().position(|&i| i == index).unwrap();
+                let mut first = (priority(chunk.index), error);
+                for other in pending {
+                    if let Err(error) = other.request.wait() {
+                        let order = priority(other.index);
+                        if order < first.0 {
+                            first = (order, error);
+                        }
+                    }
+                }
+                return Err(first.1);
+            }
+            completed(chunk.index)?;
+        }
+        Ok(())
+    }
+
+    fn decode_order(&self) -> Vec<usize> {
+        let mut order: Vec<_> = (0..self.weights.len()).collect();
+        if let Destination::Columns { groups, .. } = &self.destination {
+            // Object columns must materialize Python values; tensor columns
+            // can wrap a completed allocation. Start this CPU tail early while
+            // other owners progress. Preserve contiguous source groups and
+            // the original output positions; no workload/device-name dispatch.
+            // See docs/design/object-first-receive.md for error/ordering rules.
+            order.sort_by_key(|&index| {
+                !self.fields[groups[index].clone()]
+                    .iter()
+                    .any(|field| field.kind == "object")
+            });
+        }
+        order
+    }
+
+    pub fn group_count(&self) -> usize {
+        self.weights.len()
+    }
+
+    pub fn execute(&self, client: &Client, index: usize) -> std::result::Result<(), ReadError> {
+        self.check_process()?;
+        client.check_process()?;
+        match &self.destination {
+            Destination::Columns { .. } | Destination::Mapped(_) => client
+                .submit_read(self.prepare_chunk(client, index)?)?
+                .wait(),
+            Destination::Direct(state) => {
+                let request = self.request(index)?;
+                {
+                    let mut state = state
+                        .lock()
+                        .map_err(|_| "read batch state poisoned".to_string())?;
+                    if !matches!(*state, DirectState::Pending) {
+                        return Err("read batch chunk already claimed".to_string().into());
+                    }
+                    *state = DirectState::Reading;
+                }
+                let result = client.read_owned(&request).and_then(|(response, payload)| {
+                    if response.keys != request.keys
+                        || response.fields != self.fields
+                        || payload.len() != self.fields.len()
+                    {
+                        return Err("payload layout changed during batch GET".to_string().into());
+                    }
+                    for (field, bytes) in self.fields.iter().zip(&payload) {
+                        if field.validate_rows(request.keys.len())? != bytes.len() {
+                            return Err("invalid storage payload length".to_string().into());
+                        }
+                    }
+                    Ok(payload)
+                });
+                let mut state = state
+                    .lock()
+                    .map_err(|_| "read batch state poisoned".to_string())?;
+                match result {
+                    Ok(payload) => {
+                        *state = DirectState::Complete(payload);
+                        Ok(())
+                    }
+                    Err(error) => {
+                        *state = DirectState::Failed;
+                        Err(error)
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn finish(&self) -> Result<(Vec<u8>, Vec<OutputColumn>)> {
+        self.check_process()?;
+        let payload = match &self.destination {
+            Destination::Mapped(output) => output.finish()?,
+            Destination::Columns {
+                outputs,
+                publication,
+                ..
+            } => {
+                let _publication = publication
+                    .lock()
+                    .map_err(|_| "read batch publication poisoned")?;
+                // Check every group first: a premature finish must not consume
+                // the earlier groups and prevent a later successful finish.
+                for output in outputs {
+                    output.check_finished()?;
+                }
+                let mut payload = Vec::with_capacity(self.fields.len());
+                for output in outputs {
+                    payload.extend(output.finish()?);
+                }
+                payload
+            }
+            Destination::Direct(state) => {
+                let mut state = state.lock().map_err(|_| "read batch state poisoned")?;
+                if !matches!(*state, DirectState::Complete(_)) {
+                    return Err("read batch is incomplete, failed or already published".into());
+                }
+                let DirectState::Complete(payload) =
+                    std::mem::replace(&mut *state, DirectState::Published)
+                else {
+                    unreachable!()
+                };
+                payload.into_iter().map(OutputColumn::from).collect()
+            }
+        };
+        self.release_lease()?;
+        Ok((self.export_schema(&self.fields)?, payload))
+    }
+
+    pub fn has_column_groups(&self) -> bool {
+        matches!(&self.destination, Destination::Columns { .. })
+    }
+
+    pub fn finish_group(&self, index: usize) -> Result<(Vec<u8>, Vec<OutputColumn>)> {
+        self.check_process()?;
+        let Destination::Columns {
+            groups,
+            outputs,
+            publication,
+        } = &self.destination
+        else {
+            return Err("read batch has no independent column groups".into());
+        };
+        let _publication = publication
+            .lock()
+            .map_err(|_| "read batch publication poisoned")?;
+        let group = groups.get(index).ok_or("invalid read batch group")?;
+        let payload = outputs[index].finish()?;
+        Ok((self.export_schema(&self.fields[group.clone()])?, payload))
+    }
+
+    pub fn release_lease(&self) -> Result<()> {
+        if let Some(lease) = &self.lease {
+            lease.release()?;
+        }
+        Ok(())
+    }
+
+    fn export_schema(&self, fields: &[Field]) -> Result<Vec<u8>> {
+        let schema = trace::Span::new("batch_read.export_schema", 0);
+        let fields: Vec<_> = fields
+            .iter()
+            .cloned()
+            .map(ColumnLayout::from_field)
+            .collect();
+        let encoded = rmp_serde::to_vec_named(&fields).map_err(|e| e.to_string())?;
+        schema.finish(0);
+        Ok(encoded)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::Response;
+    use std::{sync::mpsc, thread, time::Duration};
+
+    #[test]
+    fn completed_column_group_is_owned_while_later_group_still_writes() {
+        check_early_group(false, false);
+    }
+
+    #[test]
+    fn object_group_is_consumed_before_earlier_tensor_group_finishes() {
+        check_early_group(true, false);
+    }
+
+    #[test]
+    fn completed_later_group_is_consumed_while_first_submitted_group_is_blocked() {
+        check_early_group(false, true);
+    }
+
+    fn check_early_group(object_first: bool, reverse_completion: bool) {
+        let context = zmq::Context::new();
+        let socket = context.socket(zmq::ROUTER).unwrap();
+        socket.set_linger(0).unwrap();
+        socket.set_rcvtimeo(5000).unwrap();
+        socket.set_sndtimeo(5000).unwrap();
+        socket.bind("tcp://127.0.0.1:*").unwrap();
+        let client = Arc::new(
+            Client::new(
+                "zmq".into(),
+                vec![socket.get_last_endpoint().unwrap().unwrap()],
+                2,
+                Duration::from_secs(5),
+                2,
+                2,
+                0,
+            )
+            .unwrap(),
+        );
+        let keys = vec!["repeat".to_string(), "repeat".to_string()];
+        let mut fields: Vec<_> = ["a", "b"]
+            .into_iter()
+            .map(|name| Field {
+                name: name.into(),
+                kind: "tensor".into(),
+                dtype: "uint8".into(),
+                shapes: vec![vec![2]; 2].into(),
+                sizes: vec![2; 2].into(),
+            })
+            .collect();
+        if object_first {
+            fields[1].kind = "object".into();
+            fields[1].dtype = "msgpack".into();
+            fields[1].shapes = vec![vec![]; 2].into();
+        }
+        let outputs: Vec<_> = fields
+            .iter()
+            .map(|field| {
+                Arc::new(BatchOutput::new(keys.clone(), vec![field.clone()], vec![(0, 2)]).unwrap())
+            })
+            .collect();
+        let batch = ReadBatch {
+            pid: std::process::id(),
+            request: serde_json::from_value(serde_json::json!({
+                "version":protocol::VERSION,"op":"get","partition":"p","keys":[]
+            }))
+            .unwrap(),
+            keys,
+            fields: fields.clone(),
+            order: vec![0, 1],
+            weights: vec![4, 4],
+            ranges: vec![(0, 2); 2],
+            destination: Destination::Columns {
+                outputs,
+                groups: vec![0..1, 1..2],
+                publication: Mutex::new(()),
+            },
+            lease: None,
+        };
+        let order = batch.decode_order();
+        assert_eq!(order, if object_first { vec![1, 0] } else { vec![0, 1] });
+        let completion_order = if reverse_completion {
+            vec![order[1], order[0]]
+        } else {
+            order
+        };
+        let first = completion_order[0];
+        let (consumed_tx, consumed_rx) = mpsc::channel();
+        let peer = thread::spawn(move || {
+            let mut packets = vec![
+                socket.recv_multipart(0).unwrap(),
+                socket.recv_multipart(0).unwrap(),
+            ];
+            packets.sort_by_key(|packet| {
+                let request: Request = rmp_serde::from_slice(&packet[2]).unwrap();
+                let name = request.select_fields.unwrap()[0].clone();
+                name != fields[first].name
+            });
+            for (position, packet) in packets.into_iter().enumerate() {
+                if position == 1 {
+                    consumed_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+                }
+                let index = completion_order[position];
+                let request: Request = rmp_serde::from_slice(&packet[2]).unwrap();
+                let response = Response {
+                    keys: request.keys,
+                    fields: vec![fields[index].clone()],
+                    ..Default::default()
+                };
+                let mut frames = packet[..2].to_vec();
+                frames.push(rmp_serde::to_vec_named(&response).unwrap());
+                frames.push(vec![index as u8 + 1; 4]);
+                socket.send_multipart(frames, 0).unwrap();
+            }
+        });
+        let budget = Budget::new(8, 2, 5.0).unwrap();
+        let mut results = [None, None];
+        batch
+            .execute_all_with(&client, &budget, |index| {
+                if index == first {
+                    // Failed whole-batch publication must not consume group a.
+                    assert!(batch.finish().is_err());
+                    assert!(batch.finish_group(1 - first).is_err());
+                }
+                results[index] = batch.finish_group(index)?.1.pop();
+                assert!(batch.finish_group(index).is_err());
+                if index == first {
+                    consumed_tx.send(()).unwrap();
+                }
+                Ok(())
+            })
+            .unwrap();
+        peer.join().unwrap();
+        assert_eq!(budget.usage().unwrap(), (0, 0));
+        assert!(batch.finish().is_err());
+        drop(batch);
+        assert_eq!(results[0].as_ref().unwrap().as_ref(), &[1; 4]);
+        assert_eq!(results[1].as_ref().unwrap().as_ref(), &[2; 4]);
+    }
+
+    #[test]
+    fn native_window_failure_drains_other_output_writer_before_returning_credit() {
+        let context = zmq::Context::new();
+        let mut endpoints = vec![];
+        let mut sockets = vec![];
+        for _ in 0..2 {
+            let socket = context.socket(zmq::REP).unwrap();
+            socket.set_linger(0).unwrap();
+            socket.set_rcvtimeo(5000).unwrap();
+            socket.set_sndtimeo(5000).unwrap();
+            socket.bind("tcp://127.0.0.1:*").unwrap();
+            endpoints.push(socket.get_last_endpoint().unwrap().unwrap());
+            sockets.push(socket);
+        }
+        let client = Arc::new(
+            Client::new("zmq".into(), endpoints, 1, Duration::from_secs(5), 2, 2, 0).unwrap(),
+        );
+        let choices: Vec<_> = (0..100).map(|i| format!("key-{i}")).collect();
+        let placements = client.placements(&choices);
+        let keys: Vec<_> = (0..2)
+            .map(|i| choices[placements.iter().position(|&p| p == i).unwrap()].clone())
+            .collect();
+        let field = Field {
+            name: "x".into(),
+            kind: "tensor".into(),
+            dtype: "uint8".into(),
+            shapes: vec![vec![16]; 2].into(),
+            sizes: vec![16; 2].into(),
+        };
+        let output = Arc::new(
+            BatchOutput::new(keys.clone(), vec![field.clone()], vec![(0, 1), (1, 2)]).unwrap(),
+        );
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "version":protocol::VERSION,"op":"get","partition":"p","keys":[]
+        }))
+        .unwrap();
+        let batch = ReadBatch {
+            pid: std::process::id(),
+            request,
+            keys,
+            fields: vec![field],
+            order: vec![0, 1],
+            weights: vec![16, 16],
+            ranges: vec![(0, 1), (1, 2)],
+            destination: Destination::Mapped(Arc::clone(&output)),
+            lease: None,
+        };
+        let budget = Budget::new(32, 2, 5.0).unwrap();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let slow = sockets.pop().unwrap();
+        let slow_peer = thread::spawn(move || {
+            let packet = slow.recv_multipart(0).unwrap();
+            let request: Request = rmp_serde::from_slice(&packet[0]).unwrap();
+            started_tx.send(()).unwrap();
+            release_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            let response = Response {
+                keys: request.keys,
+                fields: vec![Field {
+                    name: "x".into(),
+                    kind: "tensor".into(),
+                    dtype: "uint8".into(),
+                    shapes: vec![vec![16]].into(),
+                    sizes: vec![16].into(),
+                }],
+                ..Default::default()
+            };
+            slow.send_multipart(protocol::reply(response, vec![vec![0x5au8; 16]]), 0)
+                .unwrap();
+        });
+        let fast = sockets.pop().unwrap();
+        let fast_peer = thread::spawn(move || {
+            fast.recv_multipart(0).unwrap();
+            fast.send_multipart(protocol::error::<Vec<u8>>("injected read failure"), 0)
+                .unwrap();
+        });
+        let (done_tx, done_rx) = mpsc::channel();
+        let worker_client = Arc::clone(&client);
+        let worker_budget = Arc::clone(&budget);
+        let worker = thread::spawn(move || {
+            let result = batch.execute_all(&worker_client, &worker_budget);
+            assert!(batch.finish().is_err());
+            done_tx.send(result).unwrap();
+        });
+        started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(done_rx.recv_timeout(Duration::from_millis(30)).is_err());
+        assert!(budget.usage().unwrap().0 >= 16);
+        assert!(output.finish().is_err());
+        release_tx.send(()).unwrap();
+        let error = done_rx
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap()
+            .unwrap_err();
+        assert!(
+            matches!(error, ReadError::Invalid(e) | ReadError::Response(e) if e.contains("injected read failure"))
+        );
+        worker.join().unwrap();
+        fast_peer.join().unwrap();
+        slow_peer.join().unwrap();
+        assert_eq!(budget.usage().unwrap(), (0, 0));
+        assert!(output.finish().is_err());
+        client.close();
+    }
+
+    fn optimum(sizes: &[usize], groups: usize) -> usize {
+        if groups == 1 {
+            return sizes.iter().sum();
+        }
+        (1..=sizes.len() - groups + 1)
+            .map(|end| {
+                sizes[..end]
+                    .iter()
+                    .sum::<usize>()
+                    .max(optimum(&sizes[end..], groups - 1))
+            })
+            .min()
+            .unwrap()
+    }
+
+    #[test]
+    fn grouped_columns_cover_each_field_and_minimize_the_heaviest_contiguous_job() {
+        // Exhaustively compare against an independent partition enumerator,
+        // including zeros and skew. No expectation depends on one workload.
+        for length in 1u32..=6 {
+            for pattern in 0..4usize.pow(length) {
+                let sizes: Vec<_> = (0..length).map(|i| (pattern >> (i * 2)) & 3).collect();
+                let weights: Vec<_> = sizes.iter().map(|&n| n.max(1)).collect();
+                for owners in 1..=sizes.len() + 1 {
+                    let groups = column_groups(&sizes, owners).unwrap();
+                    let count = owners.min(sizes.len());
+                    assert_eq!(groups.len(), count);
+                    assert_eq!(
+                        groups.iter().flat_map(|g| g.clone()).collect::<Vec<_>>(),
+                        (0..sizes.len()).collect::<Vec<_>>()
+                    );
+                    assert!(groups.iter().all(|g| !g.is_empty()));
+                    let peak = groups
+                        .iter()
+                        .map(|g| weights[g.clone()].iter().sum::<usize>())
+                        .max()
+                        .unwrap();
+                    assert_eq!(peak, optimum(&weights, count), "{sizes:?}, {owners}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn grouping_rejects_invalid_budgets_and_checks_large_byte_counts() {
+        assert!(column_groups(&[], 2).is_err());
+        assert!(column_groups(&[1], 0).is_err());
+        assert!(column_groups(&[usize::MAX, 1], 2).is_err());
+        assert_eq!(column_groups(&[usize::MAX], 2).unwrap(), vec![0..1]);
+        assert_eq!(
+            column_groups(&[usize::MAX - 2, 1, 1], 2).unwrap(),
+            vec![0..1, 1..3]
+        );
+    }
+}

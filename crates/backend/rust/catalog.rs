@@ -10,7 +10,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use tq_controller::ControllerEngine as Engine;
 
-#[pyclass(module = "transfer_queue._controller_engine")]
+#[pyclass(module = "transfer_queue._rust")]
 struct ControllerEngine {
     engine: Engine,
 }
@@ -151,8 +151,7 @@ fn runtime_err(error: impl Display) -> PyErr {
     PyRuntimeError::new_err(error.to_string())
 }
 
-#[pymodule]
-fn _controller_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<ControllerEngine>()?;
     module.add_function(wrap_pyfunction!(validate_checkpoint, module)?)
 }

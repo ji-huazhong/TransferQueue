@@ -10,8 +10,8 @@ requires = [
 build-backend = "setuptools.build_meta"
 
 [[tool.setuptools-rust.ext-modules]]
-target = "transfer_queue._controller_engine"
-path = "crates/controller-py/Cargo.toml"
+target = "transfer_queue._rust"
+path = "crates/backend/Cargo.toml"
 binding = "PyO3"
 args = ["--locked"]
 optional = true

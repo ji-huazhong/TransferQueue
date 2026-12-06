@@ -213,7 +213,7 @@ def init(conf: DictConfig | None = None) -> DictConfig | None:
                 "using the built-in default FIFO sampling instead."
             )
         sampler = None
-        from transfer_queue.rust_controller import RustControllerActor
+        from transfer_queue.rust.controller import RustControllerActor
 
         controller_cls = RustControllerActor
     else:

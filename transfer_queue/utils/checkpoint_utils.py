@@ -54,9 +54,9 @@ def validate_checkpoint(
         raise ValueError(f"Unknown controller_backend {controller_backend!r}; expected 'python' or 'rust'")
     if controller_backend == "rust":
         try:
-            from transfer_queue._controller_engine import validate_checkpoint as validate_rust_checkpoint
+            from transfer_queue._rust import validate_checkpoint as validate_rust_checkpoint
         except ImportError as error:
-            raise RuntimeError("The Rust Controller requires a build with the _controller_engine extension") from error
+            raise RuntimeError("The Rust Controller requires a build with the _rust extension") from error
 
     checkpoint_dir = Path(checkpoint_dir)
     metadata_path = checkpoint_dir / _METADATA_FILE

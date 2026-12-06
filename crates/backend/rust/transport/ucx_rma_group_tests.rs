@@ -1,0 +1,248 @@
+// Copyright 2026 Huawei Technologies Co., Ltd. All Rights Reserved.
+// Copyright 2026 The TransferQueue Team
+// SPDX-License-Identifier: Apache-2.0
+
+//! Exercise the production group loop with a peer gated on actual Read
+//! completion. No sleep-based ordering and no replacement transport engine.
+use super::*;
+use crate::{output::BatchOutput, protocol::Field, transport::OutputRequest};
+use std::{cell::RefCell, sync::mpsc, thread};
+
+type CompletionGate = (mpsc::Sender<()>, Arc<BatchOutput>);
+thread_local! {
+    static FIRST_WINDOW: RefCell<Option<CompletionGate>> = const { RefCell::new(None) };
+    static COMPLETION: RefCell<Option<(usize, usize, usize)>> = const { RefCell::new(None) };
+}
+
+pub(super) fn record_completion(limit: usize, peak: usize, bytes: usize) {
+    COMPLETION.with(|slot| *slot.borrow_mut() = Some((limit, peak, bytes)));
+}
+
+pub(super) fn completed_window() {
+    FIRST_WINDOW.with(|slot| {
+        if let Some((notify, output)) = slot.borrow_mut().take() {
+            assert!(output.finish().is_err(), "a Read window published output");
+            notify.send(()).unwrap();
+        }
+    });
+}
+
+struct ResetGate;
+impl Drop for ResetGate {
+    fn drop(&mut self) {
+        FIRST_WINDOW.with(|slot| slot.borrow_mut().take());
+        COMPLETION.with(|slot| slot.borrow_mut().take());
+    }
+}
+
+const BYTES: usize = 65537;
+const TIMEOUT: Duration = Duration::from_secs(10);
+
+#[test]
+// Export retains the existing owner-local Arc<Channel>; this test never shares
+// the context across threads or changes the production channel contract.
+#[allow(clippy::arc_with_non_send_sync)]
+fn source_exports_merge_adjacent_fields_without_exposing_unselected_bytes() {
+    let channel = Arc::new(Channel::open_mode(true).unwrap());
+    for canonical in [false, true] {
+        // Two requested fields share one slab with an unrelated field. Old
+        // input layouts remain valid; only the canonical one permits merging.
+        let (bytes, a, b) = if canonical {
+            (vec![1, 2, 3, 4, 90, 91], 0..2, 2..4)
+        } else {
+            (vec![3, 4, 90, 91, 1, 2], 4..6, 0..2)
+        };
+        let owner = Arc::new(bytes);
+        let columns: Vec<_> = [("a", a), ("b", b)]
+            .into_iter()
+            .map(|(name, range)| ColumnReadLease {
+                field: Field {
+                    name: name.into(),
+                    kind: "tensor".into(),
+                    dtype: "uint8".into(),
+                    shapes: vec![vec![2]].into(),
+                    sizes: vec![2].into(),
+                },
+                ranges: vec![Frame::Shared {
+                    owner: Arc::clone(&owner),
+                    range,
+                }],
+                payload_bytes: 2,
+            })
+            .collect();
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "version": protocol::VERSION, "op": "get_rma", "keys": ["row"]
+        }))
+        .unwrap();
+        let (lease, descriptor) =
+            export(&channel, &request, &columns.iter().collect::<Vec<_>>()).unwrap();
+        assert_eq!(descriptor.regions.len(), if canonical { 1 } else { 2 });
+        assert_eq!(
+            descriptor.regions.iter().map(|r| r.length).sum::<usize>(),
+            4
+        );
+        for (index, spans) in descriptor.payload.iter().enumerate() {
+            let span = &spans[0];
+            let region = &descriptor.regions[span.region];
+            let start = region.address as usize - owner.as_ptr() as usize + span.offset;
+            assert_eq!(
+                &owner[start..start + span.length],
+                if index == 0 { &[1, 2] } else { &[3, 4] }
+            );
+        }
+        assert_eq!(lease.regions.len(), descriptor.regions.len());
+        drop(lease);
+    }
+}
+
+fn field(rows: usize) -> Field {
+    Field {
+        name: "value".into(),
+        kind: "tensor".into(),
+        dtype: "uint8".into(),
+        shapes: vec![vec![BYTES]; rows].into(),
+        sizes: vec![BYTES; rows].into(),
+    }
+}
+
+fn server(
+    index: usize,
+    gate: Option<mpsc::Receiver<()>>,
+    malformed: bool,
+) -> (String, mpsc::Sender<()>, thread::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+    let (release, done) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        let (socket, _) = listener.accept().unwrap();
+        let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
+        let packet = connection.receive(TIMEOUT).unwrap().unwrap();
+        assert_eq!(packet, vec![b"request".to_vec()]);
+        let owner = Arc::new(vec![index as u8 + 7; BYTES]);
+        let source =
+            registered::RegisteredRegion::owned(Arc::clone(&connection.channel), owner, 0..BYTES)
+                .unwrap();
+        let buffer = source.send_buffer(0..BYTES).unwrap();
+        let mut key = std::ptr::null_mut();
+        let mut length = 0;
+        check(unsafe {
+            tq_ucx_region_pack(
+                connection.channel.as_ptr(),
+                buffer.region,
+                &mut key,
+                &mut length,
+            )
+        })
+        .unwrap();
+        let packed = unsafe { std::slice::from_raw_parts(key.cast::<u8>(), length) }.to_vec();
+        unsafe { tq_ucx_key_release(key) };
+        let descriptor = Descriptor {
+            version: if malformed { 2 } else { 1 },
+            response: Response {
+                keys: vec![format!("row-{index}")],
+                fields: vec![field(1)],
+                ..Default::default()
+            },
+            regions: vec![RegionDescriptor {
+                address: buffer.data as usize as u64,
+                length: BYTES,
+                key: rmpv::Value::Binary(packed),
+            }],
+            payload: vec![vec![SourceSpan {
+                region: 0,
+                offset: 0,
+                length: BYTES,
+            }]],
+        };
+        if let Some(gate) = gate {
+            // The fast peer must finish a real window before this peer emits
+            // even its counts frame. An all-descriptor barrier cannot pass.
+            gate.recv_timeout(TIMEOUT)
+                .expect("ready peer blocked on delayed peer");
+        }
+        connection
+            .send_frames(&[Frame::Owned(rmp_serde::to_vec_named(&descriptor).unwrap())])
+            .unwrap();
+        // A real source keeps progressing UCX while waiting for ACK. This is
+        // also necessary for the local test transport's active-message path.
+        let mut ack = [0];
+        let status = connection.receive_bytes(&mut ack, TIMEOUT);
+        if status == 0 {
+            assert_eq!(ack, [0xd3]);
+        }
+        // Keep the export alive through client success or error/drain. These
+        // raw test servers use an out-of-band lifetime gate, not product ACK.
+        done.recv_timeout(TIMEOUT).unwrap();
+        drop(source);
+    });
+    (endpoint, release, worker)
+}
+
+fn delayed_peer(malformed: bool, credit: Option<usize>) {
+    let keys = vec!["row-0".to_string(), "row-1".to_string()];
+    let output =
+        Arc::new(BatchOutput::new(keys.clone(), vec![field(2)], vec![(0, 1), (1, 2)]).unwrap());
+    let (completed, gate) = mpsc::channel();
+    FIRST_WINDOW.with(|slot| *slot.borrow_mut() = Some((completed, Arc::clone(&output))));
+    let _reset = ResetGate;
+    let servers = [server(0, None, false), server(1, Some(gate), malformed)];
+    let endpoints: Vec<_> = servers.iter().map(|s| s.0.clone()).collect();
+    let mut group = PeerGroup::connect(&endpoints, TIMEOUT, 128).unwrap();
+    let requests = (0..2)
+        .map(|index| OutputRequest {
+            endpoint: index,
+            packet: vec![Frame::Owned(b"request".to_vec())],
+            grant: output.begin(index, &keys[index..index + 1]).unwrap(),
+            context: trace::context(),
+            read_bytes: credit.map(|bytes| std::num::NonZeroUsize::new(bytes).unwrap()),
+        })
+        .collect();
+    let result = group.call_into(requests, None);
+    let gate_consumed = FIRST_WINDOW.with(|slot| slot.borrow().is_none());
+    // Failed owners cannot be reused by the product RPC worker. Drop it before
+    // allowing the raw servers to release any remotely accessible memory.
+    drop(group);
+    for (_, release, _) in &servers {
+        let _ = release.send(());
+    }
+    for (_, _, worker) in servers {
+        worker.join().unwrap();
+    }
+    assert!(gate_consumed, "no native Read window completed");
+    if malformed {
+        assert!(matches!(result, Err(ReadError::Invalid(ref message))
+            if message == "unsupported RMA descriptor version"));
+        assert!(output.finish().is_err(), "partially filled output escaped");
+    } else {
+        result.unwrap();
+        let (limit, peak, bytes) = COMPLETION.with(|slot| slot.borrow_mut().take().unwrap());
+        assert_eq!(limit, credit.unwrap_or(128).min(128));
+        assert!(
+            peak > 0 && peak <= limit,
+            "native Read exceeded group credit"
+        );
+        assert_eq!(bytes, 2 * BYTES);
+        let expected: Vec<_> = [vec![7; BYTES], vec![8; BYTES]].concat();
+        assert_eq!(output.finish().unwrap(), vec![expected]);
+    }
+}
+
+#[test]
+fn ready_peer_reads_before_delayed_peer_descriptor() {
+    delayed_peer(false, None);
+}
+
+#[test]
+fn late_invalid_peer_never_publishes_early_read_output() {
+    delayed_peer(true, None);
+}
+
+#[test]
+fn group_admission_credit_bounds_both_peers_and_split_reads() {
+    delayed_peer(false, Some(37));
+}
+
+#[test]
+fn reduced_credit_still_drains_after_late_peer_failure() {
+    delayed_peer(true, Some(37));
+}

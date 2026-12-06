@@ -1,0 +1,316 @@
+// Copyright 2026 Huawei Technologies Co., Ltd. All Rights Reserved.
+// Copyright 2026 The TransferQueue Team
+// SPDX-License-Identifier: Apache-2.0
+
+use std::{
+    collections::BTreeMap,
+    ops::{Deref, Range},
+    sync::{Arc, Mutex},
+};
+
+/// Outbound bytes are exclusively owned or immutable snapshot/storage ranges.
+/// A view pins the original allocation through transport completion/teardown.
+pub enum Frame {
+    Owned(Vec<u8>),
+    Shared {
+        owner: Arc<Vec<u8>>,
+        range: Range<usize>,
+    },
+}
+
+impl From<Vec<u8>> for Frame {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self::Owned(bytes)
+    }
+}
+
+impl AsRef<[u8]> for Frame {
+    fn as_ref(&self) -> &[u8] {
+        match self {
+            Self::Owned(bytes) => bytes,
+            Self::Shared { owner, range } => &owner[range.clone()],
+        }
+    }
+}
+
+impl Deref for Frame {
+    type Target = [u8];
+    fn deref(&self) -> &Self::Target {
+        self.as_ref()
+    }
+}
+
+impl Frame {
+    /// Split one initialized snapshot without another payload copy. Empty
+    /// columns never keep an otherwise unused allocation alive.
+    pub fn split_payload(bytes: Vec<u8>, lengths: &[usize]) -> crate::Result<Vec<Self>> {
+        let total = lengths
+            .iter()
+            .try_fold(0usize, |n, length| n.checked_add(*length))
+            .ok_or("snapshot length overflow")?;
+        if total != bytes.len() {
+            return Err("snapshot lengths do not cover allocation".into());
+        }
+        let owner = Arc::new(bytes);
+        let mut offset = 0;
+        Ok(lengths
+            .iter()
+            .map(|&length| {
+                let range = offset..offset + length;
+                offset += length;
+                if length == 0 {
+                    Self::Owned(vec![])
+                } else {
+                    Self::Shared {
+                        owner: Arc::clone(&owner),
+                        range,
+                    }
+                }
+            })
+            .collect())
+    }
+
+    /// Preserve an immutable receive slab instead of copying its column range.
+    pub fn into_shared(self) -> (Arc<Vec<u8>>, Range<usize>) {
+        match self {
+            Self::Owned(bytes) => {
+                let range = 0..bytes.len();
+                (Arc::new(bytes), range)
+            }
+            Self::Shared { owner, range } => (owner, range),
+        }
+    }
+
+    /// Python callbacks receive private writable data, never a storage alias.
+    pub fn into_owned(self) -> Vec<u8> {
+        match self {
+            Self::Owned(bytes) => bytes,
+            Self::Shared { owner, range } => owner[range].to_vec(),
+        }
+    }
+
+    #[cfg(any(feature = "ucx", test))]
+    pub fn recycle(self, pool: &BufferPool) {
+        match self {
+            Self::Owned(bytes) => pool.recycle(bytes),
+            Self::Shared { owner, .. } => {
+                // Only the final frame/registration/storage owner may reclaim
+                // the entire allocation. Callers have drained transport first.
+                if let Ok(bytes) = Arc::try_unwrap(owner) {
+                    pool.recycle(bytes);
+                }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct Idle {
+    by_capacity: BTreeMap<usize, Vec<Vec<u8>>>,
+    bytes: usize,
+    entries: usize,
+}
+
+impl Idle {
+    fn remove(&mut self, capacity: usize) -> Vec<u8> {
+        let bucket = self.by_capacity.get_mut(&capacity).unwrap();
+        let bytes = bucket.pop().unwrap();
+        if bucket.is_empty() {
+            self.by_capacity.remove(&capacity);
+        }
+        self.bytes -= capacity;
+        self.entries -= 1;
+        bytes
+    }
+}
+
+pub struct BufferPool {
+    idle: Mutex<Idle>,
+    max_bytes: usize,
+    trace_stage: &'static str,
+}
+
+impl Default for BufferPool {
+    fn default() -> Self {
+        Self::new("storage.buffer_pool", 16 * 1024 * 1024)
+    }
+}
+
+impl BufferPool {
+    pub fn new(trace_stage: &'static str, max_bytes: usize) -> Self {
+        Self {
+            idle: Mutex::new(Idle::default()),
+            max_bytes,
+            trace_stage,
+        }
+    }
+
+    pub fn take(&self, length: usize) -> Vec<u8> {
+        let trace = crate::trace::Span::new(self.trace_stage, length as u64);
+        if length == 0 || length > self.max_bytes {
+            let result = Vec::with_capacity(length);
+            trace.finish(1);
+            return result;
+        }
+        let mut idle = self.idle.lock().unwrap();
+        let best = idle
+            .by_capacity
+            .range(length..=length.saturating_mul(2))
+            .next()
+            .map(|(&capacity, _)| capacity);
+        if let Some(capacity) = best {
+            let result = idle.remove(capacity);
+            trace.finish(0);
+            return result;
+        }
+        drop(idle);
+        let result = Vec::with_capacity(length);
+        trace.finish(1); // 0=pool hit, 1=allocation miss (not a request failure)
+        result
+    }
+
+    #[cfg(any(feature = "ucx", test))]
+    pub fn recycle(&self, mut bytes: Vec<u8>) {
+        const MAX_ENTRIES: usize = 4096;
+        let capacity = bytes.capacity();
+        if capacity == 0 || capacity > self.max_bytes {
+            return;
+        }
+        bytes.clear();
+        let mut idle = self.idle.lock().unwrap();
+        let mut discarded = vec![];
+        while idle.entries >= MAX_ENTRIES || capacity > self.max_bytes - idle.bytes {
+            // Keep reusable addresses in the current size class; evict only
+            // incompatible classes when a workload changes its buffer sizes.
+            let Some((&smallest, _)) = idle.by_capacity.first_key_value() else {
+                break;
+            };
+            let largest = *idle.by_capacity.last_key_value().unwrap().0;
+            let victim = if smallest.saturating_mul(2) < capacity {
+                smallest
+            } else if largest > capacity.saturating_mul(2) {
+                largest
+            } else {
+                break;
+            };
+            discarded.push(idle.remove(victim));
+        }
+        if idle.entries < MAX_ENTRIES && capacity <= self.max_bytes - idle.bytes {
+            idle.bytes += capacity;
+            idle.entries += 1;
+            idle.by_capacity.entry(capacity).or_default().push(bytes);
+        }
+        // UCX allocation hooks can deregister during free. Never do that while
+        // holding the shared cache lock, including capacity-pressure evictions.
+        drop(idle);
+        drop(discarded);
+    }
+
+    pub fn clear(&self) {
+        let discarded = std::mem::take(&mut *self.idle.lock().unwrap());
+        drop(discarded);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_ranges_recycle_only_after_the_last_alias_is_released() {
+        let pool = BufferPool::new("test.pool", 64);
+        let mut frames = Frame::split_payload((0..16).collect(), &[4, 0, 12]).unwrap();
+        assert_eq!(frames[0].as_ref(), &[0, 1, 2, 3]);
+        assert_eq!(frames[2].as_ref(), &(4..16).collect::<Vec<_>>());
+        assert!(matches!(frames[1], Frame::Owned(_)));
+        let (owner, _) = frames.remove(0).into_shared();
+        let pointer = owner.as_ptr();
+        for frame in frames {
+            frame.recycle(&pool);
+        }
+        assert_eq!(pool.idle.lock().unwrap().entries, 0);
+        Frame::Shared { owner, range: 0..4 }.recycle(&pool);
+        assert_eq!(pool.idle.lock().unwrap().entries, 1);
+        let reused = pool.take(16);
+        assert_eq!(reused.as_ptr(), pointer);
+        assert!(reused.is_empty());
+        assert!(Frame::split_payload(vec![0; 4], &[3]).is_err());
+        assert!(Frame::split_payload(vec![], &[usize::MAX, 1]).is_err());
+    }
+
+    #[test]
+    fn reuses_exclusively_and_returns_no_previous_bytes() {
+        let buffers = BufferPool::default();
+        let original = vec![37; 1024];
+        let address = original.as_ptr();
+        buffers.recycle(original);
+        let held = buffers.take(800);
+        assert_eq!(held.as_ptr(), address);
+        assert!(held.is_empty());
+        let concurrent = buffers.take(800);
+        assert_ne!(concurrent.as_ptr(), held.as_ptr());
+        assert_eq!(buffers.idle.lock().unwrap().entries, 0);
+    }
+
+    #[test]
+    fn selects_smallest_fit_without_retaining_large_buffers_for_tiny_reads() {
+        let buffers = BufferPool::default();
+        buffers.recycle(vec![0; 4096]);
+        buffers.recycle(vec![0; 1024]);
+        assert_eq!(buffers.take(700).capacity(), 1024);
+        assert_eq!(buffers.take(128).capacity(), 128);
+        assert_eq!(buffers.take(3000).capacity(), 4096);
+    }
+
+    #[test]
+    fn bounds_idle_capacity_even_when_lengths_are_empty() {
+        let buffers = BufferPool::default();
+        for _ in 0..40 {
+            buffers.recycle(Vec::with_capacity(1024 * 1024));
+        }
+        buffers.recycle(Vec::with_capacity(32 * 1024 * 1024));
+        buffers.recycle(Vec::new());
+        let idle = buffers.idle.lock().unwrap();
+        assert_eq!(idle.entries, 16);
+        assert_eq!(idle.bytes, 16 * 1024 * 1024);
+    }
+
+    #[test]
+    fn bounds_small_buffer_count_under_concurrent_returns() {
+        let buffers = BufferPool::default();
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                let buffers = &buffers;
+                scope.spawn(move || {
+                    for _ in 0..1000 {
+                        buffers.recycle(vec![0; 1024]);
+                    }
+                });
+            }
+        });
+        assert_eq!(buffers.idle.lock().unwrap().entries, 4096);
+    }
+
+    #[test]
+    fn configured_budget_and_workload_size_changes_release_incompatible_cache() {
+        let buffers = BufferPool::new("test.pool", 4096);
+        for _ in 0..4 {
+            buffers.recycle(Vec::with_capacity(1024));
+        }
+        let large = Vec::with_capacity(4096);
+        let address = large.as_ptr();
+        buffers.recycle(large);
+        assert_eq!(buffers.idle.lock().unwrap().bytes, 4096);
+        let reused = buffers.take(4096);
+        assert_eq!(reused.as_ptr(), address);
+        assert_eq!(buffers.idle.lock().unwrap().bytes, 0);
+        buffers.recycle(reused);
+        buffers.recycle(Vec::with_capacity(128));
+        assert_eq!(buffers.idle.lock().unwrap().bytes, 128);
+        buffers.clear();
+        assert_eq!(buffers.idle.lock().unwrap().entries, 0);
+        let disabled = BufferPool::new("test.pool", 0);
+        disabled.recycle(Vec::with_capacity(128));
+        assert_eq!(disabled.idle.lock().unwrap().bytes, 0);
+    }
+}
