@@ -171,11 +171,11 @@ static int region_contains(const tq_region *region, const void *data, size_t len
 
 static void *post_datatype(tq_ucx *channel, void *data, size_t count, size_t length,
                            ucp_datatype_t datatype, int receiving,
-                           const tq_region *region, tq_ucx_frame *t) {
+                           const tq_region *region, tq_ucx_frame *t, unsigned flags) {
     if (t) { memset(t, 0, sizeof(*t)); t->start = now_ns(); }
     ucp_request_param_t params;
     memset(&params, 0, sizeof(params));
-    params.op_attr_mask = UCP_OP_ATTR_FIELD_CALLBACK | UCP_OP_ATTR_FIELD_MEMORY_TYPE;
+    params.op_attr_mask = UCP_OP_ATTR_FIELD_CALLBACK | UCP_OP_ATTR_FIELD_MEMORY_TYPE | flags;
     params.memory_type = UCS_MEMORY_TYPE_HOST;
     params.op_attr_mask |= UCP_OP_ATTR_FIELD_DATATYPE;
     params.datatype = datatype;
@@ -231,7 +231,7 @@ posted:
 static void *post(tq_ucx *channel, void *data, size_t length, int receiving,
                   const tq_region *region, tq_ucx_frame *t) {
     return post_datatype(channel, data, length, length, ucp_dt_make_contig(1),
-                         receiving, region, t);
+                         receiving, region, t, receiving ? 0 : UCP_OP_ATTR_FLAG_FAST_CMPL);
 }
 static void peer_error(void *arg, ucp_ep_h endpoint, ucs_status_t status) {
     (void)endpoint;
@@ -584,11 +584,14 @@ static int transfer_frames(tq_ucx *channel, const tq_buffer *buffers, size_t cou
     size_t posted = 0;
     for (; posted < count; ++posted) {
         const tq_buffer *buffer = &buffers[posted];
+        // Prefer local completion for transient metadata so UCX can avoid its
+        // registration. Payloads retain throughput-oriented protocol selection.
+        unsigned flags = !receiving && posted == 0 && !buffer->region ? UCP_OP_ATTR_FLAG_FAST_CMPL : 0;
         void *request = post_datatype(channel, buffer->data,
                                       iov_counts ? iov_counts[posted] : buffer->length,
                                       buffer->length,
                                       iov_counts ? ucp_dt_make_iov() : ucp_dt_make_contig(1),
-                                      receiving, buffer->region, traces ? &traces[posted] : NULL);
+                                      receiving, buffer->region, traces ? &traces[posted] : NULL, flags);
         if (UCS_PTR_IS_ERR(request)) {
             status = UCS_PTR_STATUS(request);
             break;
