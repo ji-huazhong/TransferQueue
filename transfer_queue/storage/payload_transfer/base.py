@@ -133,6 +133,15 @@ class PayloadTransfer(ABC):
               in-flight native operations until safe.
         """
 
+    async def get_batch(self, requests: list[tuple[PayloadPeerInfo, list[int], list[int]]], fields: list[str]):
+        """Optionally receive plain reads directly into one ordered TensorDict.
+
+        Each request contains a peer, source indexes, and disjoint output positions.
+        Positions cover the batch exactly once. Return None to use per-unit replies;
+        parser and linked reads retain that path and its row-sharing semantics.
+        """
+        return None
+
     # ==================== Shared Lifecycle ====================
 
     @abstractmethod

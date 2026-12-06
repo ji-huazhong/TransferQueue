@@ -239,6 +239,15 @@ impl BatchOutput {
         Ok(())
     }
 
+    pub fn check_pending(&self) -> Result<()> {
+        self.check_process()?;
+        let state = self.state.lock().map_err(|_| "output state poisoned")?;
+        if state.published || state.chunks.iter().any(|p| *p != Phase::Pending) {
+            return Err("output has already started".into());
+        }
+        Ok(())
+    }
+
     pub fn finish(&self) -> Result<Vec<OutputColumn>> {
         self.check_process()?;
         let mut state = self.state.lock().map_err(|_| "output state poisoned")?;

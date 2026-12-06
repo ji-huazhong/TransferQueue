@@ -133,6 +133,8 @@ async def mock_async_storage_manager():
         manager.config = config
         manager.controller_info = controller_info
         manager.storage_unit_infos = storage_unit_infos
+        manager.payload_transfer = Mock(get_batch=AsyncMock(return_value=None))
+        manager._payload_peers = manager._resolve_payload_peers(None)
         manager.controller_handshake_socket = None
         manager.zmq_context = None
 
@@ -306,6 +308,8 @@ async def test_get_data_routes_from_hash():
         manager = AsyncSimpleStorageManager.__new__(AsyncSimpleStorageManager)
         manager.storage_manager_id = "test_get"
         manager.storage_unit_infos = storage_unit_infos
+        manager.payload_transfer = Mock(get_batch=AsyncMock(return_value=None))
+        manager._payload_peers = manager._resolve_payload_peers(None)
         manager.controller_info = None
         manager.controller_handshake_socket = None
         manager.zmq_context = None

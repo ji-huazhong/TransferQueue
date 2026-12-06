@@ -58,6 +58,7 @@ def _manager(with_unit: bool = True, transfer: MagicMock | None = None) -> Async
         manager.storage_unit_infos["unit_a"] = info
         manager._payload_peers["unit_a"] = PayloadPeerInfo("test", "endpoint")
     if transfer is not None:
+        transfer.get_batch = AsyncMock(return_value=None)
         manager.payload_transfer = transfer
     manager.close = lambda: None
     return manager

@@ -770,6 +770,32 @@ class AsyncSimpleStorageManager(StorageManager):
         if metadata.size == 0:
             return TensorDict({}, batch_size=0)
 
+        if data_parser is None and not any(metadata._links):
+            routing = self._group_by_hash(metadata.global_indexes)
+            started = time.perf_counter()
+            try:
+                result = await self.payload_transfer.get_batch(
+                    [
+                        (self._payload_peers[unit], group.global_indexes, group.batch_positions)
+                        for unit, group in routing.items()
+                    ],
+                    metadata.field_names,
+                )
+            except StorageRejected as error:
+                kind = StorageKeyNotFoundError if error.missing_key else RuntimeError
+                raise kind(f"Failed to get batch: {error}") from error
+            except TransferError as error:
+                raise RuntimeError(f"Failed to get batch: {error}") from error
+            if result is not None:
+                log_heavy_operation(
+                    self.storage_manager_id,
+                    "get",
+                    time.perf_counter() - started,
+                    0,
+                    f"from {len(routing)} storage units samples={metadata.size} fields={metadata.field_names}",
+                )
+                return result
+
         # Parsers see each row's fields together. Own rows keep each occurrence's argument;
         # links share a read only when the source, field set and parser argument match.
         rows_by_fields: dict[tuple[str, ...], list[_ReadMapping]] = defaultdict(list)

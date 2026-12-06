@@ -5,6 +5,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
 import cloudpickle
+import msgpack
 import ray
 import torch
 from tensordict import TensorDict
@@ -22,7 +23,7 @@ from transfer_queue.storage.simple_storage import StorageUnit, StorageUnitData
 from transfer_queue.utils.tensor_utils import _pack_tensor_values
 from transfer_queue.utils.zmq_utils import get_node_ip_address
 
-from .client import Client, _encode, _prepare
+from .client import Client, _decode, _encode, _prepare
 
 
 def _client(endpoint, backend, *, concurrency=8):
@@ -175,9 +176,12 @@ class NativePayloadTransfer(PayloadTransfer):
         raise NotImplementedError("NativeStorageData owns the native listener")
 
     async def request(self, peer_info, header, *, send=None):
+        return await self._run(self._request, peer_info, header, send)
+
+    async def _run(self, function, *args):
         if self._closed:
             raise TransferError("native payload transfer is closed")
-        future = asyncio.get_running_loop().run_in_executor(self._executor, self._request, peer_info, header, send)
+        future = asyncio.get_running_loop().run_in_executor(self._executor, function, *args)
         try:
             return await asyncio.shield(future)
         except asyncio.CancelledError:
@@ -190,6 +194,57 @@ class NativePayloadTransfer(PayloadTransfer):
                 except Exception:
                     break
             raise
+
+    async def get_batch(self, requests, fields):
+        clients = [self._clients[peer.address["endpoint"]] for peer, _, _ in requests]
+        try:
+            # Drain every layout/transfer before reporting a failure. Each plan
+            # retains its immutable source lease and original chunk credit.
+            plans = await asyncio.gather(
+                *(
+                    self._run(
+                        client._native.prepare_get,
+                        [str(i) for i in indexes],
+                        peer.address["partition"],
+                        fields,
+                        client._chunk_bytes,
+                    )
+                    for client, (peer, indexes, _) in zip(clients, requests, strict=True)
+                ),
+                return_exceptions=True,
+            )
+            for plan in plans:
+                if isinstance(plan, BaseException):
+                    raise plan
+            output, schema = _rust.BatchOutput.from_batches(plans, [positions for _, _, positions in requests])
+            results = await asyncio.gather(
+                *(
+                    self._run(
+                        plan.execute_mapped, None if client._chunk_budget is None else client._chunk_budget._native
+                    )
+                    for client, plan in zip(clients, plans, strict=True)
+                ),
+                return_exceptions=True,
+            )
+            for result in results:
+                if isinstance(result, BaseException):
+                    raise result
+            count = sum(len(indexes) for _, indexes, _ in requests)
+            batch = _decode(msgpack.unpackb(schema, raw=False), output.finish(), count, clients[0]._native)
+            # SimpleStorage returns non-scalar rows as nested tensors, even
+            # when all row shapes match. Wrap the final allocation without a copy.
+            for name, column in list(batch.items()):
+                if isinstance(column, torch.Tensor) and not column.is_nested and column.ndim > 1:
+                    batch[name] = torch.nested.nested_tensor_from_jagged(
+                        column.flatten(0, 1), torch.arange(count + 1) * column.shape[1]
+                    )
+            return batch
+        except (ValueError, RuntimeError) as error:
+            if "incompatible row types for field" in str(error) or str(error) == "incompatible read batch fields":
+                return None
+            if "does not exist" in str(error):
+                raise StorageRejected(str(error), missing_key=True) from error
+            raise TransferError(str(error)) from error
 
     def _request(self, peer, header, data):
         if self._closed:

@@ -110,6 +110,68 @@ def test_dense_row_preparation_borrows_strided_source():
     assert columns[0].strides == (96, 1)
 
 
+@pytest.mark.parametrize("chunk_bytes", [32, 64, 1024])
+@pytest.mark.parametrize("pipeline_depth", [None, 2])
+def test_shared_read_output_maps_repeated_keys_and_publishes_only_when_complete(storage, chunk_bytes, pipeline_depth):
+    import msgpack
+
+    from transfer_queue import _rust
+    from transfer_queue.rust.client import _decode
+
+    owner = storage[0]
+    owner.put_data({"x": torch.arange(24).reshape(6, 4)}, list(range(6)))
+    client = Client(owner.server.endpoint, chunk_bytes=chunk_bytes, pipeline_depth=pipeline_depth)
+    try:
+        plans = [
+            client._native.prepare_get(keys, owner.partition, ["x"], chunk_bytes)
+            for keys in (["4", "0"], ["1", "4", "5"])
+        ]
+        with pytest.raises(ValueError, match="permutation"):
+            _rust.BatchOutput.from_batches(plans, [[0, 2], [1, 2, 4]])
+        output, schema = _rust.BatchOutput.from_batches(plans, [[3, 0], [1, 2, 4]])
+        credit = None if client._chunk_budget is None else client._chunk_budget._native
+        plans[0].execute_mapped(credit)
+        with pytest.raises(RuntimeError, match="incomplete"):
+            output.finish()
+        plans[1].execute_mapped(credit)
+        result = _decode(msgpack.unpackb(schema, raw=False), output.finish(), 5)["x"]
+        torch.testing.assert_close(result, torch.arange(24).reshape(6, 4)[[0, 1, 4, 4, 5]])
+        result[2].fill_(-1)
+        assert result[3, 0].item() == 16
+        assert owner.get_data(["x"], [4])["x"][0][0].item() == 16
+    finally:
+        client.close()
+
+
+@pytest.mark.asyncio
+async def test_native_batch_get_preserves_simple_storage_columns_and_heterogeneous_fallback(storage):
+    first, _ = storage
+    second = NativeStorageData(
+        8, {"transport": "zmq", "_native_endpoint": first.server.endpoint, "_native_partition": "second"}
+    )
+    transfer = NativePayloadTransfer({"first": first.peer_info, "second": second.peer_info})
+    try:
+        first.put_data(
+            {"x": [torch.tensor([1, 2]), torch.tensor([3])], "s": torch.tensor([4, 5]), "obj": ["one", {"a": 2}]},
+            [0, 2],
+        )
+        second.put_data({"x": [torch.tensor([6, 7, 8])], "s": torch.tensor([9]), "obj": ["two"]}, [1])
+        result = await transfer.get_batch(
+            [(first.peer_info, [2, 0], [2, 0]), (second.peer_info, [1, 1], [1, 3])], ["x", "s", "obj"]
+        )
+        assert result["x"].is_nested
+        assert [v.tolist() for v in result["x"].unbind()] == [[1, 2], [6, 7, 8], [3], [6, 7, 8]]
+        assert result["s"].tolist() == [4, 9, 5, 9]
+        assert result.get("obj").tolist() == ["one", "two", {"a": 2}, "two"]
+        result["x"][1].fill_(-1)
+        assert result["x"][3].tolist() == [6, 7, 8]
+        second.put_data({"x": torch.tensor([7])}, [1])
+        assert await transfer.get_batch([(first.peer_info, [0], [0]), (second.peer_info, [1], [1])], ["x"]) is None
+    finally:
+        transfer.shutdown()
+        second.close()
+
+
 @pytest.mark.asyncio
 async def test_native_update_uses_catalog_held_flags_and_rolls_back(storage):
     await request(storage, Operation.PUT, [0, 1], {"x": torch.tensor([[10], [20]])})
@@ -247,6 +309,14 @@ def test_native_service_supports_admin_writer_and_reader(transport):
         assert read.has_column_groups() == (transport == "ucx")
         del read
         assert torch.equal(reader.kv_batch_get(["1", "0"], owner.partition)["x"], batch["x"].flip(0))
+        from transfer_queue import _rust
+
+        reads = [reader._native.prepare_get([key], owner.partition, ["x"], reader._chunk_bytes) for key in ["1", "0"]]
+        output, _ = _rust.BatchOutput.from_batches(reads, [[1], [0]])
+        for read in reads:
+            read.execute_mapped(None if reader._chunk_budget is None else reader._chunk_budget._native)
+        restored = torch.from_numpy(output.finish()[0]).view(torch.int64).reshape(2, 3)
+        torch.testing.assert_close(restored, batch["x"])
         assert owner.active_key_count == 2
         owner.clear([0, 1])
         assert reader.kv_list(owner.partition) == {owner.partition: {}}
