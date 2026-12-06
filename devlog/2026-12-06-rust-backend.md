@@ -370,5 +370,6 @@ Notebook 的隔离诊断只测生产接收分配、每页首次写入和释放�
 UCX release wheel 已构建，并核对测试扩展与 wheel 内扩展摘要一致。
 Linux native storage 21 passed、1 skipped；显式启用 Rust backend 的公开
 KV/link 回归 136 passed、2 skipped。
+完整 Python 回归 1046 passed、19 skipped；compileall、Rust 格式与 diff 检查通过。
 真实注册成本和 E2E 收益仍待具备 RDMA 的双节点测试；本轮先冻结候选进行普通
 Medium E2E，继续保留原验收条件与额外 8 SU 对照，记录 PUT/GET 秒数及十进制 Gb/s。
