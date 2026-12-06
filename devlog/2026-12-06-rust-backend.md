@@ -250,6 +250,34 @@ UCX release 编译通过，启用 UCX feature 的输出校验测试 23 passed，
 设备文件；两个实际 UCX 传输测试返回 `Destination is unreachable`，不能计为通过。
 本项尚无独立阶段计时或实际 RC/E2E 性能结论。
 
+### 整体调用链的优先级
+
+重新核对环境 B 已保存的 `f1e2ed6` 普通 Medium 独立诊断：
+
+| 区间 | 调用数 | 活动区间并集 ms |
+| --- | ---: | ---: |
+| controller 请求，PUT 与 GET 合计 | 3 | 14.958 |
+| PUT 路由字段选取 | 240 | 4.038 |
+| PUT 包装输入批次 | 16 | 46.366 |
+| GET prepare 调用，含调度等待 | 16 | 50.381 |
+| GET execute 调用，含调度等待 | 16 | 3410.754 |
+
+这些区间可以重叠，不能相加或直接当成 CPU 执行时间。controller 的元数据职责
+保持独立，当前数据不支持把绕过 controller 当作主要优化方向。
+
+注册前的接收列仍在 `ReadBatch::prepare` 为全部分组分配；分组消费虽已缩短
+保留时间，下一组却已经持有不同分配，因此不能自然复用刚释放的内存。
+后续重点评估在原有额度下按需准备紧凑接收区、复用已释放资源及其注册成本，
+同时核算首次准备、最终复制和释放。不能仅增大缓存、跨 UCX context 复用句柄，
+或为了省复制而改变结果的可写性、行顺序和通用 TensorDict 契约。
+
+本轮三项精简的验证结果：macOS Rust 153 passed、4 ignored；完整 Python
+1046 passed、19 skipped；Linux native storage 21 passed、1 skipped；显式启用
+Rust backend 的公开 KV/link 测试 136 passed、2 skipped；UCX feature 输出校验
+23 passed。compileall、格式检查、UCX release 扩展与 wheel 构建通过。
+真实 RC 传输和固定条件下的普通 Medium E2E 将在具备 RDMA 的双节点环境复测；
+当前没有新的 E2E 吞吐，200 Gb/s 目标仍未达标。
+
 ### 普通 Medium 的 Notebook CPU 筛选
 
 [可重跑的诊断](../scripts/diagnostics/get_assembly_probe.rs)直接调用生产
