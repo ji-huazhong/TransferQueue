@@ -360,18 +360,18 @@ impl CopyExecutor {
         if total != source.len() {
             return Err("scatter source and destination lengths differ".into());
         }
+        let mut plan = CopyPlan::new(vec![source])?;
+        plan.cold_output = true;
         let mut offset = 0;
-        let plans = destinations
-            .iter()
+        let ranges = destinations
+            .into_iter()
             .map(|out| {
                 let start = offset;
                 offset += out.len();
-                let mut plan = CopyPlan::new(vec![&source[start..offset]])?;
-                plan.cold_output = true;
-                Ok(plan)
+                (out, start, &plan)
             })
-            .collect::<Result<Vec<_>>>()?;
-        self.copy(destinations, &plans, stage)
+            .collect();
+        self.copy_ranges(ranges, stage)
     }
 
     pub fn copy(
@@ -388,9 +388,24 @@ impl CopyExecutor {
         {
             return Err("copy plan and destination lengths differ".into());
         }
-        let total = plans
+        self.copy_ranges(
+            destinations
+                .into_iter()
+                .zip(plans)
+                .map(|(out, plan)| (out, 0, plan))
+                .collect(),
+            stage,
+        )
+    }
+
+    fn copy_ranges(
+        &self,
+        destinations: Vec<(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)>,
+        stage: &'static str,
+    ) -> Result<()> {
+        let total = destinations
             .iter()
-            .try_fold(0usize, |sum, p| sum.checked_add(p.len()))
+            .try_fold(0usize, |sum, (out, _, _)| sum.checked_add(out.len()))
             .ok_or("copy size overflow")?;
         let (_activity, active) = CopyActivity::enter(&self.active);
         let width = task_width(total, self.limit(), active);
@@ -399,12 +414,15 @@ impl CopyExecutor {
         let observing = copy_observation::enabled();
         let planning = observing.then(|| trace::Span::new("copy.plan", total as u64));
         let ranges = destinations.len();
+        let pieces = destinations
+            .iter()
+            .map(|(_, _, p)| p.pieces.len() as u64)
+            .sum();
         let mut tasks = vec![];
         let mut batch = vec![];
         let mut used = 0usize;
-        for (destination, plan) in destinations.into_iter().zip(plans) {
+        for (destination, mut start, plan) in destinations {
             let mut destination = destination;
-            let mut start = 0;
             while !destination.is_empty() {
                 let length = (width - used).min(destination.len());
                 let (part, rest) = destination.split_at_mut(length);
@@ -429,12 +447,7 @@ impl CopyExecutor {
                 0,
                 total as u64,
                 0,
-                [
-                    tasks.len() as u64,
-                    ranges as u64,
-                    plans.iter().map(|p| p.pieces.len() as u64).sum(),
-                    width as u64,
-                ],
+                [tasks.len() as u64, ranges as u64, pieces, width as u64],
             );
         }
         let sampled_task = self.sampling.task(tasks.len());
