@@ -5,6 +5,7 @@
 //! Private final columns with owned, partitionable non-overlapping write grants.
 use crate::{
     Result,
+    buffers::BufferPool,
     copy_executor::{CopyExecutor, CopyPlan},
     output_allocation::{Allocation, OutputColumn},
     protocol::{Field, Response},
@@ -51,8 +52,8 @@ unsafe impl Send for Column {}
 unsafe impl Sync for Column {}
 
 impl Column {
-    fn new(size: usize) -> Result<Self> {
-        let allocation = Allocation::new(size)?;
+    fn new(size: usize, pool: Option<&Arc<BufferPool>>) -> Result<Self> {
+        let allocation = Allocation::new(size, pool)?;
         let pointer = NonNull::new(allocation.address().cast()).unwrap();
         Ok(Self {
             owner: UnsafeCell::new(Some(allocation)),
@@ -128,6 +129,25 @@ impl BatchOutput {
         ranges: Vec<(usize, usize)>,
         order: Option<Vec<usize>>,
     ) -> Result<Self> {
+        Self::allocate(keys, fields, ranges, order, None)
+    }
+
+    pub(crate) fn receive(
+        keys: Vec<String>,
+        fields: Vec<Field>,
+        pool: Option<&Arc<BufferPool>>,
+    ) -> Result<Self> {
+        let count = keys.len();
+        Self::allocate(keys, fields, vec![(0, count)], None, pool)
+    }
+
+    fn allocate(
+        keys: Vec<String>,
+        fields: Vec<Field>,
+        ranges: Vec<(usize, usize)>,
+        order: Option<Vec<usize>>,
+        pool: Option<&Arc<BufferPool>>,
+    ) -> Result<Self> {
         if keys.is_empty()
             || fields.is_empty()
             || fields.len() >= crate::protocol::MAX_FRAMES
@@ -175,7 +195,7 @@ impl BatchOutput {
         let allocation = trace::Span::new("output.allocate", total as u64);
         let columns = offsets
             .iter()
-            .map(|o| Column::new(*o.last().unwrap()))
+            .map(|o| Column::new(*o.last().unwrap(), pool))
             .collect::<Result<_>>();
         allocation.finish(i32::from(columns.is_err()));
         let columns = columns?;
@@ -817,6 +837,44 @@ mod tests {
         let (_, mut response, payload) = reply(out, 0, positions);
         response.compact();
         crate::protocol::reply(response, payload)
+    }
+
+    #[test]
+    fn retained_receive_results_stay_independent_of_reuse_and_cache_close() {
+        let pool = Arc::new(BufferPool::new("test.pool", 8));
+        let copies = CopyExecutor::new(1).unwrap();
+        let receive = || {
+            Arc::new(BatchOutput::receive(keys(2), vec![field("a", &[4; 2])], Some(&pool)).unwrap())
+        };
+        let first = receive();
+        first
+            .begin(0, &first.keys)
+            .unwrap()
+            .write(&[reply(&first, 0, vec![0, 1])], &copies)
+            .unwrap();
+        let retained = first.finish().unwrap();
+        let address = retained[0].as_ptr();
+        let second = receive();
+        let (rows, response, _) = reply(&second, 0, vec![0, 1]);
+        second
+            .begin(0, &second.keys)
+            .unwrap()
+            .write(&[(rows, response, vec![vec![9; 8]])], &copies)
+            .unwrap();
+        let newer = second.finish().unwrap();
+        assert_ne!(newer[0].as_ptr(), address);
+        assert_eq!(retained[0].as_ref(), &[0, 0, 0, 0, 1, 1, 1, 1]);
+        drop(retained);
+        let reused = receive();
+        assert_eq!(
+            reused.columns[0].pointer.as_ptr().cast::<u8>(),
+            address.cast_mut()
+        );
+        assert!(reused.finish().is_err());
+        pool.close();
+        drop(reused);
+        drop(pool);
+        assert_eq!(newer[0].as_ref(), &[9; 8]);
     }
 
     #[cfg(feature = "ucx")]

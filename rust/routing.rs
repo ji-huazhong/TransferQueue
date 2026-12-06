@@ -227,7 +227,7 @@ impl Client {
             return Err("expected 1..64 distinct storage endpoints".into());
         }
         let send_buffers = (backend == "ucx")
-            .then(|| Arc::new(BufferPool::new("client.send_buffer_pool", cache_bytes)));
+            .then(|| Arc::new(BufferPool::new("client.payload_buffer_pool", cache_bytes)));
         // A separate, client-wide bound for two persistent receive windows per
         // planned owner. Lazy connections cannot multiply the total budget.
         let direct_rma = backend == "ucx";
@@ -348,8 +348,14 @@ impl Client {
             pool.close();
         }
         if let Some(buffers) = &self.send_buffers {
-            buffers.clear();
+            buffers.close();
         }
+    }
+
+    pub(crate) fn receive_buffers(&self) -> Option<&Arc<BufferPool>> {
+        // Share the configured cache with PUT snapshots; receive reuse must
+        // not introduce a second retained-memory budget.
+        self.send_buffers.as_ref()
     }
 
     pub fn call(&self, packet: &[&[u8]], profile: &mut RequestProfile) -> Result<Packet> {

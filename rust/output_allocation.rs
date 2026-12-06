@@ -3,14 +3,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Stable column storage, separate from batch state and exclusive write grants.
-use crate::{Result, trace};
+use crate::{Result, buffers::BufferPool, trace};
 use std::{
     cell::UnsafeCell,
     mem::{ManuallyDrop, MaybeUninit},
     ops::Deref,
     ptr::NonNull,
     sync::{
-        Arc,
+        Arc, Weak,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -21,6 +21,7 @@ pub(crate) struct Allocation {
     pointer: NonNull<u8>,
     length: usize,
     trace_release: AtomicBool,
+    pool: Option<Weak<BufferPool>>,
 }
 
 // SAFETY: the Vec's metadata and address never change while an owner exists.
@@ -31,25 +32,26 @@ unsafe impl Send for Allocation {}
 unsafe impl Sync for Allocation {}
 
 impl Allocation {
-    pub(crate) fn new(length: usize) -> Result<Arc<Self>> {
-        let mut bytes = Vec::new();
+    pub(crate) fn new(length: usize, pool: Option<&Arc<BufferPool>>) -> Result<Arc<Self>> {
+        let mut bytes = pool.map_or_else(Vec::new, |pool| pool.take(length));
         bytes
             .try_reserve_exact(length)
             .map_err(|e| format!("output allocation failed: {e}"))?;
-        // SAFETY: MaybeUninit permits uninitialized bytes. Publication remains
-        // gated on every exclusive writer completing and draining its work.
-        unsafe {
-            bytes.set_len(length);
-        }
-        Ok(Self::from_storage(bytes))
+        let mut bytes = ManuallyDrop::new(bytes);
+        // SAFETY: u8 and MaybeUninit<u8> share a layout. Cached buffers have
+        // length zero; no previous bytes are published before every writer drains.
+        let storage =
+            unsafe { Vec::from_raw_parts(bytes.as_mut_ptr().cast(), length, bytes.capacity()) };
+        Ok(Self::from_storage(storage, pool.map(Arc::downgrade)))
     }
 
-    fn from_storage(mut bytes: Vec<MaybeUninit<u8>>) -> Arc<Self> {
+    fn from_storage(mut bytes: Vec<MaybeUninit<u8>>, pool: Option<Weak<BufferPool>>) -> Arc<Self> {
         Arc::new(Self {
             pointer: NonNull::new(bytes.as_mut_ptr().cast()).unwrap(),
             length: bytes.len(),
             bytes: UnsafeCell::new(bytes),
             trace_release: AtomicBool::new(false),
+            pool,
         })
     }
 
@@ -63,13 +65,23 @@ impl Allocation {
 
 impl Drop for Allocation {
     fn drop(&mut self) {
-        // Trace actual deallocation, not a Python owner's reference decrement.
-        // A retained registration may postpone the final release to its owner.
+        // Trace the last owner's release, including cache return/deallocation.
+        // A retained registration may postpone it beyond Python's final reference.
         let span = self
             .trace_release
             .load(Ordering::Relaxed)
             .then(|| trace::Span::new("ffi.output_release", self.length as u64));
-        drop(std::mem::take(self.bytes.get_mut()));
+        let bytes = std::mem::take(self.bytes.get_mut());
+        if let Some(pool) = self.pool.as_ref().and_then(Weak::upgrade) {
+            let mut bytes = ManuallyDrop::new(bytes);
+            // SAFETY: the last owner has drained all writers and registrations.
+            // A zero-length Vec exposes no bytes, even after a failed receive.
+            pool.recycle(unsafe {
+                Vec::from_raw_parts(bytes.as_mut_ptr().cast(), 0, bytes.capacity())
+            });
+        } else {
+            drop(bytes);
+        }
         if let Some(span) = span {
             span.finish(0);
         }
@@ -104,7 +116,7 @@ impl From<Vec<u8>> for OutputColumn {
             Vec::from_raw_parts(bytes.as_mut_ptr().cast(), bytes.len(), bytes.capacity())
         };
         Self {
-            allocation: Allocation::from_storage(storage),
+            allocation: Allocation::from_storage(storage, None),
         }
     }
 }
@@ -136,6 +148,24 @@ impl PartialEq<Vec<u8>> for OutputColumn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn receive_storage_is_reused_only_after_the_last_owner_releases_it() {
+        let pool = Arc::new(BufferPool::new("test.pool", 128));
+        let allocation = Allocation::new(128, Some(&pool)).unwrap();
+        let address = allocation.address();
+        // Simulate a failed receive: uninitialized bytes must never become a
+        // safe slice merely because its private allocation is recycled.
+        let retained = Arc::clone(&allocation);
+        drop(allocation);
+        let other = pool.take(128);
+        assert_ne!(other.as_ptr(), address);
+        drop(retained);
+        let reused = pool.take(128);
+        assert_eq!(reused.as_ptr(), address);
+        assert!(reused.is_empty());
+        assert_eq!(reused.capacity(), 128);
+    }
 
     #[test]
     fn initialized_vec_keeps_address_capacity_and_zero_length_layout() {

@@ -109,6 +109,7 @@ struct Idle {
     by_capacity: BTreeMap<usize, Vec<Vec<u8>>>,
     bytes: usize,
     entries: usize,
+    closed: bool,
 }
 
 impl Idle {
@@ -125,6 +126,7 @@ impl Idle {
 }
 
 pub struct BufferPool {
+    pid: u32,
     idle: Mutex<Idle>,
     max_bytes: usize,
     trace_stage: &'static str,
@@ -139,6 +141,7 @@ impl Default for BufferPool {
 impl BufferPool {
     pub fn new(trace_stage: &'static str, max_bytes: usize) -> Self {
         Self {
+            pid: std::process::id(),
             idle: Mutex::new(Idle::default()),
             max_bytes,
             trace_stage,
@@ -169,15 +172,17 @@ impl BufferPool {
         result
     }
 
-    #[cfg(any(feature = "ucx", test))]
     pub fn recycle(&self, mut bytes: Vec<u8>) {
         const MAX_ENTRIES: usize = 4096;
         let capacity = bytes.capacity();
-        if capacity == 0 || capacity > self.max_bytes {
+        if self.pid != std::process::id() || capacity == 0 || capacity > self.max_bytes {
             return;
         }
         bytes.clear();
         let mut idle = self.idle.lock().unwrap();
+        if idle.closed {
+            return;
+        }
         let mut discarded = vec![];
         while idle.entries >= MAX_ENTRIES || capacity > self.max_bytes - idle.bytes {
             // Keep reusable addresses in the current size class; evict only
@@ -206,8 +211,14 @@ impl BufferPool {
         drop(discarded);
     }
 
-    pub fn clear(&self) {
-        let discarded = std::mem::take(&mut *self.idle.lock().unwrap());
+    pub fn close(&self) {
+        let discarded = std::mem::replace(
+            &mut *self.idle.lock().unwrap(),
+            Idle {
+                closed: true,
+                ..Default::default()
+            },
+        );
         drop(discarded);
     }
 }
@@ -307,10 +318,23 @@ mod tests {
         buffers.recycle(reused);
         buffers.recycle(Vec::with_capacity(128));
         assert_eq!(buffers.idle.lock().unwrap().bytes, 128);
-        buffers.clear();
+        buffers.close();
         assert_eq!(buffers.idle.lock().unwrap().entries, 0);
         let disabled = BufferPool::new("test.pool", 0);
         disabled.recycle(Vec::with_capacity(128));
         assert_eq!(disabled.idle.lock().unwrap().bytes, 0);
+    }
+
+    #[test]
+    fn closed_and_inherited_pools_discard_late_returns() {
+        let mut buffers = BufferPool::new("test.pool", 1024);
+        let held = buffers.take(1024);
+        buffers.close();
+        buffers.recycle(held);
+        assert_eq!(buffers.idle.lock().unwrap().bytes, 0);
+        buffers.pid = buffers.pid.wrapping_add(1);
+        // Holding the inherited lock would deadlock an unguarded return.
+        let _lock = buffers.idle.lock().unwrap();
+        buffers.recycle(Vec::with_capacity(1024));
     }
 }
