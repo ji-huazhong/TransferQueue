@@ -6764,6 +6764,13 @@
           "system_seconds": 0.11162,
           "status_counts": {
             "0": 1
+          },
+          "register": {
+            "calls": 8,
+            "bytes": 64,
+            "sum_seconds": 0.00021795,
+            "minor_faults": 0,
+            "failures": 0
           }
         },
         "ucx.worker_open": {
@@ -6775,6 +6782,13 @@
           "system_seconds": 0.258804,
           "status_counts": {
             "0": 8
+          },
+          "register": {
+            "calls": 128,
+            "bytes": 69730304,
+            "sum_seconds": 0.024760084,
+            "minor_faults": 17024,
+            "failures": 0
           }
         },
         "ucx.handshake": {
@@ -6786,6 +6800,13 @@
           "system_seconds": 1.63641,
           "status_counts": {
             "2": 8
+          },
+          "register": {
+            "calls": 72,
+            "bytes": 2452127744,
+            "sum_seconds": 1.969314427,
+            "minor_faults": 598664,
+            "failures": 0
           }
         },
         "ucx.address_exchange": {
@@ -6797,6 +6818,13 @@
           "system_seconds": 0.000125,
           "status_counts": {
             "0": 8
+          },
+          "register": {
+            "calls": 0,
+            "bytes": 0,
+            "sum_seconds": 0.0,
+            "minor_faults": 0,
+            "failures": 0
           }
         },
         "ucx.endpoint_connect": {
@@ -6808,6 +6836,13 @@
           "system_seconds": 1.636225,
           "status_counts": {
             "0": 8
+          },
+          "register": {
+            "calls": 72,
+            "bytes": 2452127744,
+            "sum_seconds": 1.969314427,
+            "minor_faults": 598664,
+            "failures": 0
           }
         }
       },
@@ -6821,6 +6856,13 @@
           "system_seconds": 0.110976,
           "status_counts": {
             "0": 1
+          },
+          "register": {
+            "calls": 8,
+            "bytes": 64,
+            "sum_seconds": 0.001993046,
+            "minor_faults": 0,
+            "failures": 0
           }
         },
         "ucx.worker_open": {
@@ -6832,6 +6874,13 @@
           "system_seconds": 0.315373,
           "status_counts": {
             "0": 8
+          },
+          "register": {
+            "calls": 128,
+            "bytes": 69730304,
+            "sum_seconds": 0.02837254,
+            "minor_faults": 17024,
+            "failures": 0
           }
         },
         "ucx.handshake": {
@@ -6843,6 +6892,13 @@
           "system_seconds": 1.066894,
           "status_counts": {
             "2": 8
+          },
+          "register": {
+            "calls": 72,
+            "bytes": 2452127744,
+            "sum_seconds": 1.43270836,
+            "minor_faults": 598664,
+            "failures": 0
           }
         },
         "ucx.address_exchange": {
@@ -6854,6 +6910,13 @@
           "system_seconds": 0.000122,
           "status_counts": {
             "0": 8
+          },
+          "register": {
+            "calls": 0,
+            "bytes": 0,
+            "sum_seconds": 0.0,
+            "minor_faults": 0,
+            "failures": 0
           }
         },
         "ucx.endpoint_connect": {
@@ -6865,6 +6928,13 @@
           "system_seconds": 1.066716,
           "status_counts": {
             "0": 8
+          },
+          "register": {
+            "calls": 72,
+            "bytes": 2452127744,
+            "sum_seconds": 1.43270836,
+            "minor_faults": 598664,
+            "failures": 0
           }
         }
       },
@@ -6878,6 +6948,13 @@
           "system_seconds": 0.193754,
           "status_counts": {
             "0": 2
+          },
+          "register": {
+            "calls": 16,
+            "bytes": 128,
+            "sum_seconds": 0.000397639,
+            "minor_faults": 0,
+            "failures": 0
           }
         },
         "ucx.worker_open": {
@@ -6889,6 +6966,13 @@
           "system_seconds": 0.491684,
           "status_counts": {
             "0": 18
+          },
+          "register": {
+            "calls": 288,
+            "bytes": 156893184,
+            "sum_seconds": 0.074789407,
+            "minor_faults": 38304,
+            "failures": 0
           }
         },
         "ucx.handshake": {
@@ -6900,6 +6984,13 @@
           "system_seconds": 2.768709,
           "status_counts": {
             "2": 18
+          },
+          "register": {
+            "calls": 162,
+            "bytes": 5517287424,
+            "sum_seconds": 3.60959605,
+            "minor_faults": 1346994,
+            "failures": 0
           }
         },
         "ucx.address_exchange": {
@@ -6911,6 +7002,13 @@
           "system_seconds": 0.000357,
           "status_counts": {
             "0": 18
+          },
+          "register": {
+            "calls": 0,
+            "bytes": 0,
+            "sum_seconds": 0.0,
+            "minor_faults": 0,
+            "failures": 0
           }
         },
         "ucx.endpoint_connect": {
@@ -6922,6 +7020,13 @@
           "system_seconds": 2.768199,
           "status_counts": {
             "0": 18
+          },
+          "register": {
+            "calls": 162,
+            "bytes": 5517287424,
+            "sum_seconds": 3.60959605,
+            "minor_faults": 1346994,
+            "failures": 0
           }
         }
       }
