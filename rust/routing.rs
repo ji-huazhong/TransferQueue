@@ -782,7 +782,22 @@ impl Client {
             request.op = "get_rma".into();
         }
         let request = &request;
-        let groups = self.read_groups(request);
+        let mut groups = vec![];
+        let mut snapshot_rows = vec![];
+        for (endpoint, positions) in self.read_groups(request) {
+            // Repeated requests retain the original snapshot. Their byte
+            // size follows the existing two-window Read credit, not SU count.
+            let windows = if let (Some(_), Some(bytes)) = (lease, self.read_bytes) {
+                grant.row_windows(&positions, (bytes.get() / 2).max(1))?
+            } else {
+                vec![0..positions.len()]
+            };
+            let split_snapshot = lease.is_some() && windows.len() > 1;
+            for rows in windows {
+                snapshot_rows.push(split_snapshot.then(|| rows.clone()));
+                groups.push((endpoint, positions[rows].to_vec()));
+            }
+        }
         let grants = grant.split(
             &groups
                 .iter()
@@ -790,8 +805,11 @@ impl Client {
                 .collect::<Vec<_>>(),
         )?;
         let mut requests = vec![];
-        for ((endpoint, positions), grant) in groups.into_iter().zip(grants) {
+        for (((endpoint, positions), grant), rows) in
+            groups.into_iter().zip(grants).zip(snapshot_rows)
+        {
             let (mut part, _) = split_plan(request, &[], &positions)?;
+            part.read_rows = rows;
             if let Some(lease) = lease {
                 part.read_lease = Some(
                     lease
@@ -1620,6 +1638,75 @@ mod tests {
             0,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn snapshot_read_windows_keep_endpoint_order_and_complete_output_authority() {
+        for units in [1, 2, 3, 8, 16] {
+            let mut client = client_backend(units, "ucx");
+            client.read_bytes = std::num::NonZeroUsize::new(16);
+            let client = Arc::new(client);
+            let mut request = request();
+            let output = Arc::new(
+                crate::output::BatchOutput::new(
+                    request.keys.clone(),
+                    request.fields.clone(),
+                    vec![(0, request.keys.len())],
+                )
+                .unwrap(),
+            );
+            request.op = "get".into();
+            request.fields.clear();
+            request.select_fields = Some(vec!["x".into()]);
+            let original = client.read_groups(&request);
+            let lease = ReadLease {
+                client: Arc::clone(&client),
+                request: request.clone(),
+                tokens: original
+                    .iter()
+                    .map(|(endpoint, _)| (*endpoint, format!("lease-{endpoint}")))
+                    .collect(),
+                released: AtomicBool::new(false),
+            };
+            let prepared = client
+                .prepare_read(
+                    &request,
+                    output.begin(0, &request.keys).unwrap(),
+                    Some(&lease),
+                )
+                .unwrap();
+            let mut seen = vec![vec![]; units];
+            for part in prepared.0 {
+                let header: Request = rmp_serde::from_slice(&part.packet[0]).unwrap();
+                assert_eq!(header.op, "get_rma_column");
+                assert!(header.keys.len() <= 2);
+                let rows = &original
+                    .iter()
+                    .find(|(endpoint, _)| *endpoint == part.endpoint)
+                    .unwrap()
+                    .1;
+                let range = header.read_rows.unwrap_or(0..rows.len());
+                assert_eq!(
+                    header.keys,
+                    rows[range]
+                        .iter()
+                        .map(|&row| request.keys[row].clone())
+                        .collect::<Vec<_>>()
+                );
+                assert_eq!(header.read_lease, Some(format!("lease-{}", part.endpoint)));
+                seen[part.endpoint].extend(header.keys);
+            }
+            for (endpoint, rows) in original {
+                assert_eq!(
+                    seen[endpoint],
+                    rows.iter()
+                        .map(|&row| request.keys[row].clone())
+                        .collect::<Vec<_>>()
+                );
+            }
+            assert!(output.finish().is_err());
+            lease.released.store(true, Ordering::Release);
+        }
     }
 
     #[test]

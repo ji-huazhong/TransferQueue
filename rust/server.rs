@@ -813,6 +813,30 @@ mod tests {
             assert_eq!(column.payload_bytes, 6);
             assert!(column.ranges.iter().flat_map(|f| f.iter()).all(|&b| b == 7));
         }
+        for rows in [0..1, 1..3, 2..3] {
+            let mut part = read.clone();
+            part.keys = read.keys[rows.clone()].to_vec();
+            part.read_rows = Some(rows.clone());
+            let selected = service.read_snapshots.get(&part).unwrap();
+            for column in selected.select(&part).unwrap() {
+                let sliced = column.slice(rows.clone()).unwrap();
+                assert_eq!(sliced.payload_bytes, 2 * rows.len());
+                assert!(
+                    sliced
+                        .ranges
+                        .iter()
+                        .flat_map(|frame| frame.iter())
+                        .all(|&b| b == 7)
+                );
+            }
+            part.keys[0] = "wrong".into();
+            assert!(service.read_snapshots.get(&part).is_err());
+        }
+        for rows in [0..0, 0..4, 4..5] {
+            let mut part = read.clone();
+            part.read_rows = Some(rows);
+            assert!(service.read_snapshots.get(&part).is_err());
+        }
         let mut bad = read.clone();
         bad.keys.reverse();
         bad.keys.pop();

@@ -21,7 +21,14 @@ pub(crate) struct Snapshot {
 
 impl Snapshot {
     pub(crate) fn select(&self, request: &Request) -> Result<Vec<&ColumnReadLease>> {
-        if request.partition != self.request.partition || request.keys != self.request.keys {
+        let rows = request
+            .read_rows
+            .clone()
+            .unwrap_or(0..self.request.keys.len());
+        if rows.is_empty()
+            || self.request.keys.get(rows) != Some(request.keys.as_slice())
+            || request.partition != self.request.partition
+        {
             return Err("read snapshot partition or key order mismatch".into());
         }
         let names = request

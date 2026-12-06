@@ -123,6 +123,7 @@ struct Descriptor {
 struct Export {
     channel: Arc<Channel>,
     regions: Vec<registered::RegisteredRegion<'static>>,
+    window: Option<Box<receive::CachedWindow>>,
     published: bool,
 }
 impl Drop for Export {
@@ -145,6 +146,7 @@ fn export(
     let mut source = Export {
         channel: Arc::clone(channel),
         regions: vec![],
+        window: None,
         published: false,
     };
     let mut owners = BTreeMap::<usize, (Arc<Vec<u8>>, Vec<Range<usize>>)>::new();
@@ -169,25 +171,8 @@ fn export(
                 range.clone(),
             )?;
             let buffer = mapped.send_buffer(range.clone())?;
-            let mut key = std::ptr::null_mut();
-            let mut length = 0;
-            check(unsafe {
-                tq_ucx_region_pack(channel.as_ptr(), buffer.region, &mut key, &mut length)
-            })?;
-            if key.is_null() || length == 0 || length > protocol::MAX_BYTES {
-                if !key.is_null() {
-                    unsafe { tq_ucx_key_release(key) };
-                }
-                return Err("invalid packed UCX key".into());
-            }
-            let packed = unsafe { std::slice::from_raw_parts(key.cast::<u8>(), length) }.to_vec();
-            unsafe { tq_ucx_key_release(key) };
             let index = regions.len();
-            regions.push(RegionDescriptor {
-                address: buffer.data as usize as u64,
-                length: range.len(),
-                key: rmpv::Value::Binary(packed),
-            });
+            regions.push(pack_region(channel, buffer)?);
             spans.entry(id).or_default().push((range, index));
             source.regions.push(mapped);
         }
@@ -228,6 +213,88 @@ fn export(
             version: 1,
             response,
             regions,
+            payload,
+        },
+    ))
+}
+
+fn pack_region(channel: &Channel, buffer: Buffer) -> Result<RegionDescriptor> {
+    let mut key = std::ptr::null_mut();
+    let mut length = 0;
+    check(unsafe { tq_ucx_region_pack(channel.as_ptr(), buffer.region, &mut key, &mut length) })?;
+    if key.is_null() || length == 0 || length > protocol::MAX_BYTES {
+        if !key.is_null() {
+            unsafe { tq_ucx_key_release(key) };
+        }
+        return Err("invalid packed UCX key".into());
+    }
+    let packed = unsafe { std::slice::from_raw_parts(key.cast::<u8>(), length) }.to_vec();
+    unsafe { tq_ucx_key_release(key) };
+    Ok(RegionDescriptor {
+        address: buffer.data as usize as u64,
+        length: buffer.length,
+        key: rmpv::Value::Binary(packed),
+    })
+}
+
+fn export_window(
+    channel: &Arc<Channel>,
+    request: &Request,
+    columns: &[&ColumnReadLease],
+    mut window: Box<receive::CachedWindow>,
+) -> Result<(Export, Descriptor)> {
+    let total = columns
+        .iter()
+        .map(|column| column.payload_bytes)
+        .sum::<usize>();
+    let copying = trace::Span::new("ucx.rma.source_window_copy", total as u64);
+    let target = window.region.bytes_mut()?;
+    let mut offset = 0;
+    let mut payload = vec![];
+    for column in columns {
+        let start = offset;
+        for frame in &column.ranges {
+            let end = offset + frame.len();
+            target
+                .get_mut(offset..end)
+                .ok_or("source exceeds cached window")?
+                .copy_from_slice(frame);
+            offset = end;
+        }
+        if offset - start != column.payload_bytes {
+            return Err("source column length mismatch".into());
+        }
+        payload.push(if start == offset {
+            vec![]
+        } else {
+            vec![SourceSpan {
+                region: 0,
+                offset: start,
+                length: offset - start,
+            }]
+        });
+    }
+    copying.finish(0);
+    let region = pack_region(channel, window.region.send_buffer(0..total)?)?;
+    let mut response = Response {
+        keys: request.keys.clone(),
+        fields: columns.iter().map(|column| column.field.clone()).collect(),
+        ..Default::default()
+    };
+    if request.compact_fields {
+        response.compact();
+    }
+    Ok((
+        Export {
+            channel: Arc::clone(channel),
+            regions: vec![],
+            window: Some(window),
+            published: false,
+        },
+        Descriptor {
+            version: 1,
+            response,
+            regions: vec![region],
             payload,
         },
     ))
@@ -1018,7 +1085,36 @@ impl Connection {
     }
 
     fn send_export(&mut self, request: &Request, columns: &[&ColumnReadLease]) -> Result<()> {
-        let exported = export(&self.channel, request, columns);
+        let sliced;
+        let columns = if let Some(rows) = &request.read_rows {
+            sliced = columns
+                .iter()
+                .map(|column| column.slice(rows.clone()))
+                .collect::<Result<Vec<_>>>()?;
+            sliced.iter().collect::<Vec<_>>()
+        } else {
+            columns.to_vec()
+        };
+        let total = columns
+            .iter()
+            .try_fold(0usize, |n, column| n.checked_add(column.payload_bytes))
+            .ok_or("source byte overflow")?;
+        self.prepare_payload_window(total)?;
+        let exported = if total > 0
+            && self
+                .payload_window
+                .as_ref()
+                .is_some_and(|w| w.capacity() >= total)
+        {
+            export_window(
+                &self.channel,
+                request,
+                &columns,
+                self.payload_window.take().unwrap(),
+            )
+        } else {
+            export(&self.channel, request, &columns)
+        };
         let (mut lease, descriptor) = match exported {
             Ok(value) => value,
             Err(error) => return self.send_frames(&protocol::error(error)),
@@ -1037,6 +1133,11 @@ impl Connection {
         }
         wait.finish(0);
         lease.published = false;
+        // ACK drains every remote read before this connection can overwrite
+        // its window. Errors keep the lease private and close the endpoint.
+        if let Some(window) = lease.window.take() {
+            self.payload_window = Some(window);
+        }
         Ok(())
     }
 

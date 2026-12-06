@@ -422,6 +422,43 @@ impl RegisteredOutput {
 }
 
 impl WriteGrant {
+    /// Partition request positions by actual bytes in this grant's columns.
+    /// An oversized row stays whole; the transport retains its uncached path.
+    pub(crate) fn row_windows(
+        &self,
+        positions: &[usize],
+        limit: usize,
+    ) -> Result<Vec<Range<usize>>> {
+        if positions.is_empty() || limit == 0 {
+            return Err("read windows require rows and a byte limit".into());
+        }
+        let out = &self.chunk.output;
+        let mut windows = vec![];
+        let mut start = 0;
+        let mut used = 0usize;
+        for (index, &position) in positions.iter().enumerate() {
+            let row = *self
+                .rows
+                .get(position)
+                .ok_or("read position outside grant")?;
+            let bytes = self
+                .columns
+                .iter()
+                .try_fold(0usize, |n, &column| {
+                    n.checked_add(out.offsets[column][row + 1] - out.offsets[column][row])
+                })
+                .ok_or("read window size overflow")?;
+            if index > start && bytes > limit.saturating_sub(used) {
+                windows.push(start..index);
+                start = index;
+                used = 0;
+            }
+            used = used.checked_add(bytes).ok_or("read window size overflow")?;
+        }
+        windows.push(start..positions.len());
+        Ok(windows)
+    }
+
     /// Retain known final columns before the response arrives. Registration may
     /// overlap source preparation; no DMA is permitted until prepare_registered
     /// validates that response and supplies its exclusive destination ranges.
@@ -802,6 +839,37 @@ mod tests {
     }
     fn keys(n: usize) -> Vec<String> {
         (0..n).map(|i| format!("key-{i}")).collect()
+    }
+
+    #[test]
+    fn row_windows_follow_selected_column_bytes_and_permuted_grants() {
+        let out = Arc::new(
+            BatchOutput::new(
+                keys(5),
+                vec![field("a", &[0, 3, 4, 13, 2]), field("b", &[1; 5])],
+                vec![(0, 5)],
+            )
+            .unwrap(),
+        );
+        let grant = out.begin(0, &keys(5)).unwrap();
+        let mut grants = grant
+            .split_by(&[vec![3, 0, 4, 2, 1]], &[vec![1], vec![0]])
+            .unwrap();
+        let large = grants.pop().unwrap();
+        assert_eq!(
+            large.row_windows(&[0, 1, 2, 3, 4], 5).unwrap(),
+            vec![0..2, 2..3, 3..4, 4..5]
+        );
+        assert_eq!(
+            large.row_windows(&[4, 2, 1, 3, 0], 5).unwrap(),
+            vec![0..3, 3..4, 4..5]
+        );
+        assert_eq!(
+            grants[0].row_windows(&[0, 1, 2, 3, 4], 3).unwrap(),
+            vec![0..3, 3..5]
+        );
+        assert!(large.row_windows(&[5], 5).is_err());
+        assert!(large.row_windows(&[0], 0).is_err());
     }
     fn reply(out: &BatchOutput, chunk: usize, positions: Vec<usize>) -> Reply {
         let range = out.ranges[chunk].clone();

@@ -93,6 +93,95 @@ const BYTES: usize = 65537;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
+fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
+    for capacity in [0, BYTES] {
+        let service = Service::default();
+        let stored: Vec<String> = (0..3).map(|i| format!("row-{i}")).collect();
+        let request = |op: &str, keys: Vec<String>| Request {
+            version: protocol::VERSION,
+            op: op.into(),
+            partition: "test".into(),
+            finalize: true,
+            keys,
+            ..Default::default()
+        };
+        let frame = |request: &Request| Frame::Owned(rmp_serde::to_vec_named(request).unwrap());
+        let mut put = request("put", stored.clone());
+        put.fields = vec![field(3)];
+        let bytes: Vec<_> = (0..3).flat_map(|i| vec![7 + i; BYTES]).collect();
+        service
+            .prepare_frames(vec![frame(&put), Frame::Owned(bytes)])
+            .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+        let worker = thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
+            let cache = Arc::new(BufferPool::new("test.pool", capacity));
+            connection.payload_cache = Some(Arc::clone(&cache));
+            let mut address = None;
+            for _ in 0..6 {
+                let packet = connection.receive_shared(TIMEOUT).unwrap().unwrap();
+                let request: Request = rmp_serde::from_slice(&packet[0]).unwrap();
+                connection.reply(&service, packet, &cache).unwrap();
+                if request.op == "get_rma_column" && capacity > 0 {
+                    let window = connection.payload_window.as_ref().unwrap();
+                    assert_eq!(*address.get_or_insert(window.address()), window.address());
+                    assert!(cache.reserve(capacity).is_none());
+                }
+            }
+            drop(connection);
+            if capacity > 0 {
+                assert!(cache.reserve(capacity).is_some());
+            }
+        });
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, BYTES).unwrap();
+        let keys = vec![stored[2].clone(), stored[0].clone(), stored[2].clone()];
+        let begun = group
+            .call(
+                0,
+                vec![frame(&request("get_rma_begin", keys.clone()))],
+                None,
+            )
+            .unwrap();
+        let response: Response = rmp_serde::from_slice(&begun[0]).unwrap();
+        let token = response.data.as_str().unwrap().to_string();
+        group
+            .call(0, vec![frame(&request("clear", stored))], None)
+            .unwrap();
+        let output = Arc::new(
+            BatchOutput::new(keys.clone(), vec![field(3)], vec![(0, 1), (1, 2), (2, 3)]).unwrap(),
+        );
+        let requests = (0..3)
+            .map(|row| {
+                let mut get = request("get_rma_column", keys[row..row + 1].to_vec());
+                get.select_fields = Some(vec!["value".into()]);
+                get.read_lease = Some(token.clone());
+                get.read_rows = Some(row..row + 1);
+                OutputRequest {
+                    endpoint: 0,
+                    packet: vec![frame(&get)],
+                    grant: output.begin(row, &get.keys).unwrap(),
+                    context: trace::context(),
+                    read_bytes: None,
+                }
+            })
+            .collect();
+        group
+            .call_into(requests, None, &CopyExecutor::new(2).unwrap())
+            .unwrap();
+        assert_eq!(
+            output.finish().unwrap(),
+            vec![[vec![9; BYTES], vec![7; BYTES], vec![9; BYTES]].concat()]
+        );
+        let mut release = request("get_rma_release", vec![]);
+        release.read_lease = Some(token);
+        group.call(0, vec![frame(&release)], None).unwrap();
+        worker.join().unwrap();
+    }
+}
+
+#[test]
 // Export retains the existing owner-local Arc<Channel>; this test never shares
 // the context across threads or changes the production channel contract.
 #[allow(clippy::arc_with_non_send_sync)]
@@ -147,6 +236,47 @@ fn source_exports_merge_adjacent_fields_without_exposing_unselected_bytes() {
         assert_eq!(lease.regions.len(), descriptor.regions.len());
         drop(lease);
     }
+}
+
+#[test]
+fn failed_source_window_ack_closes_endpoint_before_releasing_cache_credit() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let (socket, _) = listener.accept().unwrap();
+        let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
+        let cache = Arc::new(BufferPool::new("test.pool", BYTES));
+        connection.payload_cache = Some(Arc::clone(&cache));
+        let source = ColumnReadLease {
+            field: field(1),
+            ranges: vec![Frame::Shared {
+                owner: Arc::new(vec![7; BYTES]),
+                range: 0..BYTES,
+            }],
+            payload_bytes: BYTES,
+        };
+        let result = connection.send_export(
+            &Request {
+                keys: vec!["row".into()],
+                ..Default::default()
+            },
+            &[&source],
+        );
+        assert!(
+            result
+                .unwrap_err()
+                .contains("invalid RMA completion acknowledgement")
+        );
+        assert!(connection.payload_window.is_none());
+        assert!(cache.reserve(BYTES).is_some());
+        assert!(connection.send_bytes(&[1]).is_err());
+    });
+    let mut connection = Connection::connect_mode(&endpoint, TIMEOUT, BYTES, true).unwrap();
+    let packet = connection.receive(TIMEOUT).unwrap().unwrap();
+    let descriptor: Descriptor = rmp_serde::from_slice(&packet[0]).unwrap();
+    assert_eq!(descriptor.regions.len(), 1);
+    connection.send_bytes(&[0]).unwrap();
+    server.join().unwrap();
 }
 
 fn field(rows: usize) -> Field {

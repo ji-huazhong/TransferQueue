@@ -126,8 +126,8 @@ unsafe extern "C" {
 pub struct Connection {
     channel: Arc<Channel>,
     output_windows: Vec<registered::RegisteredRegion<'static>>,
-    receive_cache: Option<Arc<BufferPool>>,
-    receive_window: Option<Box<receive::CachedReceive>>,
+    payload_cache: Option<Arc<BufferPool>>,
+    payload_window: Option<Box<receive::CachedWindow>>,
     window_bytes: usize,
     timeout: Duration,
     control: TcpStream,
@@ -307,8 +307,8 @@ impl Connection {
         let mut connection = Self {
             channel: Arc::new(channel),
             output_windows: vec![],
-            receive_cache: None,
-            receive_window: None,
+            payload_cache: None,
+            payload_window: None,
             window_bytes: 0,
             timeout,
             control: stream,
@@ -632,18 +632,8 @@ impl Connection {
             return Ok(packet);
         }
         let required = layout.wire.iter().skip(1).copied().max().unwrap_or(0);
-        if let Some(pool) = &self.receive_cache {
-            if self.receive_window.as_ref().is_some_and(|w| {
-                w.capacity() < required || w.capacity() > required.saturating_mul(2)
-            }) {
-                self.receive_window = None;
-            }
-            if self.receive_window.is_none() {
-                self.receive_window =
-                    receive::CachedReceive::new(&self.channel, pool, required)?.map(Box::new);
-            }
-        }
-        let (header, owner) = if let Some(window) = &mut self.receive_window {
+        self.prepare_payload_window(required)?;
+        let (header, owner) = if let Some(window) = &mut self.payload_window {
             window.receive(&self.channel, &layout.wire, self.timeout)?
         } else {
             receive::receive_payload(&self.channel, &layout.wire, self.timeout)?
@@ -663,6 +653,24 @@ impl Connection {
             }
         }));
         Ok(packet)
+    }
+
+    fn prepare_payload_window(&mut self, required: usize) -> Result<()> {
+        if required == 0 {
+            return Ok(());
+        }
+        if let Some(pool) = &self.payload_cache {
+            if self.payload_window.as_ref().is_some_and(|w| {
+                w.capacity() < required || w.capacity() > required.saturating_mul(2)
+            }) {
+                self.payload_window = None;
+            }
+            if self.payload_window.is_none() {
+                self.payload_window =
+                    receive::CachedWindow::new(&self.channel, pool, required)?.map(Box::new);
+            }
+        }
+        Ok(())
     }
     pub fn call(
         &mut self,
@@ -749,7 +757,7 @@ pub fn serve(
                                 return;
                             }
                         };
-                        connection.receive_cache = Some(Arc::clone(&buffers));
+                        connection.payload_cache = Some(Arc::clone(&buffers));
                         while !stopping.load(Ordering::Acquire) {
                             let _exchange = connection.exchange_context();
                             match connection.receive_shared(Duration::from_millis(100)) {
@@ -912,7 +920,7 @@ mod tests {
             connection.receive_target = 4;
         }
         if cached {
-            connection.receive_cache = Some(Arc::new(BufferPool::new("test.pool", 16)));
+            connection.payload_cache = Some(Arc::new(BufferPool::new("test.pool", 16)));
         }
         connection.timeout = Duration::from_millis(200);
         let started = Instant::now();
@@ -1156,7 +1164,7 @@ mod tests {
             let mut connection =
                 Connection::handshake(stream, Duration::from_secs(5), true).unwrap();
             let cache = Arc::new(BufferPool::new("test.pool", sizes[0]));
-            connection.receive_cache = Some(Arc::clone(&cache));
+            connection.payload_cache = Some(Arc::clone(&cache));
             let mut first_receive = None;
             let mut retained = vec![];
             for (index, size) in sizes.into_iter().enumerate() {
@@ -1167,7 +1175,7 @@ mod tests {
                 assert_eq!(packet.len(), 2);
                 assert_eq!(packet[1].len(), size);
                 assert!(packet[1].iter().all(|byte| *byte == index as u8 + 11));
-                let window = connection.receive_window.as_ref().unwrap();
+                let window = connection.payload_window.as_ref().unwrap();
                 let address = window.address();
                 assert_eq!(*first_receive.get_or_insert(address), address);
                 connection.send_frames(&packet).unwrap();

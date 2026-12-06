@@ -243,6 +243,9 @@ pub struct Request {
     pub compact_fields: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_lease: Option<String>,
+    // Snapshot positions disambiguate repeated keys without reading a newer version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_rows: Option<std::ops::Range<usize>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace: Option<crate::trace::Context>,
 }

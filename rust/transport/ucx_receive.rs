@@ -6,14 +6,16 @@
 use super::*;
 use std::time::Instant;
 
-pub(super) struct CachedReceive {
+/// One connection reuses this registration only between completed transfers.
+/// The original cache budget covers the allocation for its entire lifetime.
+pub(super) struct CachedWindow {
     // Field order releases registered storage before returning cache credit.
-    region: registered::RegisteredRegion<'static>,
+    pub(super) region: registered::RegisteredRegion<'static>,
     reservation: Option<crate::buffers::CacheReservation>,
     length: usize,
 }
 
-impl CachedReceive {
+impl CachedWindow {
     pub(super) fn new(
         channel: &Arc<Channel>,
         pool: &Arc<BufferPool>,
@@ -111,7 +113,7 @@ impl CachedReceive {
     }
 }
 
-impl Drop for CachedReceive {
+impl Drop for CachedWindow {
     fn drop(&mut self) {
         if let Err(error) = self.region.unmap() {
             // Failed unmap retains the allocation; retain its credit as well.

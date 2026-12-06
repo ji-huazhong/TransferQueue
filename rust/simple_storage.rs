@@ -37,6 +37,54 @@ pub struct ColumnReadLease {
 }
 
 impl ColumnReadLease {
+    /// Slice positions within an immutable snapshot, including duplicate keys
+    /// and empty rows. Only metadata is copied; the original slabs stay alive.
+    #[cfg(any(feature = "ucx", test))]
+    pub(crate) fn slice(&self, rows: Range<usize>) -> Result<Self> {
+        if rows.is_empty() || rows.end > self.field.sizes.len() {
+            return Err("invalid snapshot row range".into());
+        }
+        let field = Field {
+            name: self.field.name.clone(),
+            kind: self.field.kind.clone(),
+            dtype: self.field.dtype.clone(),
+            sizes: crate::row_values::RowValues::from_refs(
+                rows.clone().map(|row| &self.field.sizes[row]),
+            ),
+            shapes: crate::row_values::RowValues::from_refs(
+                rows.clone().map(|row| &self.field.shapes[row]),
+            ),
+        };
+        let start = self.field.sizes.iter().take(rows.start).sum::<usize>();
+        let payload_bytes = field.sizes.iter().sum::<usize>();
+        let end = start + payload_bytes;
+        let mut cursor = 0;
+        let mut ranges = vec![];
+        for frame in &self.ranges {
+            let Frame::Shared { owner, range } = frame else {
+                return Err("snapshot must retain its original slab".into());
+            };
+            let next = cursor + range.len();
+            let from = start.max(cursor);
+            let to = end.min(next);
+            if from < to {
+                ranges.push(Frame::Shared {
+                    owner: Arc::clone(owner),
+                    range: range.start + from - cursor..range.start + to - cursor,
+                });
+            }
+            cursor = next;
+            if cursor >= end {
+                break;
+            }
+        }
+        Ok(Self {
+            field,
+            ranges,
+            payload_bytes,
+        })
+    }
+
     /// Legacy packets require one contiguous frame per column. Keep a shared
     /// range when possible, and materialize exactly once only when necessary.
     pub(crate) fn into_frame(self, buffers: Option<&BufferPool>) -> (Field, Frame) {
@@ -426,6 +474,27 @@ mod tests {
                     let lease = storage.read_lease(&ids, "x", "tensor", "uint8", 9).unwrap();
                     assert!(lease.ranges.iter().all(|r| !r.is_empty()));
                     assert_eq!(lease.payload_bytes, expected.len());
+                    for start in 0..ids.len() {
+                        for end in start + 1..=ids.len() {
+                            let sliced = lease.slice(start..end).unwrap();
+                            let expected: Vec<_> = ids[start..end]
+                                .iter()
+                                .flat_map(|&i| values[i as usize].clone())
+                                .collect();
+                            assert_eq!(sliced.field.sizes.len(), end - start);
+                            assert_eq!(sliced.payload_bytes, expected.len());
+                            assert_eq!(
+                                sliced
+                                    .ranges
+                                    .iter()
+                                    .flat_map(|frame| frame.iter().copied())
+                                    .collect::<Vec<_>>(),
+                                expected
+                            );
+                        }
+                    }
+                    assert!(lease.slice(0..0).is_err());
+                    assert!(lease.slice(0..ids.len() + 1).is_err());
                     let (_, bytes) = lease.into_frame(None);
                     assert_eq!(bytes.as_ref(), expected);
                 }
@@ -437,6 +506,7 @@ mod tests {
         assert_eq!(empty.field.sizes.len(), 2);
         assert!(empty.ranges.is_empty());
         assert_eq!(empty.payload_bytes, 0);
+        assert!(empty.slice(1..2).unwrap().ranges.is_empty());
     }
 
     #[test]
