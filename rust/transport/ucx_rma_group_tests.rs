@@ -22,12 +22,18 @@ pub(super) struct CopyGate {
     started: mpsc::Sender<()>,
     release: mpsc::Receiver<()>,
     active: Arc<AtomicBool>,
+    fail: bool,
 }
 
 impl CopyGate {
-    pub(super) fn wait(&self) {
+    pub(super) fn wait(&self) -> Result<()> {
         self.started.send(()).unwrap();
         self.release.recv_timeout(TIMEOUT).unwrap();
+        if self.fail {
+            Err("injected output copy failure".into())
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -522,6 +528,7 @@ fn late_peer_failure_joins_cpu_copy_before_unmapping_its_source() {
             started,
             release: resume,
             active: Arc::clone(&active),
+            fail: false,
         })
     });
     READ_ERROR.with(|slot| *slot.borrow_mut() = Some(failure));
@@ -587,6 +594,109 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
                 output.finish().unwrap(),
                 vec![[vec![7; BYTES], vec![8; BYTES], vec![9; BYTES]].concat()]
             );
+        }
+    }
+}
+
+#[test]
+fn next_source_prepares_before_output_copy_finishes_and_late_failure_drains() {
+    for fail in [false, true] {
+        let _reset = ResetGate;
+        let service = Service::default();
+        let keys: Vec<_> = (0..3).map(|i| format!("row-{i}")).collect();
+        let request = |op: &str, keys: Vec<String>| Request {
+            version: protocol::VERSION,
+            op: op.into(),
+            partition: "test".into(),
+            keys,
+            finalize: true,
+            ..Default::default()
+        };
+        let frame = |request: &Request| Frame::Owned(rmp_serde::to_vec_named(request).unwrap());
+        let mut put = request("put", keys.clone());
+        put.fields = vec![field(3)];
+        let expected: Vec<_> = (0..3).flat_map(|i| vec![7 + i; BYTES]).collect();
+        service
+            .prepare_frames(vec![frame(&put), Frame::Owned(expected.clone())])
+            .unwrap();
+        let output = Arc::new(
+            BatchOutput::new(keys.clone(), vec![field(3)], vec![(0, 1), (1, 2), (2, 3)]).unwrap(),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+        let (next_sent, next_received) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
+            let cache = Arc::new(BufferPool::new("test.pool", BYTES));
+            connection.payload_cache = Some(Arc::clone(&cache));
+            let mut address = None;
+            for index in 0..3 {
+                let packet = connection.receive_shared(TIMEOUT).unwrap().unwrap();
+                if index == 1 {
+                    next_sent.send(()).unwrap();
+                }
+                let result = connection.reply(&service, packet, &cache);
+                if fail && index == 1 {
+                    assert!(result.is_err(), "failed copy left a remote export live");
+                    break;
+                }
+                result.unwrap();
+                let window = connection.payload_window.as_ref().unwrap();
+                assert_eq!(*address.get_or_insert(window.address()), window.address());
+            }
+            drop(connection);
+            assert!(cache.reserve(BYTES).is_some());
+        });
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, 2 * BYTES).unwrap();
+        let (started, copying) = mpsc::channel();
+        let (release, resume) = mpsc::channel();
+        let active = Arc::new(AtomicBool::new(true));
+        COPY_GATE.with(|slot| {
+            *slot.borrow_mut() = Some(CopyGate {
+                started,
+                release: resume,
+                active: Arc::clone(&active),
+                fail,
+            })
+        });
+        COPYING.with(|slot| *slot.borrow_mut() = Some(Arc::clone(&active)));
+        let observed = Arc::clone(&output);
+        let witness = thread::spawn(move || {
+            copying.recv_timeout(TIMEOUT).unwrap();
+            next_received
+                .recv_timeout(TIMEOUT)
+                .expect("next source waited for output copy");
+            assert!(active.load(Ordering::Acquire));
+            assert!(
+                observed.finish().is_err(),
+                "pending copy published an output"
+            );
+            release.send(()).unwrap();
+        });
+        let requests = (0..3)
+            .map(|row| {
+                let get = request("get_rma", keys[row..row + 1].to_vec());
+                OutputRequest {
+                    endpoint: 0,
+                    packet: vec![frame(&get)],
+                    grant: output.begin(row, &get.keys).unwrap(),
+                    context: trace::context(),
+                    read_bytes: None,
+                }
+            })
+            .collect();
+        let result = group.call_into(requests, None, &CopyExecutor::new(2).unwrap());
+        drop(group);
+        witness.join().unwrap();
+        worker.join().unwrap();
+        if fail {
+            assert!(matches!(result, Err(ReadError::Invalid(ref message))
+                if message == "injected output copy failure"));
+            assert!(output.finish().is_err());
+        } else {
+            result.unwrap();
+            assert_eq!(output.finish().unwrap(), vec![expected]);
         }
     }
 }
