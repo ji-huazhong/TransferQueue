@@ -13,6 +13,10 @@ use std::{
     },
 };
 
+#[cfg(target_os = "linux")]
+#[path = "page_copy.rs"]
+mod page_copy;
+
 // Scheduling hint only: no permits, admission limit, or payload ownership.
 // Keep spare work for Rayon stealing as overlapping copy calls come and go.
 const TASKS_PER_WORKER: usize = 4;
@@ -50,39 +54,8 @@ fn copy_cold_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
         #[cfg(target_os = "linux")]
         {
             let bytes = parts.iter().map(|(source, _)| source.len()).sum::<usize>();
-            if bytes >= 64 * 1024 {
-                let sources: Vec<_> = parts
-                    .iter()
-                    .map(|(source, _)| libc::iovec {
-                        iov_base: source.as_ptr().cast_mut().cast(),
-                        iov_len: source.len(),
-                    })
-                    .collect();
-                let targets: Vec<_> = parts
-                    .iter_mut()
-                    .map(|(_, target)| libc::iovec {
-                        iov_base: target.as_mut_ptr().cast(),
-                        iov_len: target.len(),
-                    })
-                    .collect();
-                let span = trace::Span::new("copy.page_copy", bytes as u64);
-                // SAFETY: matched lengths and exclusive, disjoint output slices.
-                // All borrows remain live until this synchronous self-copy ends.
-                let copied = unsafe {
-                    libc::process_vm_writev(
-                        libc::getpid(),
-                        sources.as_ptr(),
-                        sources.len() as _,
-                        targets.as_ptr(),
-                        targets.len() as _,
-                        0,
-                    )
-                };
-                let complete = copied >= 0 && copied as usize == bytes;
-                span.finish(i32::from(!complete));
-                if complete {
-                    continue;
-                }
+            if bytes >= 64 * 1024 && page_copy::copy(parts) {
+                continue;
             }
         }
         for (source, target) in parts {
@@ -613,6 +586,75 @@ pub(crate) mod kernels {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cold_page_fill_handles_missing_resident_and_partial_ranges_without_stalling() {
+        let (done, finished) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            struct Mapping(*mut libc::c_void, usize);
+            impl Drop for Mapping {
+                fn drop(&mut self) {
+                    assert_eq!(unsafe { libc::munmap(self.0, self.1) }, 0);
+                }
+            }
+            let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+            let length = 256 * 1024 + 23;
+            let mut source: Vec<u8> = (0..length + 7).map(|i| (i % 251) as u8).collect();
+            for resident_middle in [false, true] {
+                let capacity = length + 3 * page;
+                let pointer = unsafe {
+                    libc::mmap(
+                        std::ptr::null_mut(),
+                        capacity,
+                        libc::PROT_READ | libc::PROT_WRITE,
+                        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+                        -1,
+                        0,
+                    )
+                };
+                assert_ne!(pointer, libc::MAP_FAILED);
+                let mapping = Mapping(pointer, capacity);
+                let bytes = unsafe {
+                    std::slice::from_raw_parts_mut(pointer.cast::<MaybeUninit<u8>>(), capacity)
+                };
+                let start = page + 15;
+                bytes[start - 11..start].fill(MaybeUninit::new(252));
+                bytes[start + length..start + length + 17].fill(MaybeUninit::new(253));
+                if resident_middle {
+                    bytes[start + length / 2].write(99);
+                }
+                for _ in 0..2 {
+                    source
+                        .iter_mut()
+                        .for_each(|byte| *byte = byte.wrapping_add(1));
+                    copy_cold(&source[7..], &mut bytes[start..start + length]);
+                    assert!(
+                        bytes[start - 11..start]
+                            .iter()
+                            .all(|byte| unsafe { byte.assume_init() } == 252)
+                    );
+                    assert!(
+                        bytes[start + length..start + length + 17]
+                            .iter()
+                            .all(|byte| unsafe { byte.assume_init() } == 253)
+                    );
+                    assert!(
+                        bytes[start..start + length]
+                            .iter()
+                            .zip(&source[7..])
+                            .all(|(byte, &expected)| unsafe { byte.assume_init() } == expected)
+                    );
+                }
+                drop(mapping);
+            }
+            done.send(()).unwrap();
+        });
+        finished
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap();
+        worker.join().unwrap();
+    }
 
     #[test]
     fn cold_copies_preserve_unaligned_edges_and_repeated_writes() {
