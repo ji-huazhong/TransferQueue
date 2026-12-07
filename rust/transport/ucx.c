@@ -128,7 +128,9 @@ static unsigned progress(tq_ucx *channel) {
     tq_context *context = channel->owner->context;
     uint64_t begin = p ? now_ns() : 0;
     pthread_mutex_lock(&context->worker_lock);
+    uint64_t locked = p ? now_ns() : 0;
     unsigned made = ucp_worker_progress(context->worker);
+    uint64_t returned = p ? now_ns() : 0;
     pthread_mutex_unlock(&context->worker_lock);
     if (!p) return made;
     uint64_t end = now_ns(), elapsed = end - begin;
@@ -136,12 +138,15 @@ static unsigned progress(tq_ucx *channel) {
     if (p->last && begin - p->last > p->max_gap) p->max_gap = begin - p->last;
     p->last = begin; ++p->calls;
     p->call_ns += elapsed;
+    p->lock_ns += locked - begin;
+    p->work_ns += returned - locked;
     p->last_return = end;
     if (elapsed > p->max_call) {
         p->max_call = elapsed;
         p->max_call_start = begin;
         p->max_call_index = p->calls;
         p->max_call_made = made;
+        p->slowest = (tq_ucx_call){begin, locked, returned};
     }
     if (made) ++p->made;
     return made;
@@ -254,7 +259,9 @@ static void *post_datatype(tq_ucx *channel, void *data, size_t count, size_t len
         goto posted;
 #endif
     }
+    if (t) t->call.start = now_ns();
     pthread_mutex_lock(&channel->owner->context->worker_lock);
+    if (t) t->call.locked = now_ns();
     if (receiving) {
         // Retain a request even for an already matched message so wait_request
         // can validate its actual length. Callback may still run inside post.
@@ -265,6 +272,7 @@ static void *post_datatype(tq_ucx *channel, void *data, size_t count, size_t len
         params.cb.send = channel->tracing ? traced_send_done : send_done;
         request = ucp_tag_send_nbx(channel->endpoint, data, count, channel->send_tag, &params);
     }
+    if (t) t->call.end = now_ns();
     pthread_mutex_unlock(&channel->owner->context->worker_lock);
 posted:
     if (t) {
@@ -549,9 +557,12 @@ tq_ucx *tq_ucx_open_rma(const char **error, int tracing) {
     return open_features(error, tracing, 1);
 }
 
-int tq_ucx_address(tq_ucx *channel, void **address, size_t *length) {
+int tq_ucx_address(tq_ucx *channel, void **address, size_t *length, tq_ucx_call *t) {
+    if (t) t->start = now_ns();
     pthread_mutex_lock(&channel->owner->context->worker_lock);
+    if (t) t->locked = now_ns();
     int status = ucp_worker_get_address(channel->owner->worker, (ucp_address_t **)address, length);
+    if (t) t->end = now_ns();
     pthread_mutex_unlock(&channel->owner->context->worker_lock);
     return status;
 }
@@ -560,7 +571,7 @@ void tq_ucx_release_address(tq_ucx *channel, void *address) {
     ucp_worker_release_address(channel->owner->worker, address);
     pthread_mutex_unlock(&channel->owner->context->worker_lock);
 }
-int tq_ucx_connect(tq_ucx *channel, const void *address) {
+int tq_ucx_connect(tq_ucx *channel, const void *address, tq_ucx_call *t) {
     if (channel->owner->error != UCS_OK) return channel->owner->error;
     ucp_ep_params_t params;
     memset(&params, 0, sizeof(params));
@@ -569,8 +580,11 @@ int tq_ucx_connect(tq_ucx *channel, const void *address) {
     params.err_mode = UCP_ERR_HANDLING_MODE_PEER;
     params.err_handler.cb = peer_error;
     params.err_handler.arg = channel;
+    if (t) t->start = now_ns();
     pthread_mutex_lock(&channel->owner->context->worker_lock);
+    if (t) t->locked = now_ns();
     int status = ucp_ep_create(channel->owner->worker, &params, &channel->endpoint);
+    if (t) t->end = now_ns();
     pthread_mutex_unlock(&channel->owner->context->worker_lock);
     return status;
 }

@@ -23,8 +23,16 @@ fn connect_self(channel: Channel) -> Arc<Channel> {
     let channel = Arc::new(channel);
     let mut address = std::ptr::null_mut();
     let mut length = 0;
-    check(unsafe { tq_ucx_address(channel.as_ptr(), &mut address, &mut length) }).unwrap();
-    let status = unsafe { tq_ucx_connect(channel.as_ptr(), address) };
+    check(unsafe {
+        tq_ucx_address(
+            channel.as_ptr(),
+            &mut address,
+            &mut length,
+            std::ptr::null_mut(),
+        )
+    })
+    .unwrap();
+    let status = unsafe { tq_ucx_connect(channel.as_ptr(), address, std::ptr::null_mut()) };
     unsafe { tq_ucx_release_address(channel.as_ptr(), address) };
     check(status).unwrap();
     channel

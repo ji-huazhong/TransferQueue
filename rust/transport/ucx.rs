@@ -25,7 +25,7 @@ use std::{
 #[path = "ucx_diagnostics.rs"]
 mod diagnostics;
 use super::ucx_packet::{self as packet_wire, Layout};
-use diagnostics::{FrameTrace, ProgressTrace, TransferTrace};
+use diagnostics::{CallTrace, FrameTrace, ProgressTrace, TransferTrace};
 #[path = "ucx_context.rs"]
 mod context;
 pub(super) use context::SharedContext;
@@ -77,10 +77,15 @@ unsafe extern "C" {
     fn tq_ucx_open(error: *mut *const c_char, tracing: c_int) -> *mut c_void;
     fn tq_ucx_receive_tag(channel: *mut c_void) -> u64;
     fn tq_ucx_set_send_tag(channel: *mut c_void, tag: u64) -> c_int;
-    fn tq_ucx_address(channel: *mut c_void, address: *mut *mut c_void, length: *mut usize)
-    -> c_int;
+    fn tq_ucx_address(
+        channel: *mut c_void,
+        address: *mut *mut c_void,
+        length: *mut usize,
+        trace: *mut CallTrace,
+    ) -> c_int;
     fn tq_ucx_release_address(channel: *mut c_void, address: *mut c_void);
-    fn tq_ucx_connect(channel: *mut c_void, address: *const c_void) -> c_int;
+    fn tq_ucx_connect(channel: *mut c_void, address: *const c_void, trace: *mut CallTrace)
+    -> c_int;
     fn tq_ucx_send(
         channel: *mut c_void,
         data: *const c_void,
@@ -334,7 +339,17 @@ impl Connection {
         };
         let mut address = std::ptr::null_mut();
         let mut length = 0;
-        check(unsafe { tq_ucx_address(connection.channel.as_ptr(), &mut address, &mut length) })?;
+        let mut call = CallTrace::default();
+        let status = unsafe {
+            tq_ucx_address(
+                connection.channel.as_ptr(),
+                &mut address,
+                &mut length,
+                call.as_ptr(),
+            )
+        };
+        call.emit("ucx.address_lock_wait", "ucx.address_call", status);
+        check(status)?;
         let local = unsafe { std::slice::from_raw_parts(address.cast::<u8>(), length) }.to_vec();
         unsafe {
             tq_ucx_release_address(connection.channel.as_ptr(), address);
@@ -373,10 +388,17 @@ impl Connection {
             .map_err(|e| e.to_string())?;
         // The worker address is owned until ep_create returns; UCP copies its contents.
         let endpoint = trace::Span::new("ucx.endpoint_connect", 0);
-        check(unsafe {
-            tq_ucx_connect(connection.channel.as_ptr(), peer.address.as_ptr().cast())
-        })?;
-        endpoint.finish(0);
+        let mut call = CallTrace::default();
+        let status = unsafe {
+            tq_ucx_connect(
+                connection.channel.as_ptr(),
+                peer.address.as_ptr().cast(),
+                call.as_ptr(),
+            )
+        };
+        call.emit("ucx.endpoint_lock_wait", "ucx.endpoint_call", status);
+        endpoint.finish(status);
+        check(status)?;
         Ok(connection)
     }
     fn exchange_context(&mut self) -> trace::Guard {

@@ -6,6 +6,44 @@
 use crate::trace;
 #[repr(C)]
 #[derive(Default, Clone)]
+pub(super) struct CallTrace {
+    start: u64,
+    locked: u64,
+    end: u64,
+}
+impl CallTrace {
+    pub fn as_ptr(&mut self) -> *mut Self {
+        if trace::enabled() {
+            self
+        } else {
+            std::ptr::null_mut()
+        }
+    }
+
+    pub fn emit(&self, waiting: &'static str, executing: &'static str, status: i32) {
+        if self.start == 0 {
+            return;
+        }
+        trace::record(
+            waiting,
+            self.start,
+            self.locked.saturating_sub(self.start),
+            0,
+            status,
+            [0; 4],
+        );
+        trace::record(
+            executing,
+            self.locked,
+            self.end.saturating_sub(self.locked),
+            0,
+            status,
+            [0; 4],
+        );
+    }
+}
+#[repr(C)]
+#[derive(Default, Clone)]
 pub(super) struct FrameTrace {
     start: u64,
     post_end: u64,
@@ -13,6 +51,7 @@ pub(super) struct FrameTrace {
     actual: u64,
     kind: u64,
     status: i32,
+    call: CallTrace,
 }
 #[repr(C)]
 #[derive(Default)]
@@ -35,6 +74,9 @@ pub(super) struct ProgressTrace {
     max_outside: u64,
     max_outside_start: u64,
     max_outside_kind: u64,
+    lock_ns: u64,
+    work_ns: u64,
+    slowest: CallTrace,
 }
 pub(super) struct TransferTrace {
     frames: Vec<FrameTrace>,
@@ -143,6 +185,7 @@ impl TransferTrace {
                 t.status,
                 [t.post_end, t.actual, t.kind, (first_index + index) as u64],
             );
+            t.call.emit("ucx.post_lock_wait", "ucx.post_call", t.status);
         }
         self.emit_progress(receiving, status, first_index);
         emitting.finish(0);
@@ -178,6 +221,21 @@ impl ProgressTrace {
             [p.max_gap, p.sleep_ns, u64::from(receiving), frames as u64],
         );
         if p.calls != 0 {
+            trace::record(
+                "ucx.progress_breakdown",
+                p.start,
+                p.end.saturating_sub(p.start),
+                0,
+                status,
+                [p.lock_ns, p.work_ns, p.calls, p.made],
+            );
+            // These two intervals partition the slowest combined call, not
+            // the independently slowest mutex wait and library execution.
+            p.slowest.emit(
+                "ucx.progress_slowest_lock",
+                "ucx.progress_slowest_work",
+                status,
+            );
             trace::record(
                 "ucx.progress_calls",
                 p.start,

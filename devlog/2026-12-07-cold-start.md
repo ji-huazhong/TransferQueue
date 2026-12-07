@@ -105,3 +105,15 @@ context/worker 为 0.2883/0.0941 秒，endpoint 并集 0.2048 秒，末 endpoint
 
 验证：回退版本完整 Python 1049 passed、23 skipped、4 warnings；默认 Rust
 163 passed、4 ignored；compileall 通过。后续细分采集及优化结果追加于本记录。
+
+## 细分观测补充
+
+UCX trace 现在分别记录地址生成、endpoint 创建和消息 post 的共享 worker 锁等待
+与 UCX 调用区间。progress 按原有每次传输汇总累计锁等待和库执行时间，并分解
+最慢的那一次调用；不逐 poll 写事件，不修改调度、锁范围或调用顺序。未开启 trace
+时不采集新增时间戳。库调用区间仍含该线程被调度出去的时间，不能直接当 CPU 时间。
+
+这只是补齐定位证据，尚无新性能收益结论。验证包括 UCX 头文件下 C 语法检查、
+Rust UCX 路径及测试类型检查、格式与 compileall；实际 Linux UCX 回归随原条件
+四轮 E2E 执行。诊断同时核对底层初始化 API 和阻塞线程样本，采样成本计入耗时；
+原始身份、地址及调用栈仅留在私有测量产物，不进入公开 devlog。

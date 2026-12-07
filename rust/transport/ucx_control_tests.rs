@@ -18,12 +18,20 @@ fn channels() -> [Arc<Channel>; 2] {
     for channel in [&first, &second] {
         let mut address = std::ptr::null_mut();
         let mut length = 0;
-        check(unsafe { tq_ucx_address(channel.as_ptr(), &mut address, &mut length) }).unwrap();
+        check(unsafe {
+            tq_ucx_address(
+                channel.as_ptr(),
+                &mut address,
+                &mut length,
+                std::ptr::null_mut(),
+            )
+        })
+        .unwrap();
         check(unsafe {
             tq_ucx_set_send_tag(channel.as_ptr(), tq_ucx_receive_tag(channel.as_ptr()))
         })
         .unwrap();
-        let status = unsafe { tq_ucx_connect(channel.as_ptr(), address) };
+        let status = unsafe { tq_ucx_connect(channel.as_ptr(), address, std::ptr::null_mut()) };
         unsafe { tq_ucx_release_address(channel.as_ptr(), address) };
         check(status).unwrap();
     }
