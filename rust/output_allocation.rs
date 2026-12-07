@@ -10,7 +10,7 @@ use std::{
     ops::Deref,
     ptr::NonNull,
     sync::{
-        Arc, OnceLock, Weak,
+        Arc, Weak,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -22,7 +22,6 @@ pub(crate) struct Allocation {
     length: usize,
     trace_release: AtomicBool,
     pool: Option<Weak<BufferPool>>,
-    reclaim: OnceLock<Weak<crate::copy_executor::CopyExecutor>>,
 }
 
 // SAFETY: the Vec's metadata and address never change while an owner exists.
@@ -55,7 +54,6 @@ impl Allocation {
             bytes: UnsafeCell::new(bytes),
             trace_release: AtomicBool::new(false),
             pool,
-            reclaim: OnceLock::new(),
         })
     }
 
@@ -64,10 +62,6 @@ impl Allocation {
     }
     pub(crate) fn len(&self) -> usize {
         self.length
-    }
-
-    pub(crate) fn reclaim_with(&self, copies: &Arc<crate::copy_executor::CopyExecutor>) {
-        let _ = self.reclaim.set(Arc::downgrade(copies));
     }
 }
 
@@ -79,7 +73,7 @@ impl Drop for Allocation {
             .trace_release
             .load(Ordering::Relaxed)
             .then(|| trace::Span::new("ffi.output_release", self.length as u64));
-        let mut bytes = std::mem::take(self.bytes.get_mut());
+        let bytes = std::mem::take(self.bytes.get_mut());
         if let Some(pool) = self.pool.as_ref().and_then(Weak::upgrade) {
             let mut bytes = ManuallyDrop::new(bytes);
             // SAFETY: the last owner has drained all writers and registrations.
@@ -88,9 +82,6 @@ impl Drop for Allocation {
                 Vec::from_raw_parts(bytes.as_mut_ptr().cast(), 0, bytes.capacity())
             });
         } else {
-            if let Some(copies) = self.reclaim.get().and_then(Weak::upgrade) {
-                copies.discard_pages(&mut bytes);
-            }
             drop(bytes);
         }
         if let Some(span) = span {
