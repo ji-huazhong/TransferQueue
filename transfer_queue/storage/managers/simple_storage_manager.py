@@ -243,7 +243,13 @@ class AsyncSimpleStorageManager(StorageManager):
         if config.get("rust_backend", False):
             from transfer_queue.rust.storage import NativePayloadTransfer
 
-            self.payload_transfer = NativePayloadTransfer(self._payload_peers)
+            try:
+                self.payload_transfer = NativePayloadTransfer(
+                    self._payload_peers, connection_mode=config.get("connection_mode", "lazy")
+                )
+            except BaseException:
+                self.close()
+                raise
         else:
             self.payload_transfer = ZmqPayloadTransfer(owner_id=self.storage_manager_id, pool=self.storage_rpc_pool)
         self._warn_if_pool_can_exhaust_context(len(self.storage_unit_infos))

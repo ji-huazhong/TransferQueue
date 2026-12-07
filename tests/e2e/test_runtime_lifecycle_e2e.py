@@ -106,3 +106,37 @@ def test_owner_close_allows_fresh_init(runtime):
     value = torch.tensor([7, 8])
     tq.kv_put("fresh", "lifecycle", fields={"value": value})
     torch.testing.assert_close(tq.kv_batch_get("fresh", "lifecycle")["value"][0], value)
+
+
+@pytest.mark.parametrize("fail_first", [False, True])
+def test_rust_ready_pool_is_prepared_before_requests(ray_cluster, monkeypatch, fail_first):
+    pytest.importorskip("transfer_queue._rust")
+    from transfer_queue.rust import storage
+
+    monkeypatch.setenv("TQ_RAY_NAMESPACE", f"tq-ready-{uuid4().hex}")
+    monkeypatch.setenv("TQ_RUST_BACKEND", "1")
+    config = OmegaConf.create({"backend": {"SimpleStorage": {"connection_mode": "ready", "num_data_storage_units": 2}}})
+    try:
+        if fail_first:
+
+            def failed_client(*args, **kwargs):
+                raise RuntimeError("connection preparation failed")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(storage, "_client", failed_client)
+                with pytest.raises(RuntimeError, match="connection preparation failed"):
+                    tq.init(config)
+            assert interface._TQ_CLIENT is None
+
+        tq.init(config)
+        transfer = tq.get_client().storage_manager.payload_transfer
+        (client,) = transfer._clients.values()
+        assert client.startup_metrics["connection_mode"] == "ready"
+        assert client.startup_metrics["prepared_connections"] == 8
+        assert tq.kv_list() == {}
+        value = torch.tensor([3, 7])
+        tq.kv_put("row", "ready", fields={"value": value})
+        torch.testing.assert_close(tq.kv_batch_get("row", "ready")["value"][0], value)
+        assert next(iter(transfer._clients.values())) is client
+    finally:
+        tq.close()

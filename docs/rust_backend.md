@@ -74,6 +74,22 @@ eight UCX connections, and storage administration holds one more; size this
 limit for all concurrent clients. On an RDMA host, run
 `TQ_TEST_UCX=1 python -m pytest -q tests/test_rust_storage.py` to check this topology.
 
+Set `backend.SimpleStorage.connection_mode: ready` to prepare each local Rust
+client's existing connection pool during `tq.init()`. The default is `lazy`.
+Every planned connection completes a read-only protocol ping before initialization
+returns; the same connections serve later requests. Storage units sharing an
+endpoint still share one pool. Attached processes use the running controller's
+config and prepare their own pools, so call `tq.init()` in each process before
+admitting requests. An implicit attach on the first request still pays this cost.
+
+Initialization logs report `connection_mode`, `prepared_connections`, pool limits
+and `seconds` from the native client's `startup_metrics`. Preparation failure
+closes the partially prepared pools and raises; it does not silently use lazy mode.
+Ready clients occupy connection slots even while idle. Readiness excludes payload
+allocation, first buffer registration and data copies. Measure initialization,
+first request and their combined latency separately: preinitialization moves
+connection work to startup and does not eliminate that work.
+
 Current limits inherited from the native data plane:
 
 - Host memory only; application tensors are copied to CPU before native transfer.

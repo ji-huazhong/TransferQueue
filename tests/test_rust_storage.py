@@ -23,6 +23,35 @@ def storage():
     data.close()
 
 
+def test_partial_connection_preparation_closes_prepared_clients(monkeypatch):
+    from transfer_queue.rust import storage as native_storage
+    from transfer_queue.storage.payload_transfer import PayloadPeerInfo
+
+    owner = NativeStorageData(8, {"transport": "zmq"})
+    created = []
+    original = native_storage._client
+
+    def create_client(endpoint, backend, **kwargs):
+        if created:
+            raise RuntimeError("connection preparation failed")
+        client = original(endpoint, backend, **kwargs)
+        created.append(client)
+        return client
+
+    monkeypatch.setattr(native_storage, "_client", create_client)
+    peers = {
+        "first": owner.peer_info,
+        "second": PayloadPeerInfo("rust", {"endpoint": "unreachable", "transport": "zmq"}),
+    }
+    try:
+        with pytest.raises(RuntimeError, match="connection preparation failed"):
+            NativePayloadTransfer(peers, connection_mode="ready")
+        with pytest.raises(RuntimeError, match="closed"):
+            created[0].kv_list()
+    finally:
+        owner.close()
+
+
 async def request(storage, operation, indexes, data=None, **params):
     owner, transfer = storage
     return await transfer.request(
@@ -112,7 +141,9 @@ def test_dense_row_preparation_borrows_strided_source():
 
 @pytest.mark.parametrize("chunk_bytes", [32, 64, 1024])
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
-def test_assembled_read_output_maps_repeated_keys_and_publishes_only_when_complete(storage, chunk_bytes, pipeline_depth):
+def test_assembled_read_output_maps_repeated_keys_and_publishes_only_when_complete(
+    storage, chunk_bytes, pipeline_depth
+):
     import msgpack
 
     from transfer_queue import _rust
@@ -385,9 +416,7 @@ async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output
         transfer = NativePayloadTransfer({str(i): store.peer_info for i, store in enumerate(stores)})
         count = units * 3
         positions = list(reversed(range(count)))
-        requests = [
-            (store.peer_info, [1, 0, 1], positions[3 * i : 3 * i + 3]) for i, store in enumerate(stores)
-        ]
+        requests = [(store.peer_info, [1, 0, 1], positions[3 * i : 3 * i + 3]) for i, store in enumerate(stores)]
         actual = await transfer.get_batch(requests, ["label", "dense", "empty", "ragged"])
         assert actual is not None
         for index, (_, keys, rows) in enumerate(requests):

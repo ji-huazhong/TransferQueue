@@ -20,17 +20,26 @@ from transfer_queue.storage.payload_transfer import (
     TransferError,
 )
 from transfer_queue.storage.simple_storage import StorageUnit, StorageUnitData
+from transfer_queue.utils.logging_utils import get_logger
 from transfer_queue.utils.tensor_utils import _pack_tensor_values
 from transfer_queue.utils.zmq_utils import get_node_ip_address
 
 from . import tracing
 from .client import Client, _decode_fields, _encode, _prepare
 
+logger = get_logger(__name__)
 
-def _client(endpoint, backend, *, concurrency=8):
+
+def _client(endpoint, backend, *, concurrency=8, connection_mode="lazy"):
     from transfer_queue.storage.managers.simple_storage_manager import TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT
 
-    return Client(endpoint, backend=backend, concurrency=concurrency, timeout=TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT)
+    return Client(
+        endpoint,
+        backend=backend,
+        concurrency=concurrency,
+        timeout=TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT,
+        connection_mode=connection_mode,
+    )
 
 
 def _server(config):
@@ -167,11 +176,19 @@ class NativeStorageData(StorageUnitData):
 
 
 class NativePayloadTransfer(PayloadTransfer):
-    def __init__(self, peers):
+    def __init__(self, peers, *, connection_mode="lazy"):
         endpoints = {peer.address["endpoint"]: peer.address["transport"] for peer in peers.values()}
-        self._clients = {endpoint: _client(endpoint, backend) for endpoint, backend in endpoints.items()}
+        self._clients = {}
         self._executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tq-native")
         self._closed = False
+        try:
+            for endpoint, backend in endpoints.items():
+                client = _client(endpoint, backend, connection_mode=connection_mode)
+                self._clients[endpoint] = client
+                logger.info(f"Native payload connection startup: {client.startup_metrics}")
+        except BaseException:
+            self.shutdown()
+            raise
 
     def listen(self, *, handle, address=None):
         raise NotImplementedError("NativeStorageData owns the native listener")

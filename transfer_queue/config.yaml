@@ -27,6 +27,8 @@ backend:
     transport: zmq
     # Native ZMQ worker threads / UCX connection slots, shared by all clients on this storage node.
     native_workers: 64
+    # Rust clients: ready completes connection handshakes during init; lazy defers them to requests.
+    connection_mode: lazy
     # Maximum number of experience samples to hold across all storage units.
     # Set to null for unlimited capacity (no capacity check).
     total_storage_size: null

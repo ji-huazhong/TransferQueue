@@ -103,6 +103,22 @@ context/worker 为 0.2883/0.0941 秒，endpoint 并集 0.2048 秒，末 endpoint
 这是独立启动策略，应同时报告初始化、首请求及两者合计。当前固定 lazy 基准不
 静默切换到 ready，不以转移计时边界证明性能提升。
 
+现将既有能力接入 `backend.SimpleStorage.connection_mode: ready`，默认 `lazy`。
+每个业务进程在 `tq.init()` 建立自己的连接池，并逐连接完成只读 ping；SU 共享物理
+endpoint 时继续共享池，不预取布局或数据。初始化日志输出模式、准备连接数、资源
+参数和原生客户端启动秒数。准备失败会关闭已准备连接和管理器资源，不发布半初始化
+全局客户端；允许后续重新初始化，不静默降级为 lazy。
+
+这次没有改变固定 E2E 的连接模式。尚未测量 ready 模式的双节点首轮收益，不能从
+历史阶段耗时直接减去启动区间后，声称得到新 E2E 结果。预初始化也不能解决首次窗口
+注册、数据复制和每轮输出页回收。使用方法见 [Rust backend 文档](../docs/rust_backend.md)。
+
+接入验证：完整 Python 回归 1054 passed、23 skipped；针对性测试 43 passed、
+4 skipped；显式 `TQ_RUST_BACKEND=1` 的生命周期集成用例 5 passed。覆盖初始化
+完成后的连接复用、共享 endpoint 不重复建池、局部失败清理和初始化失败后重试。
+compileall、变更文件 Ruff 和格式检查通过。上述新增集成验证使用 ZMQ；实际 UCX
+底层 ready 握手由本次远端既有回归覆盖，配置接入后的 RDMA 性能尚未测量。
+
 验证：回退版本完整 Python 1049 passed、23 skipped、4 warnings；默认 Rust
 163 passed、4 ignored；compileall 通过。后续细分采集及优化结果追加于本记录。
 

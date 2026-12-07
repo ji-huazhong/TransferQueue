@@ -90,12 +90,17 @@ def _initialize_client(conf: DictConfig) -> TransferQueueClient:
     """Create the local client once, using the controller's resolved configuration."""
     global _TQ_CLIENT
     if _TQ_CLIENT is None:
-        _TQ_CLIENT = TransferQueueClient(
+        client = TransferQueueClient(
             client_id=f"TransferQueueClient_{os.getpid()}", controller_info=conf.controller.zmq_info
         )
         backend_name = conf.backend.storage_backend
         config = OmegaConf.merge(conf.backend[backend_name], {"rust_backend": conf.rust_backend})
-        _TQ_CLIENT.initialize_storage_manager(manager_type=backend_name, config=config)
+        try:
+            client.initialize_storage_manager(manager_type=backend_name, config=config)
+        except BaseException:
+            client.close()
+            raise
+        _TQ_CLIENT = client
     return _TQ_CLIENT
 
 
@@ -201,6 +206,8 @@ def init(conf: DictConfig | None = None) -> DictConfig | None:
             raise ValueError("rust_backend does not support SSD offload")
         if final_conf.backend.SimpleStorage.transport not in _rust.available_backends():
             raise ValueError("The requested native transport is unavailable in this Rust build")
+        if final_conf.backend.SimpleStorage.connection_mode not in ("lazy", "ready"):
+            raise ValueError("backend.SimpleStorage.connection_mode must be 'lazy' or 'ready'")
     # TODO(0.2.1): Remove with `controller.polling_mode` deprecation above.
     if has_legacy_polling_mode:
         with open_dict(final_conf.controller):
