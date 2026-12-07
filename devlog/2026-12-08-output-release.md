@@ -44,7 +44,13 @@ dead-code 和单元素 Range 向量提示豁免，没有增加豁免项。
 测试；前版当前双端的 Python UCX 回归均为 16 项通过。两版都通过跨节点预检。
 
 恢复后四个运行时文件与 `573e949` 完全一致，扩展已重建；本地 Rust 177 项通过、
-4 项诊断忽略，compileall、格式和差异检查通过。恢复后的完整 Python 回归待完成。
+4 项诊断忽略，compileall、Clippy、格式和差异检查通过。恢复后的完整 Python
+回归为 **1,065 项通过、30 项跳过、1 项 setup error**，不是全绿结果。
+`test_controller_empty_field_fetch_after_insert` 在 `ray.init()` 的进程地址扫描中
+失败：Ray 内置 psutil 读取 macOS `KERN_PROCARGS2` 被拒绝并抛出 `SystemError`，
+尚未进入该用例的 TransferQueue 调用。未修改源码、依赖、fixture 或超时，单独
+原样复跑该用例为 **1 项通过**。保留完整失败与单项复跑结果，不将它们改写成
+一次全套通过；该本地 fixture 异常不替代上面的双端 Linux UCX 验证。
 
 只测普通 Large：原性能脚本、16 SU、双节点全远端、ready、每版四轮含首轮，
 profiling 关闭，GET 包含完整结果释放。前版与候选在同一节点对顺序运行，
