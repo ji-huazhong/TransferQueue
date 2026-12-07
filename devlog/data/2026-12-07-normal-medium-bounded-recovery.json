@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64
+  },
+  "diagnostic": true,
+  "comparison_scope": "New allocation in environment A; a mechanism check and observed E2E result, not a same-node causal speedup comparison.",
+  "source": "43b92a21e5cc945c245e03f9eb7617dc61cad79f",
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 2.18251009657979,
+      "get_seconds": 1.739216160029173,
+      "put_gbps": 29.5185390165936,
+      "get_gbps": 37.0422670399517,
+      "e2e_gbps": 32.85517918617123
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.725534200668335,
+      "get_seconds": 1.0391674377024174,
+      "put_gbps": 88.79596493267243,
+      "get_gbps": 61.99627423126495,
+      "e2e_gbps": 73.01461962655561
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.7367118149995804,
+      "get_seconds": 0.9551665186882019,
+      "put_gbps": 87.4487257137809,
+      "get_gbps": 67.44845865041287,
+      "e2e_gbps": 76.15737864504013
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.8025975823402405,
+      "get_seconds": 0.9323512241244316,
+      "put_gbps": 80.2700018758453,
+      "get_gbps": 69.0989701874429,
+      "e2e_gbps": 74.2667555376215
+    }
+  ],
+  "average": {
+    "put_seconds": 1.1118384236469865,
+    "get_seconds": 1.166475335136056,
+    "put_gbps": 71.50830788472305,
+    "get_gbps": 58.89649252726811,
+    "e2e_gbps": 64.07348324884711
+  },
+  "scope": "Full original public API including result destruction, native and verbs tracing, and 5 ms kernel CPU sampling during self-copy and outermost verbs calls. No excluded warmup.",
+  "registration_policy": "Reused bounded source and receive windows; no full-result registration. Both sides had zero new GET registrations and deregistrations in rounds 2-4.",
+  "verification": {
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true
+  }
+}
