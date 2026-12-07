@@ -36,78 +36,91 @@ pub struct ColumnReadLease {
     pub payload_bytes: usize,
 }
 
-impl ColumnReadLease {
+/// Validated row and frame offsets belong to the immutable snapshot. Building
+/// them once avoids scanning entire source columns for every bounded transfer.
+pub(crate) struct IndexedColumn {
+    pub(crate) lease: ColumnReadLease,
+    row_offsets: Vec<usize>,
+    frame_ends: Vec<usize>,
+}
+
+impl IndexedColumn {
+    #[cfg(any(feature = "ucx", test))]
+    pub(crate) fn new(lease: ColumnReadLease) -> Result<Self> {
+        let total = lease.field.validate_rows(lease.field.sizes.len())?;
+        let mut row_offsets = Vec::with_capacity(lease.field.sizes.len() + 1);
+        row_offsets.push(0usize);
+        for &size in lease.field.sizes.iter() {
+            row_offsets.push(row_offsets.last().unwrap() + size);
+        }
+        let mut end = 0usize;
+        let mut frame_ends = Vec::with_capacity(lease.ranges.len());
+        for frame in &lease.ranges {
+            if !matches!(frame, Frame::Shared { .. }) {
+                return Err("snapshot must retain its original slab".into());
+            }
+            end = end.checked_add(frame.len()).ok_or("source size overflow")?;
+            frame_ends.push(end);
+        }
+        if end != total || total != lease.payload_bytes {
+            return Err("source column byte length mismatch".into());
+        }
+        Ok(Self {
+            lease,
+            row_offsets,
+            frame_ends,
+        })
+    }
+
     /// Reorder immutable source views without packing payload. Row boundaries
     /// may cross frames; adjacent pieces merge only within the same allocation.
-    pub(crate) fn compose(columns: &[&Self], rows: &[(usize, usize)]) -> Result<Self> {
-        let first = columns.first().ok_or("missing source columns")?;
+    pub(crate) fn compose(columns: &[&Self], rows: &[(usize, usize)]) -> Result<ColumnReadLease> {
+        let first = &columns.first().ok_or("missing source columns")?.lease;
         if rows.is_empty()
             || columns.iter().any(|column| {
-                column.field.name != first.field.name
-                    || column.field.kind != first.field.kind
-                    || column.field.dtype != first.field.dtype
+                column.lease.field.name != first.field.name
+                    || column.lease.field.kind != first.field.kind
+                    || column.lease.field.dtype != first.field.dtype
             })
         {
             return Err("incompatible source columns".into());
         }
-        let mut row_offsets = vec![];
-        let mut frame_ends = vec![];
-        for column in columns {
-            let total = column.field.validate_rows(column.field.sizes.len())?;
-            let mut offsets = vec![0usize];
-            for &size in column.field.sizes.iter() {
-                offsets.push(offsets.last().unwrap() + size);
-            }
-            let mut end = 0usize;
-            let mut ends = vec![];
-            for frame in &column.ranges {
-                if !matches!(frame, Frame::Shared { .. }) {
-                    return Err("snapshot must retain its original slab".into());
-                }
-                end = end.checked_add(frame.len()).ok_or("source size overflow")?;
-                ends.push(end);
-            }
-            if end != total || total != column.payload_bytes {
-                return Err("source column byte length mismatch".into());
-            }
-            row_offsets.push(offsets);
-            frame_ends.push(ends);
-        }
         if rows.iter().any(|&(source, row)| {
             columns
                 .get(source)
-                .is_none_or(|c| row >= c.field.sizes.len())
+                .is_none_or(|c| row >= c.lease.field.sizes.len())
         }) {
             return Err("source row outside snapshot".into());
         }
         let mut field = first.field.clone();
         field.sizes = crate::row_values::RowValues::from_refs(
             rows.iter()
-                .map(|&(source, row)| &columns[source].field.sizes[row]),
+                .map(|&(source, row)| &columns[source].lease.field.sizes[row]),
         );
         field.shapes = crate::row_values::RowValues::from_refs(
             rows.iter()
-                .map(|&(source, row)| &columns[source].field.shapes[row]),
+                .map(|&(source, row)| &columns[source].lease.field.shapes[row]),
         );
         let payload_bytes = field.validate_rows(rows.len())?;
         let mut ranges = vec![];
         for &(source, row) in rows {
-            let (mut start, stop) = (row_offsets[source][row], row_offsets[source][row + 1]);
-            let mut index = frame_ends[source].partition_point(|&end| end <= start);
+            let column = columns[source];
+            let (mut start, stop) = (column.row_offsets[row], column.row_offsets[row + 1]);
+            let mut index = column.frame_ends.partition_point(|&end| end <= start);
             while start < stop {
-                if frame_ends[source][index] == start {
+                if column.frame_ends[index] == start {
                     index += 1;
                     continue;
                 }
-                let Frame::Shared { owner, range } = &columns[source].ranges[index] else {
+                let Frame::Shared { owner, range } = &column.lease.ranges[index] else {
                     unreachable!("source frames were validated");
                 };
                 let base = if index == 0 {
                     0
                 } else {
-                    frame_ends[source][index - 1]
+                    column.frame_ends[index - 1]
                 };
-                let end = stop.min(frame_ends[source][index]);
+                let end = stop.min(column.frame_ends[index]);
                 let piece = range.start + start - base..range.start + end - base;
                 if let Some(Frame::Shared {
                     owner: previous,
@@ -127,13 +140,15 @@ impl ColumnReadLease {
                 index += 1;
             }
         }
-        Ok(Self {
+        Ok(ColumnReadLease {
             field,
             ranges,
             payload_bytes,
         })
     }
+}
 
+impl ColumnReadLease {
     /// Slice positions within an immutable snapshot, including duplicate keys
     /// and empty rows. Only metadata is copied; the original slabs stay alive.
     #[cfg(any(feature = "ucx", test))]
@@ -465,6 +480,41 @@ impl SimpleStorage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn indexed_columns_reuse_ragged_rows_across_frame_boundaries() {
+        let source = |sizes: &[usize], parts: &[&[u8]]| {
+            IndexedColumn::new(ColumnReadLease {
+                field: field(sizes),
+                ranges: parts
+                    .iter()
+                    .map(|part| Frame::Shared {
+                        owner: Arc::new(part.to_vec()),
+                        range: 0..part.len(),
+                    })
+                    .collect(),
+                payload_bytes: sizes.iter().sum(),
+            })
+            .unwrap()
+        };
+        let a = source(&[0, 3, 2, 0], &[&[], &[1, 2], &[], &[3, 4, 5]]);
+        let b = source(&[1, 0, 2], &[&[6, 7], &[8]]);
+        for (rows, expected) in [
+            (vec![(0, 1), (1, 2), (0, 1)], vec![1, 2, 3, 7, 8, 1, 2, 3]),
+            (vec![(0, 0), (0, 3), (1, 1)], vec![]),
+            (vec![(1, 0), (0, 2)], vec![6, 4, 5]),
+        ] {
+            let result = IndexedColumn::compose(&[&a, &b], &rows).unwrap();
+            assert_eq!(result.field.sizes.len(), rows.len());
+            assert_eq!(result.payload_bytes, expected.len());
+            assert_eq!(result.into_frame(None).1.as_ref(), expected);
+        }
+        assert!(IndexedColumn::compose(&[&a, &b], &[(0, 4)]).is_err());
+        assert!(IndexedColumn::compose(&[&a, &b], &[(2, 0)]).is_err());
+        let mut invalid = b.lease;
+        invalid.payload_bytes += 1;
+        assert!(IndexedColumn::new(invalid).is_err());
+    }
 
     #[test]
     fn repeated_shapes_are_shared_without_coupling_row_updates() {

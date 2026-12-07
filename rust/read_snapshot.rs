@@ -6,7 +6,11 @@
 //! Registry lifetime is bounded by explicit release and the originating session.
 #[cfg(any(feature = "ucx", test))]
 use crate::protocol::{self, Response, ResponsePacket};
-use crate::{Result, protocol::Request, simple_storage::ColumnReadLease};
+use crate::{
+    Result,
+    protocol::Request,
+    simple_storage::{ColumnReadLease, IndexedColumn},
+};
 #[cfg(any(feature = "ucx", test))]
 use std::io::Read;
 use std::{
@@ -16,7 +20,7 @@ use std::{
 
 pub(crate) struct Snapshot {
     request: Box<Request>,
-    columns: Vec<ColumnReadLease>,
+    columns: Vec<IndexedColumn>,
 }
 
 impl Snapshot {
@@ -49,6 +53,7 @@ impl Snapshot {
             columns.push(
                 self.columns
                     .iter()
+                    .map(|column| &column.lease)
                     .find(|c| c.field.name == *name)
                     .ok_or("field is absent from read snapshot")?,
             );
@@ -125,11 +130,11 @@ impl Registry {
                         snapshot
                             .columns
                             .iter()
-                            .find(|c| c.field.name == *name)
+                            .find(|c| c.lease.field.name == *name)
                             .ok_or_else(|| "field is absent from read snapshot".to_string())
                     })
                     .collect::<Result<Vec<_>>>()?;
-                ColumnReadLease::compose(&columns, &order)
+                IndexedColumn::compose(&columns, &order)
             })
             .collect()
     }
@@ -217,6 +222,10 @@ impl Session {
         }
         let packet = protocol::reply(response, vec![]);
         protocol::validate_packet(&packet)?;
+        let columns = columns
+            .into_iter()
+            .map(IndexedColumn::new)
+            .collect::<Result<_>>()?;
         let mut active = self
             .registry
             .active
