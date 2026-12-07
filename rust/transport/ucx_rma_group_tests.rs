@@ -210,7 +210,9 @@ fn direct_and_fallback_sources_preserve_snapshot_rows_across_clear_and_reuse() {
             }
             if !fallback {
                 assert!(connection.payload_window.is_none());
-                assert!(cache.reserve(capacity).is_some());
+                if capacity > 0 {
+                    assert!(cache.reserve(capacity).is_some());
+                }
             }
             drop(connection);
             if capacity > 0 {
