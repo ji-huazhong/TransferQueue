@@ -18,6 +18,9 @@
 回退后已[补齐 PUT 页填充的内核采样并完成复测](2026-12-07-page-fill-profiling.md)。
 热轮 GET 为 100–105 Gb/s，四轮含首轮均值仍未达标；PUT、GET 都有明显的每页处理
 成本。最新改动只补观测，不能将不同节点分配下的差异归为新增性能优化。
+后续[目标范围与内核样本关联](2026-12-07-copy-range-overlap.md)已完成：55.8% 的
+锁叶子样本没有同一页表地址范围的并发候选，不能将全部锁成本归为线程互相竞争。
+该轮只增加私有观测，PUT / GET / E2E 均值为 81.09 / 77.82 / 79.39 Gb/s，仍未达标。
 
 | 测量 | PUT Gb/s | GET Gb/s | E2E Gb/s | 完整数据 |
 | --- | ---: | ---: | ---: | --- |
@@ -28,7 +31,8 @@
 | `9d0e0ae`，复制间推进已提交的接收 | 74.90 | 85.59 | 79.84 | [逐轮](data/2026-12-07-normal-medium-receive-progress.json) |
 | 保留实现 `8fe3897`，按接收包复用页填充准备 | 78.78 | 82.46 | 80.54 | [逐轮](data/2026-12-07-normal-medium-packet-page-fill.json) |
 | `e3c3e1d`，完整列页填充，已撤回 | 77.69 | 74.03 | 75.77 | [逐轮](data/2026-12-07-normal-medium-column-page-fill.json) |
-| 最新 `9fe4672`，恢复向量 GET 并补齐 PUT 内核采样 | 81.42 | 87.78 | 84.40 | [逐轮](data/2026-12-07-normal-medium-page-fill-profiling.json) |
+| `9fe4672`，恢复向量 GET 并补齐 PUT 内核采样 | 81.42 | 87.78 | 84.40 | [逐轮](data/2026-12-07-normal-medium-page-fill-profiling.json) |
+| 最新 `8df594d`，增加私有目标范围观测，生产路径未改 | 81.09 | 77.82 | 79.39 | [逐轮](data/2026-12-07-normal-medium-copy-range-overlap.json) |
 
 上述结果都未达到当前目标。均为普通 Medium、16 SU、双节点全远端；不同节点分配
 不是因果对照。[内核注册证据](2026-12-07-registration-kernel.md)保留直接注册

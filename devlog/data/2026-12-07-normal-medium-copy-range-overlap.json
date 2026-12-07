@@ -1,0 +1,600 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "source": "8df594d84593089189495a30d0f04b6b19379d8a",
+  "diagnostic": true,
+  "comparison_scope": "New node allocation and added private target-range observations; no production optimization or same-node causal speedup comparison.",
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 1.489304792135954,
+      "get_seconds": 1.5062663853168488,
+      "put_gbps": 43.25810927365826,
+      "get_gbps": 42.77099327716064,
+      "e2e_gbps": 43.01317219561547
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.6554906740784645,
+      "get_seconds": 0.7260398343205452,
+      "put_gbps": 98.28440279577214,
+      "get_gbps": 88.73412503639119,
+      "e2e_gbps": 93.26541693915759
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.7114189937710762,
+      "get_seconds": 0.7116942927241325,
+      "put_gbps": 90.55775851372732,
+      "get_gbps": 90.52272878767101,
+      "e2e_gbps": 90.54024026247737
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.6983342990279198,
+      "get_seconds": 0.721904806792736,
+      "put_gbps": 92.25453988108391,
+      "get_gbps": 89.24238879392409,
+      "e2e_gbps": 90.72346927494807
+    }
+  ],
+  "average": {
+    "put_seconds": 0.8886371897533536,
+    "get_seconds": 0.9164763297885656,
+    "put_gbps": 81.0887026160604,
+    "get_gbps": 77.81755897378673,
+    "e2e_gbps": 79.38557466804963
+  },
+  "scope": "Full original public API including first requests, all profiling and complete output destruction. Same runtime and test conditions; added bounded successful self-copy target records. Private addresses and IDs omitted.",
+  "verification": {
+    "source": "8df594d84593089189495a30d0f04b6b19379d8a",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "ordinary_medium_rounds": 4
+  },
+  "geometry": {
+    "source": "8df594d84593089189495a30d0f04b6b19379d8a",
+    "scope": "Exact successful self-copy syscall intervals and target iovec ranges from the original four GETs. Same process/thread clock matching; all payload bytes accounted for. A 4 KiB page and a 2 MiB x86-64 leaf-page-table address span are overlap candidates only. Each syscall visits its targets sequentially, so overlap is a conservative upper bound, not proof of simultaneous faults or lock contention. Addresses and process/thread IDs are omitted.",
+    "rounds": [
+      {
+        "round": 1,
+        "calls": 2899,
+        "payload_bytes": 8053063680,
+        "copy_syscall_union_seconds": 0.492921581,
+        "copy_syscall_sum_seconds": 3.610416207,
+        "native_copy_span_union_seconds": 0.494286058,
+        "all_wrapper_sum_seconds": 0.035658511,
+        "target_ranges": 62172,
+        "target_length_histogram": {
+          "1": 42,
+          "18722": 40,
+          "18728": 40,
+          "26212": 48,
+          "26216": 48,
+          "37444": 40,
+          "37450": 40,
+          "43689": 42,
+          "43690": 87,
+          "43691": 42,
+          "43692": 87,
+          "52428": 48,
+          "52432": 48,
+          "56172": 40,
+          "56178": 40,
+          "74894": 40,
+          "74900": 40,
+          "78640": 48,
+          "78644": 48,
+          "87380": 87,
+          "87381": 42,
+          "87382": 87,
+          "87383": 42,
+          "93622": 40,
+          "93628": 40,
+          "104856": 48,
+          "104860": 48,
+          "112344": 40,
+          "112350": 40,
+          "131071": 42,
+          "131072": 60708
+        },
+        "overlap_bounds": [
+          {
+            "granule_bytes": 4096,
+            "distinct_granules": 1966095,
+            "granules_with_possible_overlap": 690,
+            "calls_with_possible_overlap": 881,
+            "payload_bytes_in_affected_calls": 2866507194,
+            "wall_union_upper_bound_seconds": 0.206303968,
+            "call_time_upper_bound_seconds": 1.067155476,
+            "peak_distinct_threads_in_same_granule": 2
+          },
+          {
+            "granule_bytes": 2097152,
+            "distinct_granules": 3841,
+            "granules_with_possible_overlap": 505,
+            "calls_with_possible_overlap": 1009,
+            "payload_bytes_in_affected_calls": 3202051514,
+            "wall_union_upper_bound_seconds": 0.228781894,
+            "call_time_upper_bound_seconds": 1.206042319,
+            "peak_distinct_threads_in_same_granule": 2
+          }
+        ],
+        "kernel_sample_correlation": {
+          "samples_inside_copy_syscalls": 715,
+          "spinlock_leaf_samples": 188,
+          "spinlock_samples_without_table_overlap": 127,
+          "spinlock_samples_with_possible_table_overlap": 61
+        }
+      },
+      {
+        "round": 2,
+        "calls": 2355,
+        "payload_bytes": 8053063680,
+        "copy_syscall_union_seconds": 0.519102208,
+        "copy_syscall_sum_seconds": 3.806792529,
+        "native_copy_span_union_seconds": 0.51945607,
+        "all_wrapper_sum_seconds": 0.026895751,
+        "target_ranges": 62246,
+        "target_length_histogram": {
+          "1": 42,
+          "18722": 29,
+          "18728": 29,
+          "26212": 45,
+          "26216": 45,
+          "37444": 29,
+          "37450": 29,
+          "43689": 42,
+          "43690": 163,
+          "43691": 42,
+          "43692": 163,
+          "52428": 45,
+          "52432": 45,
+          "56172": 29,
+          "56178": 29,
+          "74894": 29,
+          "74900": 29,
+          "78640": 45,
+          "78644": 45,
+          "87380": 163,
+          "87381": 42,
+          "87382": 163,
+          "87383": 42,
+          "93622": 29,
+          "93628": 29,
+          "104856": 45,
+          "104860": 45,
+          "112344": 29,
+          "112350": 29,
+          "131071": 42,
+          "131072": 60634
+        },
+        "overlap_bounds": [
+          {
+            "granule_bytes": 4096,
+            "distinct_granules": 1966095,
+            "granules_with_possible_overlap": 745,
+            "calls_with_possible_overlap": 1000,
+            "payload_bytes_in_affected_calls": 3865710249,
+            "wall_union_upper_bound_seconds": 0.31353781,
+            "call_time_upper_bound_seconds": 1.561726707,
+            "peak_distinct_threads_in_same_granule": 2
+          },
+          {
+            "granule_bytes": 2097152,
+            "distinct_granules": 3842,
+            "granules_with_possible_overlap": 386,
+            "calls_with_possible_overlap": 1089,
+            "payload_bytes_in_affected_calls": 4111077033,
+            "wall_union_upper_bound_seconds": 0.328984801,
+            "call_time_upper_bound_seconds": 1.672886364,
+            "peak_distinct_threads_in_same_granule": 2
+          }
+        ],
+        "kernel_sample_correlation": {
+          "samples_inside_copy_syscalls": 758,
+          "spinlock_leaf_samples": 188,
+          "spinlock_samples_with_possible_table_overlap": 82,
+          "spinlock_samples_without_table_overlap": 106
+        }
+      },
+      {
+        "round": 3,
+        "calls": 2196,
+        "payload_bytes": 8053063680,
+        "copy_syscall_union_seconds": 0.51480542,
+        "copy_syscall_sum_seconds": 3.831262725,
+        "native_copy_span_union_seconds": 0.515090512,
+        "all_wrapper_sum_seconds": 0.026020793,
+        "target_ranges": 62225,
+        "target_length_histogram": {
+          "1": 29,
+          "18722": 27,
+          "18728": 27,
+          "26212": 34,
+          "26216": 34,
+          "37444": 27,
+          "37450": 27,
+          "43689": 29,
+          "43690": 200,
+          "43691": 29,
+          "43692": 200,
+          "52428": 34,
+          "52432": 34,
+          "56172": 27,
+          "56178": 27,
+          "74894": 27,
+          "74900": 27,
+          "78640": 34,
+          "78644": 34,
+          "87380": 200,
+          "87381": 29,
+          "87382": 200,
+          "87383": 29,
+          "93622": 27,
+          "93628": 27,
+          "104856": 34,
+          "104860": 34,
+          "112344": 27,
+          "112350": 27,
+          "131071": 29,
+          "131072": 60655
+        },
+        "overlap_bounds": [
+          {
+            "granule_bytes": 4096,
+            "distinct_granules": 1966095,
+            "granules_with_possible_overlap": 742,
+            "calls_with_possible_overlap": 1011,
+            "payload_bytes_in_affected_calls": 4285220508,
+            "wall_union_upper_bound_seconds": 0.329498068,
+            "call_time_upper_bound_seconds": 1.768199602,
+            "peak_distinct_threads_in_same_granule": 2
+          },
+          {
+            "granule_bytes": 2097152,
+            "distinct_granules": 3842,
+            "granules_with_possible_overlap": 366,
+            "calls_with_possible_overlap": 1113,
+            "payload_bytes_in_affected_calls": 4570433180,
+            "wall_union_upper_bound_seconds": 0.347645693,
+            "call_time_upper_bound_seconds": 1.905399926,
+            "peak_distinct_threads_in_same_granule": 2
+          }
+        ],
+        "kernel_sample_correlation": {
+          "samples_inside_copy_syscalls": 768,
+          "spinlock_leaf_samples": 197,
+          "spinlock_samples_with_possible_table_overlap": 93,
+          "spinlock_samples_without_table_overlap": 104
+        }
+      },
+      {
+        "round": 4,
+        "calls": 2249,
+        "payload_bytes": 8053063680,
+        "copy_syscall_union_seconds": 0.528683204,
+        "copy_syscall_sum_seconds": 3.885545565,
+        "native_copy_span_union_seconds": 0.529003768,
+        "all_wrapper_sum_seconds": 0.027592888,
+        "target_ranges": 62222,
+        "target_length_histogram": {
+          "1": 32,
+          "18722": 22,
+          "18728": 22,
+          "26212": 38,
+          "26216": 38,
+          "37444": 22,
+          "37450": 22,
+          "43689": 32,
+          "43690": 201,
+          "43691": 32,
+          "43692": 201,
+          "52428": 38,
+          "52432": 38,
+          "56172": 22,
+          "56178": 22,
+          "74894": 22,
+          "74900": 22,
+          "78640": 38,
+          "78644": 38,
+          "87380": 201,
+          "87381": 32,
+          "87382": 201,
+          "87383": 32,
+          "93622": 22,
+          "93628": 22,
+          "104856": 38,
+          "104860": 38,
+          "112344": 22,
+          "112350": 22,
+          "131071": 32,
+          "131072": 60658
+        },
+        "overlap_bounds": [
+          {
+            "granule_bytes": 4096,
+            "distinct_granules": 1966095,
+            "granules_with_possible_overlap": 748,
+            "calls_with_possible_overlap": 1018,
+            "payload_bytes_in_affected_calls": 4314221145,
+            "wall_union_upper_bound_seconds": 0.333992273,
+            "call_time_upper_bound_seconds": 1.796779367,
+            "peak_distinct_threads_in_same_granule": 2
+          },
+          {
+            "granule_bytes": 2097152,
+            "distinct_granules": 3842,
+            "granules_with_possible_overlap": 334,
+            "calls_with_possible_overlap": 1083,
+            "payload_bytes_in_affected_calls": 4505061977,
+            "wall_union_upper_bound_seconds": 0.343744829,
+            "call_time_upper_bound_seconds": 1.883703059,
+            "peak_distinct_threads_in_same_granule": 2
+          }
+        ],
+        "kernel_sample_correlation": {
+          "samples_inside_copy_syscalls": 776,
+          "spinlock_leaf_samples": 185,
+          "spinlock_samples_with_possible_table_overlap": 99,
+          "spinlock_samples_without_table_overlap": 86
+        }
+      }
+    ]
+  },
+  "lock_sample_totals": {
+    "samples_inside_copy_syscalls": 3017,
+    "spinlock_leaf_samples": 758,
+    "spinlock_samples_without_table_overlap": 423,
+    "spinlock_samples_with_possible_table_overlap": 335
+  },
+  "get_stages": [
+    {
+      "round": 1,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "bytes": 0,
+          "union_seconds": 0.706855031,
+          "sum_seconds": 5.644053792,
+          "cpu_seconds": 0.004183512,
+          "minor_faults": 285
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "bytes": 268435456,
+          "union_seconds": 0.158847873,
+          "sum_seconds": 0.286633971,
+          "cpu_seconds": 0.256777024,
+          "minor_faults": 65576
+        },
+        "output.copy_worker": {
+          "count": 2899,
+          "bytes": 8053063680,
+          "union_seconds": 0.49487969,
+          "sum_seconds": 3.674700612,
+          "cpu_seconds": 3.62944373,
+          "minor_faults": 1966186
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.175070992,
+          "sum_seconds": 0.175070992,
+          "cpu_seconds": 0.002773044,
+          "minor_faults": 0
+        }
+      }
+    },
+    {
+      "round": 2,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "bytes": 0,
+          "union_seconds": 0.002885383,
+          "sum_seconds": 0.017001385,
+          "cpu_seconds": 0.003688415,
+          "minor_faults": 22
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "bytes": 268435456,
+          "union_seconds": 9.8563e-05,
+          "sum_seconds": 9.8563e-05,
+          "cpu_seconds": 7.5777e-05,
+          "minor_faults": 0
+        },
+        "output.copy_worker": {
+          "count": 2355,
+          "bytes": 8053063680,
+          "union_seconds": 0.519724622,
+          "sum_seconds": 3.862787864,
+          "cpu_seconds": 3.828999041,
+          "minor_faults": 1966107
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.147662604,
+          "sum_seconds": 0.147662604,
+          "cpu_seconds": 0.002995465,
+          "minor_faults": 0
+        }
+      }
+    },
+    {
+      "round": 3,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "bytes": 0,
+          "union_seconds": 0.002791893,
+          "sum_seconds": 0.016717174,
+          "cpu_seconds": 0.003740271,
+          "minor_faults": 13
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "bytes": 268435456,
+          "union_seconds": 9.5106e-05,
+          "sum_seconds": 9.5106e-05,
+          "cpu_seconds": 7.3354e-05,
+          "minor_faults": 0
+        },
+        "output.copy_worker": {
+          "count": 2196,
+          "bytes": 8053063680,
+          "union_seconds": 0.515371856,
+          "sum_seconds": 3.883226243,
+          "cpu_seconds": 3.848777252,
+          "minor_faults": 1966109
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.150597989,
+          "sum_seconds": 0.150597989,
+          "cpu_seconds": 0.003626627,
+          "minor_faults": 0
+        }
+      }
+    },
+    {
+      "round": 4,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "bytes": 0,
+          "union_seconds": 0.003139571,
+          "sum_seconds": 0.017088318,
+          "cpu_seconds": 0.003727792,
+          "minor_faults": 10
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "bytes": 268435456,
+          "union_seconds": 9.2659e-05,
+          "sum_seconds": 9.2659e-05,
+          "cpu_seconds": 7.2538e-05,
+          "minor_faults": 0
+        },
+        "output.copy_worker": {
+          "count": 2249,
+          "bytes": 8053063680,
+          "union_seconds": 0.5292818,
+          "sum_seconds": 3.941744287,
+          "cpu_seconds": 3.906492842,
+          "minor_faults": 1966364
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.146078469,
+          "sum_seconds": 0.146078469,
+          "cpu_seconds": 0.003359731,
+          "minor_faults": 0
+        }
+      }
+    }
+  ],
+  "cold_start": {
+    "put": {
+      "first_operation_seconds": 1.489304792135954,
+      "later_three_mean_seconds": 0.6884146556258202,
+      "context_initializations": 1,
+      "context_seconds": 0.238253466,
+      "worker_initializations": 1,
+      "worker_seconds": 0.097855357,
+      "endpoint_calls": 8,
+      "endpoint_union_seconds": 0.213790722,
+      "first_control_frame_bytes": 16,
+      "first_control_frame_min_seconds": 0.18790109,
+      "first_control_frame_max_seconds": 0.289957415,
+      "first_control_completion_spread_seconds": 0.002483206,
+      "after_last_endpoint_to_first_control_completion_seconds": 0.197717876,
+      "after_last_endpoint_to_all_first_control_completions_seconds": 0.200201082,
+      "slowest_progress_call_min_seconds": 0.096263214,
+      "slowest_progress_call_max_seconds": 0.098850864,
+      "slowest_progress_call_union_seconds": 0.098852893,
+      "slowest_progress_calls_reporting_work": 1
+    },
+    "get": {
+      "first_operation_seconds": 1.5062663853168488,
+      "later_three_mean_seconds": 0.7198796446124712,
+      "context_initializations": 1,
+      "context_seconds": 0.228451873,
+      "worker_initializations": 1,
+      "worker_seconds": 0.093789025,
+      "endpoint_calls": 8,
+      "endpoint_union_seconds": 0.23791689,
+      "first_control_frame_bytes": 16,
+      "first_control_frame_min_seconds": 0.142174493,
+      "first_control_frame_max_seconds": 0.266288488,
+      "first_control_completion_spread_seconds": 0.002612822,
+      "after_last_endpoint_to_first_control_completion_seconds": 0.139657069,
+      "after_last_endpoint_to_all_first_control_completions_seconds": 0.142269891,
+      "slowest_progress_call_min_seconds": 0.050790215,
+      "slowest_progress_call_max_seconds": 0.065219526,
+      "slowest_progress_call_union_seconds": 0.118702226,
+      "slowest_progress_calls_reporting_work": 3
+    }
+  },
+  "validation": {
+    "both_linux_native_builds_and_backend_regressions_passed": true,
+    "both_range_recorder_value_errno_vector_and_fork_contracts_passed": true,
+    "geometry_exactly_covers_four_full_payloads": true,
+    "geometry_records_not_truncated": true,
+    "matched_kernel_sample_initialization_success_and_no_loss": true,
+    "offline_overlap_and_kernel_correlation_fixture_checks_passed": true
+  },
+  "conclusion": "The observations do not support treating all spin-lock samples as removable contention between neighboring copy targets. 423 of 758 spin-lock leaf samples have no concurrent target in the same 2 MiB address span. This span is only a candidate for leaf-page-table coverage, not an observed kernel lock identity. Page creation and retirement remain significant; no additional synchronization or reduced concurrency was introduced. PUT and GET remain below 200 Gb/s."
+}
