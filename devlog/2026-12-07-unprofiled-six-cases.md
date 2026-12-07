@@ -39,7 +39,7 @@ E2E = `payload_bytes × 16 / (PUT 秒 + GET 秒) / 1e9`。
 | complex | medium | 8×200G，CX-7 VF | 1.891597 | 1.071590 | 28.49 | 51.21 | 36.30 |
 | complex | large | 8×200G，CX-7 VF | 16.427595 | 5.871721 | 23.95 | 67.51 | 35.33 |
 
-Large 的最新目标为每轮 PUT、GET 分别在 2 秒以内，包含首轮。
+本轮运行时 Large 的目标为每轮 PUT、GET 分别在 2 秒以内，包含首轮。
 普通 Large 对应 235.93 Gb/s，complex Large 对应 196.61 Gb/s；
 这是验收耗时门槛，不是更改测试数据量或运行配置。
 
