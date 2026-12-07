@@ -197,7 +197,6 @@ pub struct CopyPlan<'a> {
     pieces: Vec<&'a [u8]>,
     offsets: Vec<usize>,
     context: trace::Context,
-    cold_output: bool,
     #[cfg(any(feature = "ucx", test))]
     page_fill: Option<&'a page_copy::PageFill>,
     #[cfg(all(test, target_arch = "aarch64"))]
@@ -220,7 +219,6 @@ impl<'a> CopyPlan<'a> {
             pieces,
             offsets,
             context: trace::context(),
-            cold_output: false,
             #[cfg(any(feature = "ucx", test))]
             page_fill: None,
             #[cfg(all(test, target_arch = "aarch64"))]
@@ -282,12 +280,6 @@ impl<'a> CopyPlan<'a> {
             let amount = (self.pieces[row].len() - source_offset).min(destination.len() - copied);
             let source = &self.pieces[row][source_offset..source_offset + amount];
             let target = &mut destination[copied..copied + amount];
-            if self.cold_output {
-                copy_cold(source, target);
-                copied += amount;
-                row += 1;
-                continue;
-            }
             #[cfg(all(test, target_arch = "aarch64"))]
             if self.kernel != kernels::Kernel::Standard {
                 kernels::copy(source, target, self.kernel);
@@ -413,7 +405,6 @@ impl CopyExecutor {
             return Err("scatter source and destination lengths differ".into());
         }
         let mut plan = CopyPlan::new(vec![source])?;
-        plan.cold_output = true;
         plan.page_fill = pages;
         let mut offset = 0;
         let ranges = destinations
@@ -424,7 +415,7 @@ impl CopyExecutor {
                 (out, start, &plan)
             })
             .collect();
-        self.copy_ranges(ranges, stage)
+        self.copy_ranges(ranges, true, stage)
     }
 
     pub fn copy(
@@ -447,6 +438,7 @@ impl CopyExecutor {
                 .zip(plans)
                 .map(|(out, plan)| (out, 0, plan))
                 .collect(),
+            false,
             stage,
         )
     }
@@ -454,8 +446,14 @@ impl CopyExecutor {
     fn copy_ranges(
         &self,
         destinations: Vec<(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)>,
+        cold_output: bool,
         stage: &'static str,
     ) -> Result<()> {
+        #[cfg(all(test, target_arch = "aarch64"))]
+        let cold_output = cold_output
+            && destinations
+                .iter()
+                .all(|(_, _, plan)| plan.kernel == kernels::Kernel::Standard);
         let total = destinations
             .iter()
             .try_fold(0usize, |sum, (out, _, _)| sum.checked_add(out.len()))
@@ -464,9 +462,7 @@ impl CopyExecutor {
         let width = task_width(total, self.limit(), active);
         #[cfg(test)]
         let (width, _probe_activity) = self.probe.plan(width, total, self.limit());
-        let alignment = destinations
-            .iter()
-            .any(|(_, _, plan)| plan.cold_output)
+        let alignment = cold_output
             .then(page_table_span)
             .flatten()
             .filter(|&span| span <= width);
@@ -487,7 +483,7 @@ impl CopyExecutor {
                     destination.as_ptr() as usize,
                     destination.len(),
                     width - used,
-                    alignment.filter(|_| plan.cold_output),
+                    alignment,
                 );
                 let (part, rest) = destination.split_at_mut(length);
                 batch.push((part, start, plan));
@@ -570,7 +566,7 @@ impl CopyExecutor {
                             bytes += destination.len();
                             ranges.push((destination, start, plan));
                         }
-                        if ranges.iter().all(|(_, _, plan)| plan.cold_output) {
+                        if cold_output {
                             copy_cold_ranges(&mut ranges);
                         } else {
                             for (destination, start, plan) in &mut ranges {
@@ -605,9 +601,11 @@ impl CopyExecutor {
         let slices = destinations
             .iter_mut()
             .zip(plans)
-            .map(|(out, plan)| &mut out.spare_capacity_mut()[..plan.len()])
+            .map(|(out, plan)| (&mut out.spare_capacity_mut()[..plan.len()], 0, plan))
             .collect();
-        self.copy(slices, plans, stage)?;
+        // Fresh snapshots can fault on every destination page. Reuse the
+        // receive-output kernel; it also handles resident pooled allocations.
+        self.copy_ranges(slices, true, stage)?;
         for (out, plan) in destinations.iter_mut().zip(plans) {
             // SAFETY: every byte was initialized above; borrowed tasks are
             // drained before copy returns. Failure leaves Vec lengths at zero.
