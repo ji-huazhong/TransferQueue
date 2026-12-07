@@ -21,6 +21,46 @@ use std::{
 // Keep spare work for Rayon stealing as overlapping copy calls come and go.
 const TASKS_PER_WORKER: usize = 4;
 
+/// Copy long fragments without displacing the caller's other working data.
+/// # Safety
+/// The source is initialized, the destination is writable, and both ranges
+/// cover `length` bytes without overlapping. No pointer is retained.
+pub(crate) unsafe fn copy_nonoverlapping(source: *const u8, target: *mut u8, length: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if length >= 256 * 1024 && std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: runtime detection supplies AVX2; the caller supplies the ranges.
+        unsafe { copy_streaming(source, target, length) };
+        return;
+    }
+    // SAFETY: this function has the same range/aliasing contract as std's copy.
+    unsafe { std::ptr::copy_nonoverlapping(source, target, length) };
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn copy_streaming(source: *const u8, target: *mut u8, length: usize) {
+    use std::arch::x86_64::{_mm_sfence, _mm256_loadu_si256, _mm256_stream_si256};
+    // Stream whole cache lines; ordinary edge writes must not share their line.
+    let prefix = (target as usize).wrapping_neg() & 63;
+    let end = prefix + (length - prefix) / 64 * 64;
+    // SAFETY: the caller checked the feature and ranges. The prefix is at most
+    // 63 bytes, below the length threshold; streamed targets are 64-byte aligned.
+    unsafe {
+        std::ptr::copy_nonoverlapping(source, target, prefix);
+        let mut offset = prefix;
+        while offset < end {
+            let first = _mm256_loadu_si256(source.add(offset).cast());
+            let second = _mm256_loadu_si256(source.add(offset + 32).cast());
+            _mm256_stream_si256(target.add(offset).cast(), first);
+            _mm256_stream_si256(target.add(offset + 32).cast(), second);
+            offset += 64;
+        }
+        // Complete streaming stores before the caller publishes bytes or starts DMA.
+        _mm_sfence();
+        std::ptr::copy_nonoverlapping(source.add(end), target.add(end), length - end);
+    }
+}
+
 /// Copy into a private output whose pages may still need backing. On Linux,
 /// the kernel can fault and copy pages in one call; denied or partial calls
 /// fall back to the ordinary complete copy before any bytes are published.
@@ -291,11 +331,7 @@ impl<'a> CopyPlan<'a> {
             // slices which cannot alias the immutable sources. No u8 view of
             // uninitialized output is created. The validated plan covers it all.
             unsafe {
-                std::ptr::copy_nonoverlapping(
-                    source.as_ptr(),
-                    target.as_mut_ptr().cast::<u8>(),
-                    amount,
-                );
+                copy_nonoverlapping(source.as_ptr(), target.as_mut_ptr().cast::<u8>(), amount);
             }
             copied += amount;
             row += 1;
@@ -690,6 +726,41 @@ pub(crate) mod kernels {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn streaming_copies_preserve_unaligned_edges_and_repeated_writes() {
+        for length in [0, 1, 255, 256 * 1024 - 1, 256 * 1024, 2 * 1024 * 1024 + 63] {
+            for (source_offset, target_offset) in [(0, 0), (1, 31), (37, 1), (63, 63)] {
+                let mut source: Vec<_> = (0..length + source_offset)
+                    .map(|i| (i % 251) as u8)
+                    .collect();
+                let mut target = vec![253; length + target_offset + 64];
+                for _ in 0..2 {
+                    // SAFETY: disjoint allocations cover the selected byte ranges.
+                    unsafe {
+                        copy_nonoverlapping(
+                            source.as_ptr().add(source_offset),
+                            target.as_mut_ptr().add(target_offset),
+                            length,
+                        )
+                    };
+                    assert_eq!(
+                        &target[target_offset..target_offset + length],
+                        &source[source_offset..],
+                    );
+                    assert!(target[..target_offset].iter().all(|&byte| byte == 253));
+                    assert!(
+                        target[target_offset + length..]
+                            .iter()
+                            .all(|&byte| byte == 253)
+                    );
+                    source
+                        .iter_mut()
+                        .for_each(|byte| *byte = byte.wrapping_add(1));
+                }
+            }
+        }
+    }
 
     #[test]
     fn cold_copies_preserve_unaligned_edges_and_repeated_writes() {
