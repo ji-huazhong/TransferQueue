@@ -4,14 +4,16 @@
 
 use crate::{Result, protocol::Request};
 use rmpv::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 pub struct Row {
     pub id: u64,
-    pub fields: BTreeSet<String>,
     pub unfinalized: BTreeSet<String>,
     pub tags: Value,
-    pub schema: BTreeMap<String, (String, String)>,
+    pub schema: Arc<BTreeMap<String, (String, String)>>,
 }
 
 #[derive(Default)]
@@ -40,6 +42,20 @@ impl StorageIndex {
     }
 
     pub fn publish(&mut self, request: &Request) -> Vec<u64> {
+        // A batch gives every row the same field types. Share that immutable
+        // description; partial updates detach only the row being changed.
+        let schema = Arc::new(
+            request
+                .fields
+                .iter()
+                .map(|field| {
+                    (
+                        field.name.clone(),
+                        (field.kind.clone(), field.dtype.clone()),
+                    )
+                })
+                .collect::<BTreeMap<_, _>>(),
+        );
         request
             .keys
             .iter()
@@ -50,19 +66,19 @@ impl StorageIndex {
                     self.next_id += 1;
                     Row {
                         id,
-                        fields: BTreeSet::new(),
                         unfinalized: BTreeSet::new(),
                         tags: Value::Map(vec![]),
-                        schema: BTreeMap::new(),
+                        schema: Arc::clone(&schema),
                     }
                 });
-                row.fields
-                    .extend(request.fields.iter().map(|f| f.name.clone()));
-                for field in &request.fields {
-                    row.schema.insert(
-                        field.name.clone(),
-                        (field.kind.clone(), field.dtype.clone()),
+                if !schema.is_empty() && row.schema != schema {
+                    Arc::make_mut(&mut row.schema).extend(
+                        schema
+                            .iter()
+                            .map(|(name, kind)| (name.clone(), kind.clone())),
                     );
+                }
+                for field in &request.fields {
                     if request.finalize {
                         row.unfinalized.remove(&field.name);
                     } else {
@@ -91,4 +107,61 @@ fn valid_tag(value: &Value) -> bool {
     value
         .as_map()
         .is_some_and(|pairs| pairs.iter().all(|(k, v)| k.is_str() && valid_value(v)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::Field;
+
+    #[test]
+    fn shared_batch_schema_preserves_partial_updates_tags_and_row_readiness() {
+        let mut index = StorageIndex::default();
+        let mut request = Request {
+            keys: vec!["a".into(), "b".into(), "a".into()],
+            fields: ["x", "y"]
+                .into_iter()
+                .map(|name| Field {
+                    name: name.into(),
+                    kind: "tensor".into(),
+                    dtype: "uint8".into(),
+                    sizes: vec![1; 3].into(),
+                    shapes: vec![vec![]; 3].into(),
+                })
+                .collect(),
+            finalize: true,
+            ..Default::default()
+        };
+        assert_eq!(index.publish(&request), [0, 1, 0]);
+        assert!(Arc::ptr_eq(
+            &index.rows["a"].schema,
+            &index.rows["b"].schema
+        ));
+        let original = Arc::clone(&index.rows["b"].schema);
+
+        request.keys = vec!["a".into()];
+        request.fields.truncate(1);
+        request.fields[0].dtype = "uint16".into();
+        request.fields[0].sizes = vec![2].into();
+        request.fields[0].shapes = vec![vec![]].into();
+        request.finalize = false;
+        assert_eq!(index.publish(&request), [0]);
+        assert_eq!(index.rows["a"].schema["x"].1, "uint16");
+        assert_eq!(index.rows["a"].schema["y"].1, "uint8");
+        assert_eq!(index.rows["a"].unfinalized, BTreeSet::from(["x".into()]));
+        assert!(Arc::ptr_eq(&index.rows["b"].schema, &original));
+        assert_eq!(original["x"].1, "uint8");
+        assert!(index.rows["b"].unfinalized.is_empty());
+
+        request.finalize = true;
+        index.publish(&request);
+        assert!(index.rows["a"].unfinalized.is_empty());
+        let updated = Arc::clone(&index.rows["a"].schema);
+        request.fields.clear();
+        request.tags = Some(vec![crate::protocol::map([("tag".into(), 7.into())])]);
+        index.publish(&request);
+        assert!(Arc::ptr_eq(&index.rows["a"].schema, &updated));
+        assert_eq!(index.rows["a"].tags, request.tags.unwrap()[0]);
+        assert_eq!(index.rows["b"].tags, Value::Map(vec![]));
+    }
 }

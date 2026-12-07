@@ -388,7 +388,7 @@ impl Service {
                                 .storage_index
                                 .rows
                                 .get(key)
-                                .filter(|row| row.fields.contains(&field.name));
+                                .filter(|row| row.schema.contains_key(&field.name));
                             match request
                                 .held
                                 .as_ref()
@@ -445,7 +445,7 @@ impl Service {
             let names: BTreeSet<_> = request
                 .keys
                 .iter()
-                .flat_map(|key| state.storage_index.rows[key].fields.iter().cloned())
+                .flat_map(|key| state.storage_index.rows[key].schema.keys().cloned())
                 .collect();
             return Ok(protocol::reply(
                 Response {
@@ -486,13 +486,12 @@ impl Service {
                     let fields = request
                         .select_fields
                         .clone()
-                        .unwrap_or_else(|| row.fields.iter().cloned().collect());
+                        .unwrap_or_else(|| row.schema.keys().cloned().collect());
                     state.storage.clear(id, &Some(fields));
                     if let Some(fields) = &request.select_fields {
                         let row = state.storage_index.rows.get_mut(key).unwrap();
                         for field in fields {
-                            row.fields.remove(field);
-                            row.schema.remove(field);
+                            Arc::make_mut(&mut row.schema).remove(field);
                             row.unfinalized.remove(field);
                         }
                     } else {
@@ -513,7 +512,12 @@ impl Service {
                         state.storage_index.rows.get(key).map(|row| {
                             (
                                 key.clone(),
-                                protocol::strings(row.fields.difference(&row.unfinalized).cloned()),
+                                protocol::strings(
+                                    row.schema
+                                        .keys()
+                                        .filter(|name| !row.unfinalized.contains(*name))
+                                        .cloned(),
+                                ),
                             )
                         })
                     })),
@@ -584,7 +588,7 @@ impl Service {
                             protocol::map([
                                 (
                                     "fields".into(),
-                                    protocol::strings(row.fields.iter().cloned()),
+                                    protocol::strings(row.schema.keys().cloned()),
                                 ),
                                 (
                                     "unfinalized".into(),
@@ -605,11 +609,11 @@ impl Service {
                     // Test each candidate name in place. Rebuilding an owned
                     // set for every row needlessly clones dense field names.
                     None => rows[0]
-                        .fields
-                        .difference(&rows[0].unfinalized)
+                        .schema
+                        .keys()
                         .filter(|name| {
-                            rows.iter().skip(1).all(|row| {
-                                row.fields.contains(*name) && !row.unfinalized.contains(*name)
+                            rows.iter().all(|row| {
+                                row.schema.contains_key(*name) && !row.unfinalized.contains(*name)
                             })
                         })
                         .cloned()
@@ -633,7 +637,7 @@ impl Service {
                 for name in names {
                     if request.select_fields.is_some()
                         && rows.iter().any(|row| {
-                            !row.fields.contains(&name) || row.unfinalized.contains(&name)
+                            !row.schema.contains_key(&name) || row.unfinalized.contains(&name)
                         })
                     {
                         return Err(format!("field does not exist: {name}"));

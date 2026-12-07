@@ -24,7 +24,7 @@ pub struct StorageUsage {
 struct Cell {
     slab: Arc<Vec<u8>>,
     range: Range<usize>,
-    shape: Vec<usize>,
+    shape: Arc<Vec<usize>>,
 }
 
 /// An immutable, ordered view of a column, independent of its storage index.
@@ -167,14 +167,19 @@ impl SimpleStorage {
             let (slab, range) = data.into().into_shared();
             let mut start = range.start;
             let column = self.columns.entry(field.name.clone()).or_default();
+            column.reserve(ids.iter().filter(|id| !column.contains_key(id)).count());
+            let mut stored_shape = Arc::new(vec![]);
             for ((id, size), shape) in ids.iter().zip(field.sizes.iter()).zip(field.shapes.iter()) {
+                if stored_shape.as_ref() != shape {
+                    stored_shape = Arc::new(shape.clone());
+                }
                 let end = start + size;
                 column.insert(
                     *id,
                     Cell {
                         slab: slab.clone(),
                         range: start..end,
-                        shape: shape.clone(),
+                        shape: Arc::clone(&stored_shape),
                     },
                 );
                 start = end;
@@ -363,6 +368,33 @@ impl SimpleStorage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_shapes_are_shared_without_coupling_row_updates() {
+        let mut storage = SimpleStorage::default();
+        storage.put(&[1, 2, 3], &[field(&[2, 2, 1])], vec![vec![1, 2, 3, 4, 5]]);
+        assert!(Arc::ptr_eq(
+            &storage.columns["x"][&1].shape,
+            &storage.columns["x"][&2].shape
+        ));
+        let before = storage
+            .read_lease(&[1, 2, 3], "x", "tensor", "uint8", 5)
+            .unwrap();
+        storage.put(&[2, 2], &[field(&[1, 3])], vec![vec![6, 7, 8, 9]]);
+        let after = storage
+            .read_lease(&[2, 1, 3], "x", "tensor", "uint8", 6)
+            .unwrap();
+        assert_eq!(before.field.shapes.into_vec(), [vec![2], vec![2], vec![1]]);
+        assert_eq!(after.field.shapes.into_vec(), [vec![3], vec![2], vec![1]]);
+        assert_eq!(
+            after
+                .ranges
+                .iter()
+                .flat_map(|r| r.iter().copied())
+                .collect::<Vec<_>>(),
+            [7, 8, 9, 1, 2, 5]
+        );
+    }
 
     fn field(sizes: &[usize]) -> Field {
         Field {

@@ -49,8 +49,7 @@ impl Service {
         for (key, row) in &state.storage_index.rows {
             let mut fields = Vec::new();
             let mut payload = Vec::new();
-            for field in &row.fields {
-                let (kind, dtype) = &row.schema[field];
+            for (field, (kind, dtype)) in row.schema.iter() {
                 let (layout, bytes) =
                     state
                         .storage
@@ -117,7 +116,11 @@ impl Service {
                 row.payload.into_iter().map(Frame::from).collect(),
             );
             let restored = state.storage_index.rows.get_mut(&row.key).unwrap();
-            if !row.unfinalized.is_subset(&restored.fields) {
+            if row
+                .unfinalized
+                .iter()
+                .any(|name| !restored.schema.contains_key(name))
+            {
                 return Err("invalid checkpoint readiness".into());
             }
             restored.unfinalized = row.unfinalized;
