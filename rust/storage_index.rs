@@ -71,7 +71,11 @@ impl StorageIndex {
                         schema: Arc::clone(&schema),
                     }
                 });
-                if !schema.is_empty() && row.schema != schema {
+                if !Arc::ptr_eq(&row.schema, &schema)
+                    && schema
+                        .iter()
+                        .any(|(name, kind)| row.schema.get(name) != Some(kind))
+                {
                     Arc::make_mut(&mut row.schema).extend(
                         schema
                             .iter()
@@ -153,10 +157,11 @@ mod tests {
         assert_eq!(original["x"].1, "uint8");
         assert!(index.rows["b"].unfinalized.is_empty());
 
+        let updated = Arc::clone(&index.rows["a"].schema);
         request.finalize = true;
         index.publish(&request);
         assert!(index.rows["a"].unfinalized.is_empty());
-        let updated = Arc::clone(&index.rows["a"].schema);
+        assert!(Arc::ptr_eq(&index.rows["a"].schema, &updated));
         request.fields.clear();
         request.tags = Some(vec![crate::protocol::map([("tag".into(), 7.into())])]);
         index.publish(&request);

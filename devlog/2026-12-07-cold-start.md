@@ -213,6 +213,12 @@ key 覆盖仍按实际形状处理。列索引按本批缺失 key 的上界预�
 动机来自首轮发布/安装区间的长等待和小量线程 CPU，但具体内核等待原因仍未证实。
 减少分配不等于已经证明 E2E 提升。Rust 回归 165 passed、4 ignored，包含共享后
 部分更新、行 readiness/tags 隔离、重复 key 和 shape 覆盖；重建扩展后 Python native
-回归 26 passed、4 skipped。完整 Python 回归及原条件四轮 E2E 待完成。
+回归 26 passed、4 skipped；该版本完整 Python 回归 1054 passed、23 skipped。
+原条件四轮 E2E 待完成。
 下一次采样扩展到实际 `MADV_DONTNEED` 调用，保持参数、返回值、errno 和原同步
 释放语义；不改变页策略，不将页回收移出计时。采集开销仍计入测量。
+
+部分字段更新若未改变字段类型，也无需复制已有类型映射。后续小改动只在新增字段
+或字段类型变化时分离共享映射；更新 finalize/tags 不触发分离。Rust 回归
+165 passed、4 ignored，重建扩展后 Python native 回归 26 passed、4 skipped，
+compileall 通过。当前在途 E2E 仍使用前一个版本，不包含此补充。
