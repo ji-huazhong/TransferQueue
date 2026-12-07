@@ -5,7 +5,14 @@
 
 最新验收目标调整为普通 Medium 的 PUT、GET 各 **100 Gb/s**，期望每方向约
 0.6 秒；下文旧记录中的 200 Gb/s 是历史目标。
-当前生产实现已按要求恢复为 `e61cc5a`，原源码归档的[固定条件复测已完成](2026-12-07-restored-polling.md)：
+最新[关闭 profiling 的六组测试](2026-12-07-unprofiled-six-cases.md)已完成双端核验，
+沿用 `e61cc5a`、ready、16 SU、双节点全远端，每组四轮含首轮。
+普通 Medium PUT / GET / E2E 均值为 **77.52 / 102.47 / 88.14 Gb/s**；
+普通 Large 为 **105.96 / 122.19 / 113.04 Gb/s**，complex Large 为
+**23.95 / 67.51 / 35.33 Gb/s**。Large 最新目标为每轮 PUT、GET 分别在
+**2 秒以内**，本轮两个 Large 用例均未达到。六组完整均值、逐轮数据及网卡见记录。
+
+当前生产实现已按要求恢复为 `e61cc5a`，此前带 profiling 的[固定条件复测已完成](2026-12-07-restored-polling.md)：
 PUT / GET / E2E 四轮均值为 **89.35 / 105.92 / 96.59 Gb/s**。
 当前目标为 PUT、GET 各 **100 Gb/s**；GET 均值达标，PUT 均值与两方向首轮未达标。
 每节点可用 **8 × 200 Gb/s mlx5 VF 端口，ConnectX-7，支持 RoCE v2**。
@@ -87,8 +94,10 @@ zero-copy Read，但内部描述截断，不能据显示设备数判断完整通
 | `c64e829`，x86 ready，注册前准备接收页，已撤回 | 84.91 | 76.67 | 79.72 | [逐轮及网卡](2026-12-07-receive-page-preparation.md) |
 | `c64e829` 同版本复测，已撤回 | 86.96 | 64.03 | 73.60 | [逐轮数据](data/2026-12-07-normal-medium-receive-pages-repeat.json) |
 | 恢复 `e61cc5a` 后按原归档复测 | 89.35 | 105.92 | 96.59 | [逐轮及网卡](2026-12-07-restored-polling.md) |
+| `e61cc5a`，关闭 profiling，六组测试中的普通 Medium | 77.52 | 102.47 | 88.14 | [完整矩阵及逐轮](2026-12-07-unprofiled-six-cases.md) |
 
-最新恢复版 GET 均值达到当前 100 Gb/s 目标，PUT 均值及两个方向首轮未达到。
+最新无采集普通 Medium 的 GET 均值达到当前 100 Gb/s 目标，PUT 均值未达到；
+PUT 首轮及 GET 第四轮也低于目标。
 上述结果均为普通 Medium、16 SU、双节点全远端；不同节点分配
 不是因果对照。[内核注册证据](2026-12-07-registration-kernel.md)保留直接注册
 候选的回归原因；没有新增 NUMA bind 或修改外部测试条件。
