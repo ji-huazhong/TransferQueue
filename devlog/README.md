@@ -5,6 +5,13 @@
 
 后续实现与测试遵守 [性能复现、通用性和稳定性约束](constraints.md)。
 
+最新完整结果：源码 `c626b33`，普通 Medium、16 SU、双节点全远端，四轮含首轮和
+完整结果释放，保留原 profiling。以下为四轮速率算术平均；目标仍未达到。
+
+| PUT Gb/s | GET Gb/s | E2E Gb/s | 完整数据 |
+| ---: | ---: | ---: | --- |
+| 65.80 | 84.90 | 73.96 | [逐轮及阶段证据](data/2026-12-07-normal-medium-peer-pipeline.json) |
+
 | 日期 | 内容 | 性能验收状态 |
 | --- | --- | --- |
 | 2026-12-07 | [普通 Medium E2E 复测与完整路径 profiling](2026-12-07-rust-backend.md) | 普通 Medium PUT、GET 各 200 Gb/s，未达标 |
