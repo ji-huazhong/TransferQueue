@@ -71,6 +71,32 @@ PUT 81.09、GET 77.82、E2E 79.39 Gb/s；PUT、GET 各 200 Gb/s 的目标未达�
 阶段存在重叠，不能相加。后续仍须减少实际页物化、复制及回收成本；只重排线程
 或减少布局查询没有覆盖主要差距。未增加同步、调整线程数、扩大缓存或启用大页。
 
+## 参考记录的基础页差异
+
+进一步核对参考仓的[输出注册组件诊断](https://github.com/ji-huazhong/tq_rust/blob/60456fe1f70206ab1e8e6d1e724c983f3da035fc/docs/results/cluster-a-get-registration-20261204/README.md)
+及其[结构化数据](https://github.com/ji-huazhong/tq_rust/blob/60456fe1f70206ab1e8e6d1e724c983f3da035fc/docs/results/cluster-a-get-registration-20261204/summary.json)，
+两端 `measurement.page_bytes` 都是 65,536。本次实际向量复制记录的基础页为
+4,096 字节；应将该差异加入可比性核对，而不是只比较相同的 payload 字节数。
+
+| 证据 | 基础页 | 完整输出覆盖页数 |
+| --- | ---: | ---: |
+| 参考仓输出注册组件诊断，两端 | 64 KiB | 122,895 |
+| 本次完整 GET 目标范围，各轮 | 4 KiB | 1,966,095 |
+
+相同约 8 GB 输出在两种基础页下，覆盖页数约差 16 倍。这与当前每页分配、清零、
+记账、页表安装和回收成本较高的观测一致，但不能据此推导时间也差 16 倍，或将
+全部吞吐差距归因于页大小。页覆盖数量也不等于 minor fault 次数或硬件 MR 数量。
+
+参考仓公布普通 Medium 远端 PUT / GET 242.20 / 231.78 Gb/s 的
+[六负载复测](https://github.com/ji-huazhong/tq_rust/blob/e8eab9a5e41caa54c42722167649599846775425/docs/results/cluster-a-general64-retest-six-workloads-20261206/README.md)
+与上述组件诊断是不同任务；其性能汇总没有独立的基础页字段，不能用邻近诊断
+替它完成页大小核验。该复测还使用本地/远端各半、32 个 copy worker、ready 连接
+和三轮均值，不能直接作为当前固定条件的因果对照。
+
+本次只补充证据和记录约束，没有新增 E2E 结果，也没有修改基础页、THP、分配器、
+连接模式或计时边界。连接预初始化可将建连移到 `tq.init()`，但不会消除这些逐轮
+页处理成本；其首请求收益仍需独立测量，不能代替当前 lazy 条件下的验收。
+
 ## 验证
 
 两端实际 Linux/UCX 构建、Rust 门禁、Python 后端回归和采集器合约通过。
