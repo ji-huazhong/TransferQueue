@@ -12,6 +12,7 @@ use pyo3::{
     types::{PyBytes, PyCapsule},
 };
 use std::{
+    collections::BTreeMap,
     mem::ManuallyDrop,
     sync::{Arc, Mutex},
     time::Duration,
@@ -764,7 +765,7 @@ impl Client {
 #[pymethods]
 impl Client {
     #[new]
-    #[pyo3(signature = (backend, endpoints, concurrency=8, timeout=5.0, copy_concurrency=None, queue_capacity=None, cache_bytes=crate::protocol::MAX_BYTES))]
+    #[pyo3(signature = (backend, endpoints, concurrency=8, timeout=5.0, copy_concurrency=None, queue_capacity=None, cache_bytes=crate::protocol::MAX_BYTES, partition_routes=None))]
     fn new(
         backend: String,
         endpoints: Vec<String>,
@@ -773,6 +774,7 @@ impl Client {
         copy_concurrency: Option<usize>,
         queue_capacity: Option<usize>,
         cache_bytes: usize,
+        partition_routes: Option<BTreeMap<String, (usize, String)>>,
     ) -> PyResult<Self> {
         if !timeout.is_finite() || timeout <= 0.0 || timeout > 3600.0 {
             return Err(PyValueError::new_err(
@@ -790,6 +792,9 @@ impl Client {
                     queue_capacity.unwrap_or(concurrency),
                     cache_bytes,
                 )
+                .and_then(|client| {
+                    client.with_partition_routes(partition_routes.unwrap_or_default())
+                })
                 .map_err(PyValueError::new_err)?,
             ),
         })

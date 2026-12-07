@@ -47,6 +47,7 @@ pub struct Client {
     pid: u32,
     pub(crate) direct_rma: bool,
     pools: Vec<client::Client>,
+    partition_routes: BTreeMap<String, (usize, String)>,
     copies: Arc<crate::copy_executor::CopyExecutor>,
     send_buffers: Option<Arc<BufferPool>>,
     read_bytes: Option<std::num::NonZeroUsize>,
@@ -175,6 +176,7 @@ impl ReadLease {
             request.keys.clear();
             request.select_fields = None;
             request.read_lease = Some(token.clone());
+            self.client.resolve_partition(&mut request);
             let submitted = rmp_serde::to_vec_named(&request)
                 .map_err(|e| e.to_string())
                 .and_then(|header| self.client.pools[endpoint].submit(vec![Frame::Owned(header)]));
@@ -296,11 +298,34 @@ impl Client {
             pid: std::process::id(),
             direct_rma,
             pools,
+            partition_routes: BTreeMap::new(),
             copies: Arc::new(crate::copy_executor::CopyExecutor::new(copy_concurrency)?),
             send_buffers,
             read_bytes: direct_rma
                 .then(|| std::num::NonZeroUsize::new(receive_window_bytes).unwrap()),
         })
+    }
+
+    /// Local aliases preserve externally assigned partitions, including equal
+    /// names on different peers. Only the real partition goes on the wire.
+    pub(crate) fn with_partition_routes(
+        mut self,
+        routes: BTreeMap<String, (usize, String)>,
+    ) -> Result<Self> {
+        if routes
+            .values()
+            .any(|(endpoint, _)| *endpoint >= self.pools.len())
+        {
+            return Err("partition route has an invalid endpoint".into());
+        }
+        self.partition_routes = routes;
+        Ok(self)
+    }
+
+    fn resolve_partition(&self, request: &mut Request) {
+        if let Some((_, partition)) = self.partition_routes.get(&request.partition) {
+            request.partition.clone_from(partition);
+        }
     }
 
     pub fn check_process(&self) -> Result<()> {
@@ -379,7 +404,7 @@ impl Client {
         self.check_process()?;
         let _routing = crate::trace::Span::new("routing.call", 0);
         let prepare = crate::trace::Span::new("routing.prepare", 0);
-        if self.pools.len() == 1 {
+        if self.pools.len() == 1 && self.partition_routes.is_empty() {
             let mut packet: Packet = self.pools[0].copy_packet(packet);
             let mut context = crate::trace::namespaced_context();
             context.0[4] = crate::trace::id();
@@ -398,7 +423,7 @@ impl Client {
         };
         profile.record("routing_prepare");
         prepare.finish(0);
-        let packets = split_groups(&request, &packet[1..], groups, &self.pools);
+        let packets = split_groups(&request, &packet[1..], groups, self);
         self.dispatch(&request, packets, profile)
     }
 
@@ -435,7 +460,7 @@ impl Client {
         )?;
         let _snapshot =
             crate::trace::Span::new("routing.snapshot", lengths.iter().map(|n| *n as u64).sum());
-        if self.pools.len() == 1 {
+        if self.pools.len() == 1 && self.partition_routes.is_empty() {
             let flattened;
             let plans = if self.send_buffers.is_some() {
                 flattened = vec![CopyPlan::new(
@@ -493,6 +518,7 @@ impl Client {
             let _context = crate::trace::enter(context);
             let mut span = crate::trace::Span::new("routing.split", 0);
             let (mut part, mut selected) = split_plan(request, payload, &positions)?;
+            self.resolve_partition(&mut part);
             // GET groups fields in name order. Use that same physical order in
             // shared PUT slabs, so neighboring fields need one exact source
             // registration. Move plans, never payload bytes; callbacks retain
@@ -604,15 +630,7 @@ impl Client {
             payload.len() + 1,
             std::iter::once(header.len()).chain(lengths),
         )?;
-        let mut groups = vec![vec![]; self.pools.len()];
-        for (row, endpoint) in self.placements(&request.keys).into_iter().enumerate() {
-            groups[endpoint].push(row);
-        }
-        let groups = groups
-            .into_iter()
-            .enumerate()
-            .filter(|(_, rows)| !rows.is_empty())
-            .collect();
+        let groups = self.read_groups(request);
         if let Some(validating) = validating {
             validating.finish(0);
         }
@@ -656,7 +674,10 @@ impl Client {
             }
             Prepared::Reply(reply) => Ok(PendingRequest(Pending::Reply(reply))),
             Prepared::Routed(request, packets) => {
-                let calls = self.submit_shards(packets.into_iter().map(Ok), profile)?;
+                let mut calls = self.submit_shards(packets.into_iter().map(Ok), profile)?;
+                if self.partition_routes.contains_key(&request.partition) {
+                    return Ok(PendingRequest(Pending::Single(calls.pop().unwrap().1)));
+                }
                 Ok(PendingRequest(Pending::Routed(request, calls)))
             }
         }
@@ -723,16 +744,15 @@ impl Client {
         } else if !lengths.is_empty() {
             return Err("unexpected payload".into());
         }
-        let mut groups = vec![vec![]; self.pools.len()];
-        for (row, shard) in self.placements(&request.keys).into_iter().enumerate() {
-            groups[shard].push(row);
-        }
-        let broadcast = matches!(request.op.as_str(), "list" | "ping" | "stats");
-        let groups = groups
-            .into_iter()
-            .enumerate()
-            .filter(|(_, positions)| broadcast || !positions.is_empty())
-            .collect();
+        let groups = if matches!(request.op.as_str(), "list" | "ping" | "stats")
+            && !self.partition_routes.contains_key(&request.partition)
+        {
+            (0..self.pools.len())
+                .map(|endpoint| (endpoint, vec![]))
+                .collect()
+        } else {
+            self.read_groups(&request)
+        };
         Ok(Plan::Routed(request, groups))
     }
 
@@ -742,6 +762,10 @@ impl Client {
         packets: impl Iterator<Item = Result<ShardRequest>>,
         profile: &mut RequestProfile,
     ) -> Result<Packet> {
+        if self.partition_routes.contains_key(&request.partition) {
+            let mut calls = self.submit_shards(packets, profile)?;
+            return PendingRequest(Pending::Single(calls.pop().unwrap().1)).wait(profile);
+        }
         let replies = self.dispatch_replies(packets, profile)?;
         gather_replies(request, replies, profile)
     }
@@ -854,6 +878,7 @@ impl Client {
             groups.into_iter().zip(grants).zip(snapshot_rows)
         {
             let (mut part, _) = split_plan(request, &[], &positions)?;
+            self.resolve_partition(&mut part);
             part.read_rows = rows;
             if let Some(lease) = lease {
                 part.read_lease = Some(
@@ -917,6 +942,9 @@ impl Client {
     }
 
     fn read_groups(&self, request: &Request) -> Vec<(usize, Vec<usize>)> {
+        if let Some((endpoint, _)) = self.partition_routes.get(&request.partition) {
+            return vec![(*endpoint, (0..request.keys.len()).collect())];
+        }
         let mut groups = vec![vec![]; self.pools.len()];
         for (row, shard) in self.placements(&request.keys).into_iter().enumerate() {
             groups[shard].push(row);
@@ -931,7 +959,7 @@ impl Client {
     fn read_replies(&self, request: &Request) -> Result<Vec<Reply>> {
         self.check_process()?;
         self.dispatch_replies(
-            split_groups(request, &[], self.read_groups(request), &self.pools),
+            split_groups(request, &[], self.read_groups(request), self),
             &mut RequestProfile::new(false),
         )
     }
@@ -946,7 +974,7 @@ impl Client {
         }
         let mut begin = request.clone();
         begin.op = "get_rma_begin".into();
-        let packets = split_groups(&begin, &[], self.read_groups(&begin), &self.pools)
+        let packets = split_groups(&begin, &[], self.read_groups(&begin), self)
             .collect::<Result<Vec<_>>>()?;
         let mut lease = ReadLease {
             client: Arc::clone(self),
@@ -1039,7 +1067,7 @@ fn split_groups<'a>(
     request: &'a Request,
     payload: &'a [&[u8]],
     groups: Vec<(usize, Vec<usize>)>,
-    pools: &'a [client::Client],
+    client: &'a Client,
 ) -> impl Iterator<Item = Result<ShardRequest>> + 'a {
     groups.into_iter().map(|(endpoint, positions)| {
         let mut context = crate::trace::namespaced_context();
@@ -1047,7 +1075,7 @@ fn split_groups<'a>(
         context.0[5] = endpoint as u64;
         let _context = crate::trace::enter(context);
         let mut span = crate::trace::Span::new("routing.split", 0);
-        let mut packet = split(request, payload, &positions, &pools[endpoint])?;
+        let mut packet = split(request, payload, &positions, client, endpoint)?;
         crate::trace::annotate(&mut packet[0], context);
         span.set_bytes(packet.iter().skip(1).map(|b| b.len() as u64).sum());
         span.finish(0);
@@ -1064,17 +1092,19 @@ fn split(
     request: &Request,
     payload: &[&[u8]],
     positions: &[usize],
-    pool: &client::Client,
+    client: &Client,
+    endpoint: usize,
 ) -> Result<Packet> {
     let payload = payload
         .iter()
         .map(|bytes| CopyPlan::new(vec![*bytes]))
         .collect::<Result<Vec<_>>>()?;
-    let (part, plans) = split_plan(request, &payload, positions)?;
+    let (mut part, plans) = split_plan(request, &payload, positions)?;
+    client.resolve_partition(&mut part);
     let mut data = Vec::with_capacity(plans.len() + 1);
     data.push(rmp_serde::to_vec_named(&part).map_err(|e| e.to_string())?);
     for plan in plans {
-        let mut bytes = pool.payload_buffer(plan.len());
+        let mut bytes = client.pools[endpoint].payload_buffer(plan.len());
         // The non-snapshot entry preserves its existing lazy, sequential submit
         // behavior. Both entries share the same row/schema planning.
         for piece in plan.pieces() {

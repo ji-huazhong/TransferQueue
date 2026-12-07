@@ -446,6 +446,7 @@ class Client:
         copy_concurrency=None,
         cache_bytes=None,
         connection_mode="lazy",
+        _partition_routes=None,
     ):
         started = perf_counter()
         if connection_mode not in ("lazy", "ready"):
@@ -501,6 +502,7 @@ class Client:
             copy_concurrency,
             concurrency,
             cache_bytes,
+            _partition_routes,
         )
         prepared = self._native.prepare_connections() if connection_mode == "ready" else 0
         self._startup_metrics = {
