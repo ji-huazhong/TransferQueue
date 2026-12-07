@@ -112,15 +112,7 @@ fn copy_cold_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)
         while !remaining.is_empty() {
             let source = plan.first_piece(offset, remaining.len());
             let (target, rest) = remaining.split_at_mut(source.len());
-            #[cfg(any(feature = "ucx", test))]
-            let filled = plan
-                .page_fill
-                .is_some_and(|pages| pages.try_copy(source, target));
-            #[cfg(not(any(feature = "ucx", test)))]
-            let filled = false;
-            if !filled {
-                parts.push((source, target));
-            }
+            parts.push((source, target));
             if parts.len() == limit {
                 copy_cold_scatter(&mut parts);
                 parts.clear();
@@ -163,8 +155,6 @@ pub struct CopyPlan<'a> {
     offsets: Vec<usize>,
     context: trace::Context,
     cold_output: bool,
-    #[cfg(any(feature = "ucx", test))]
-    page_fill: Option<&'a page_copy::PageFill>,
     #[cfg(all(test, target_arch = "aarch64"))]
     pub(crate) kernel: kernels::Kernel,
 }
@@ -186,8 +176,6 @@ impl<'a> CopyPlan<'a> {
             offsets,
             context: trace::context(),
             cold_output: false,
-            #[cfg(any(feature = "ucx", test))]
-            page_fill: None,
             #[cfg(all(test, target_arch = "aarch64"))]
             kernel: kernels::Kernel::Standard,
         })
@@ -363,11 +351,10 @@ impl CopyExecutor {
     /// Only slice metadata is allocated; all nested work finishes before the
     /// caller may release its receive-window lease.
     #[cfg(any(feature = "ucx", test))]
-    pub(crate) fn scatter(
+    pub fn scatter(
         &self,
         source: &[u8],
         destinations: Vec<&mut [MaybeUninit<u8>]>,
-        pages: Option<&page_copy::PageFill>,
         stage: &'static str,
     ) -> Result<()> {
         let total = destinations
@@ -379,7 +366,6 @@ impl CopyExecutor {
         }
         let mut plan = CopyPlan::new(vec![source])?;
         plan.cold_output = true;
-        plan.page_fill = pages;
         let mut offset = 0;
         let ranges = destinations
             .into_iter()
@@ -676,7 +662,7 @@ mod tests {
                     .map(|(bytes, &length)| &mut bytes[1..1 + length])
                     .collect();
                 copies
-                    .scatter(&source, targets, None, "test.cold_scatter")
+                    .scatter(&source, targets, "test.cold_scatter")
                     .unwrap();
                 let mut offset = 0;
                 for (bytes, &length) in outputs.iter().zip(&lengths) {
@@ -829,7 +815,7 @@ mod tests {
                         // empty row, with reverse physical destination order.
                         let (left, right) = output.split_at_mut(129);
                         executor
-                            .scatter(&source, vec![right, &mut [], left], None, "test.scatter")
+                            .scatter(&source, vec![right, &mut [], left], "test.scatter")
                             .unwrap();
                     });
                 })
@@ -841,7 +827,7 @@ mod tests {
             assert_eq!(&actual[129..], &source[..880]);
             assert_eq!(&actual[..129], &source[880..]);
             executor
-                .scatter(&[], vec![&mut []], None, "test.scatter")
+                .scatter(&[], vec![&mut []], "test.scatter")
                 .unwrap();
         }
     }
@@ -853,7 +839,7 @@ mod tests {
             let mut canary = [MaybeUninit::new(71); 63];
             assert!(
                 executor
-                    .scatter(source, vec![&mut canary], None, "test.scatter")
+                    .scatter(source, vec![&mut canary], "test.scatter")
                     .is_err()
             );
             // SAFETY: initialized canary; rejection must leave it untouched.

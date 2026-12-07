@@ -5,7 +5,7 @@
 //! Request-scoped source exports and direct writes into owned final columns.
 use super::*;
 use crate::{
-    copy_executor::{CopyExecutor, page_copy::PageFill},
+    copy_executor::CopyExecutor,
     output::{OutputAllocation, ReadError, WriteGrant},
     protocol::{Request, Response},
     server::PreparedReply,
@@ -591,7 +591,6 @@ impl PeerRead {
         engine: &mut ReadEngine,
         copying: &mut CopyCompletions,
         copies: &'scope CopyExecutor,
-        pages: &'scope PageFill,
         scope: &rayon::Scope<'scope>,
     ) -> Result<()> {
         // Return completed windows before preparing or admitting replacement work.
@@ -633,7 +632,7 @@ impl PeerRead {
                             if let Some(gate) = &gate {
                                 gate.wait()?;
                             }
-                            copies.scatter(source, destinations, Some(pages), "output.copy_worker")
+                            copies.scatter(source, destinations, "output.copy_worker")
                         }))
                         .unwrap_or_else(|_| Err("RMA output copy panicked".into()));
                         #[cfg(test)]
@@ -799,38 +798,17 @@ pub(super) fn call_group(
     for credit in requests.iter().filter_map(|r| r.read_bytes) {
         budget.bytes = budget.bytes.min(credit.get());
     }
-    let mut allocations: Vec<(OutputAllocation, usize)> = vec![];
+    let mut allocations: Vec<OutputAllocation> = vec![];
     let mut queued: Vec<VecDeque<_>> = (0..peers.len()).map(|_| VecDeque::new()).collect();
     for request in requests {
         for allocation in request.grant.registration_allocations()? {
-            let bytes = request.grant.granted_bytes(&allocation);
-            if let Some((_, covered)) = allocations
-                .iter_mut()
-                .find(|(a, _)| a.same_allocation(&allocation))
-            {
-                *covered = covered
-                    .checked_add(bytes)
-                    .ok_or("output coverage overflow".to_string())?;
-                if *covered > allocation.len() {
-                    return Err("overlapping output grants".to_string().into());
-                }
-            } else {
-                allocations.push((allocation, bytes));
+            if !allocations.iter().any(|a| a.same_allocation(&allocation)) {
+                allocations.push(allocation);
             }
         }
         queued[request.endpoint].push_back(request);
     }
-    let whole_columns: Vec<_> = allocations
-        .iter()
-        .filter(|(a, covered)| a.len() == *covered)
-        .map(|(a, _)| (a.address() as usize, a.len()))
-        .collect();
-    let mut targets = Targets::new(
-        &peers[0].channel,
-        allocations.into_iter().map(|(a, _)| a).collect(),
-        budget.bytes,
-        buffers,
-    )?;
+    let mut targets = Targets::new(&peers[0].channel, allocations, budget.bytes, buffers)?;
     let metadata = control_receive::MetadataBudget::new();
     let receiving = queued
         .iter_mut()
@@ -846,15 +824,6 @@ pub(super) fn call_group(
     // Remote preparation overlaps registration of the first usable target.
     targets.map()?;
     let targets = Rc::new(targets);
-    // SAFETY: disjoint grants cover each selected column completely. In the
-    // staged path only scoped copies write them; this guard drops before targets.
-    let pages = unsafe {
-        PageFill::new(if targets.windows.is_empty() {
-            &[]
-        } else {
-            &whole_columns
-        })
-    };
     // These leases outlive the scope on success, failure and unwind. Copies
     // may still borrow an earlier request's scratch slot and output grant.
     let mut active = vec![];
@@ -877,7 +846,6 @@ pub(super) fn call_group(
             &mut completed,
             &mut copying,
             copies,
-            &pages,
             scope,
         )?;
         copying.poll()?;
@@ -886,7 +854,6 @@ pub(super) fn call_group(
         }
         Ok(())
     })??;
-    drop(pages);
     let mut outputs = vec![];
     for peer in completed {
         let ReadLease {
@@ -967,7 +934,6 @@ fn read_requests<'scope>(
     completed: &mut Vec<PeerRead>,
     copying: &mut CopyCompletions,
     copies: &'scope CopyExecutor,
-    pages: &'scope PageFill,
     scope: &rayon::Scope<'scope>,
 ) -> std::result::Result<(), ReadError> {
     let count = receiving.iter().filter(|peer| peer.is_some()).count();
@@ -995,7 +961,7 @@ fn read_requests<'scope>(
             // Return every completed slot before refilling in rotating order;
             // a large peer must not monopolize both shared receive windows.
             for peer in active.iter_mut() {
-                peer.finish_ready(&mut engine, copying, copies, pages, scope)?;
+                peer.finish_ready(&mut engine, copying, copies, scope)?;
             }
             for offset in 0..active.len() {
                 let index = (first_peer + offset) % active.len();

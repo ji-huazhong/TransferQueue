@@ -72,7 +72,7 @@ fn copy_windows(
                 ranges.reverse();
             }
             if executor
-                .scatter(&source[..size], ranges, None, "probe.copy")
+                .scatter(&source[..size], ranges, "probe.copy")
                 .is_err()
             {
                 return false;
@@ -101,7 +101,7 @@ fn copy_windows(
                 scope.spawn(move |_| {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         executor
-                            .scatter(&source[..size], ranges, None, "probe.copy")
+                            .scatter(&source[..size], ranges, "probe.copy")
                             .is_ok()
                     }));
                     let _ = done.send(result.unwrap_or(false));
