@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! A client-owned CPU pool. Scoped work completes before borrowed input returns.
+#[cfg(any(feature = "ucx", test))]
+#[path = "page_copy.rs"]
+pub(crate) mod page_copy;
+
 use crate::{Result, copy_observation, trace};
 use rayon::{ThreadPool, prelude::*};
 use std::{

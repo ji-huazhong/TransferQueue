@@ -66,6 +66,9 @@ impl CachedWindow {
         let mut bytes: Vec<u8> = Vec::new();
         bytes.try_reserve_exact(total).map_err(|e| e.to_string())?;
         allocation.finish(0);
+        let mut output = crate::copy_executor::page_copy::ColdOutput::new(
+            &mut bytes.spare_capacity_mut()[..total],
+        );
         let mut offset = 0;
         let deadline = Instant::now()
             .checked_add(timeout)
@@ -122,13 +125,12 @@ impl CachedWindow {
                     // SAFETY: this slot's receive drained; the pending receive
                     // owns a different slot. The output remains private until both drain.
                     unsafe {
-                        crate::copy_executor::copy_cold(
+                        output.copy(
+                            offset + copied,
                             std::slice::from_raw_parts(
                                 buffer.data.cast::<u8>().add(copied),
                                 amount,
                             ),
-                            &mut bytes.spare_capacity_mut()
-                                [offset + copied..offset + copied + amount],
                         );
                     }
                     copied += amount;
@@ -148,6 +150,7 @@ impl CachedWindow {
                 pending = Some(post(index + 1)?);
             }
         }
+        drop(output);
         // No payload bytes become readable after a short/failed receive.
         unsafe { bytes.set_len(total) };
         Ok((header, Arc::new(bytes)))
