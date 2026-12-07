@@ -822,6 +822,7 @@ impl Client {
         lease: Option<&ReadLease>,
     ) -> std::result::Result<PreparedRead, crate::output::ReadError> {
         self.check_process()?;
+        grant.reclaim_with(&self.copies);
         let mut request = request.clone();
         if let Some(lease) = lease {
             if lease.released.load(Ordering::Acquire) {
@@ -903,6 +904,7 @@ impl Client {
         grant: crate::output::WriteGrant,
     ) -> std::result::Result<PreparedRead, crate::output::ReadError> {
         self.check_process()?;
+        grant.reclaim_with(&self.copies);
         let count = parts.iter().map(|(_, rows)| rows.len()).sum();
         let mut keys = vec![String::new(); count];
         let mut sources = vec![vec![]; self.pools.len()];

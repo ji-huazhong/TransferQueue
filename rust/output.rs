@@ -469,6 +469,14 @@ impl PreparedOutput {
 }
 
 impl WriteGrant {
+    pub(crate) fn reclaim_with(&self, copies: &Arc<CopyExecutor>) {
+        for &column in &self.columns {
+            // SAFETY: this live grant excludes publication and retains each
+            // column. Reclamation runs only after the last owner disappears.
+            unsafe { self.chunk.output.columns[column].retain() }.reclaim_with(copies);
+        }
+    }
+
     /// Partition request positions by actual bytes in this grant's columns.
     /// An oversized row stays whole; the transport retains its uncached path.
     pub(crate) fn row_windows(
