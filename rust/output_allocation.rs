@@ -33,36 +33,6 @@ unsafe impl Send for Allocation {}
 unsafe impl Sync for Allocation {}
 
 impl Allocation {
-    pub(crate) fn column(length: usize, pool: Option<&Arc<BufferPool>>) -> Result<Arc<Self>> {
-        let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap_or(1);
-        if !page.is_power_of_two()
-            || length < page
-            || pool.is_some_and(|pool| length <= pool.max_bytes)
-        {
-            return Self::new(length, pool);
-        }
-        let capacity = length.checked_add(page - 1).ok_or("output size overflow")?;
-        let mut allocation = Self::new(capacity, None)?;
-        let column = Arc::get_mut(&mut allocation).unwrap();
-        let offset = column.pointer.as_ptr().align_offset(page);
-        // Align uncached columns so page-sized row writes do not share a
-        // boundary page. Padding covers the offset; no grant exists yet.
-        // Keep the original Vec for its matching deallocation.
-        column.pointer = unsafe { NonNull::new_unchecked(column.pointer.as_ptr().add(offset)) };
-        column.length = length;
-        if trace::enabled() {
-            trace::record(
-                "output.column_alignment",
-                trace::now(),
-                0,
-                length as u64,
-                0,
-                [page as u64, offset as u64, (capacity - length) as u64, 0],
-            );
-        }
-        Ok(allocation)
-    }
-
     pub(crate) fn new(length: usize, pool: Option<&Arc<BufferPool>>) -> Result<Arc<Self>> {
         let mut bytes = pool.map_or_else(Vec::new, |pool| pool.take(length));
         bytes
@@ -189,36 +159,6 @@ impl PartialEq<Vec<u8>> for OutputColumn {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn aligned_columns_preserve_logical_bytes_and_original_allocation_owner() {
-        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-        let pool = Arc::new(BufferPool::new("test.pool", page));
-        for length in [page + 1, 3 * page, 3 * page + 17] {
-            let allocation = Allocation::column(length, Some(&pool)).unwrap();
-            assert_eq!(allocation.address() as usize % page, 0);
-            assert_eq!(allocation.len(), length);
-            assert!(allocation.pool.is_none());
-            let storage = unsafe { &*allocation.bytes.get() };
-            let offset = allocation.address() as usize - storage.as_ptr() as usize;
-            assert!(offset < page && offset + length <= storage.len());
-            unsafe { allocation.address().write_bytes(71, length) };
-            let retained = Arc::clone(&allocation);
-            let weak = Arc::downgrade(&retained);
-            let output = unsafe { OutputColumn::initialized(allocation) };
-            assert_eq!(output.len(), length);
-            assert!(output.iter().all(|&byte| byte == 71));
-            drop(output);
-            assert!(weak.upgrade().is_some());
-            drop(retained);
-            assert!(weak.upgrade().is_none());
-        }
-        let cached = Allocation::column(page, Some(&pool)).unwrap();
-        let address = cached.address();
-        drop(cached);
-        let reused = pool.take(page);
-        assert_eq!(reused.as_ptr(), address);
-    }
 
     #[test]
     fn receive_storage_is_reused_only_after_the_last_owner_releases_it() {
