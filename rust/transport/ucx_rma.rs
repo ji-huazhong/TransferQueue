@@ -427,48 +427,66 @@ struct Targets {
 }
 
 impl Targets {
-    fn new(
-        channel: &Arc<Channel>,
-        allocations: Vec<OutputAllocation>,
-        bytes: usize,
-        buffers: Option<&Arc<BufferPool>>,
-    ) -> Result<Self> {
-        let total = allocations
-            .iter()
-            .try_fold(0usize, |n, a| n.checked_add(a.len()))
-            .ok_or("output byte overflow")?;
-        let staged = total > bytes;
+    fn new(channel: &Arc<Channel>, allocations: Vec<OutputAllocation>) -> Self {
         let columns = allocations
             .into_iter()
             .map(|a| Target::retain(channel, a))
             .collect();
-        let mut windows = vec![];
-        if staged {
-            // All windows together consume at most this group's held Read credit.
-            // Return them to the existing cache only after all DMA, copies and
-            // registrations drain. Final user outputs never alias these windows.
-            for length in [bytes / 2, bytes - bytes / 2]
-                .into_iter()
-                .filter(|&n| n > 0)
-            {
-                windows.push(Target::retain(
-                    channel,
-                    OutputAllocation::scratch(length, buffers)?,
-                ));
-            }
+        Self {
+            columns,
+            windows: vec![],
         }
-        Ok(Self { columns, windows })
     }
 
-    fn map(&mut self) -> Result<()> {
-        let active = if self.windows.is_empty() {
-            &mut self.columns
-        } else {
-            // The first slot overlaps remote source preparation. Remaining
-            // slots register on demand after already-admitted Reads are posted.
-            &mut self.windows[..1]
-        };
-        active.iter().try_for_each(Target::map)
+    fn map(&mut self, bytes: usize, buffers: Option<&Arc<BufferPool>>) -> Result<()> {
+        // Output ownership and in-flight Read credit have separate lifetimes.
+        // Map the existing final columns; no additional payload allocation.
+        let direct = self
+            .columns
+            .iter()
+            .enumerate()
+            .try_for_each(|(_index, target)| {
+                #[cfg(test)]
+                group_tests::before_output_map(_index)?;
+                target.map()
+            });
+        if direct.is_ok() {
+            return Ok(());
+        }
+        // No DMA has started. Release partial mappings before falling back to
+        // the existing bounded windows when final-output registration fails.
+        for target in &mut self.columns {
+            target.unmap()?;
+        }
+        trace::record(
+            "ucx.rma.output_fallback",
+            trace::now(),
+            0,
+            bytes as u64,
+            1,
+            [0; 4],
+        );
+        let channel = &self
+            .columns
+            .first()
+            .ok_or("missing output allocation")?
+            .channel;
+        for length in [bytes / 2, bytes - bytes / 2]
+            .into_iter()
+            .filter(|&n| n > 0)
+        {
+            self.windows.push(Target::retain(
+                channel,
+                OutputAllocation::scratch(length, buffers)?,
+            ));
+        }
+        // Register the second slot only after the first native Read is posted.
+        self.windows[0].map().map_err(|error| {
+            format!(
+                "output registration failed: {}; fallback: {error}",
+                direct.unwrap_err()
+            )
+        })
     }
 
     fn unmap(&mut self) -> Result<()> {
@@ -808,7 +826,7 @@ pub(super) fn call_group(
         }
         queued[request.endpoint].push_back(request);
     }
-    let mut targets = Targets::new(&peers[0].channel, allocations, budget.bytes, buffers)?;
+    let mut targets = Targets::new(&peers[0].channel, allocations);
     let metadata = control_receive::MetadataBudget::new();
     let receiving = queued
         .iter_mut()
@@ -822,7 +840,7 @@ pub(super) fn call_group(
         })
         .collect::<Result<Vec<_>>>()?;
     // Remote preparation overlaps registration of the first usable target.
-    targets.map()?;
+    targets.map(budget.bytes, buffers)?;
     let targets = Rc::new(targets);
     // These leases outlive the scope on success, failure and unwind. Copies
     // may still borrow an earlier request's scratch slot and output grant.
