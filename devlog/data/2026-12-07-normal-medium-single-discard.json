@@ -1,0 +1,578 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "scope": "Frozen lazy benchmark with first round, complete output destruction, native profiling and existing budgets included.",
+  "comparison_scope": "Separate allocation; no same-node causal speedup claim.",
+  "source": "c51d863271905f704ebc57a81517f8866ce44fec",
+  "diagnostic": true,
+  "performance_target_met": false,
+  "run_completed_successfully": true,
+  "candidate_retained": false,
+  "decision": "Restore parallel page reclamation. Single-call reclamation lowered aggregate CPU but did not demonstrate a full GET wall-time benefit; portability across observed kernel builds remains unproven.",
+  "kernel_build_matches_previous_candidate": false,
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 1.6887631569989026,
+      "get_seconds": 1.7245660859625787,
+      "put_gbps": 38.14893117072063,
+      "get_gbps": 37.35693863192318,
+      "e2e_gbps": 37.7487812362946
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.660488503985107,
+      "get_seconds": 0.8896430559689179,
+      "put_gbps": 97.54069760683174,
+      "get_gbps": 72.41613252388589,
+      "e2e_gbps": 83.12134415469968
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.6961677899817005,
+      "get_seconds": 0.9522639290662482,
+      "put_gbps": 92.54164063191357,
+      "get_gbps": 67.6540478679814,
+      "e2e_gbps": 78.16460784582372
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.683190634008497,
+      "get_seconds": 0.9827695980202407,
+      "put_gbps": 94.29946230673697,
+      "get_gbps": 65.55403175859449,
+      "e2e_gbps": 77.34219365074098
+    }
+  ],
+  "average": {
+    "put_seconds": 0.9321525212435517,
+    "get_seconds": 1.1373106672544964,
+    "put_gbps": 80.63268292905073,
+    "get_gbps": 60.74528769559624,
+    "e2e_gbps": 69.09423172188974
+  },
+  "verification": {
+    "source": "c51d863271905f704ebc57a81517f8866ce44fec",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "ordinary_medium_rounds": 4
+  },
+  "get_stages": [
+    {
+      "round": 1,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.7053889039671049,
+          "cpu_seconds": 0.004330154,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 3368,
+          "union_seconds": 0.39265204570256174,
+          "cpu_seconds": 2.824556148,
+          "bytes": 8039444480
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.00013086874969303608,
+          "cpu_seconds": 0.000116246,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.001552951755002141,
+          "cpu_seconds": 0.000859965,
+          "bytes": 8053002240
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.38392232602927834,
+          "cpu_seconds": 0.38209519,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 3230,
+          "union_seconds": 0.3932357670273632,
+          "cpu_seconds": 2.840350588,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.3813275578431785,
+          "cpu_seconds": 0.37951697,
+          "bytes": 8053002240
+        },
+        "output.discard_worker": {
+          "count": 15,
+          "union_seconds": 0.38127445871941745,
+          "cpu_seconds": 0.379456392,
+          "bytes": 8053002240
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.15980238001793623,
+          "cpu_seconds": 0.498764659,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.3446954604005441,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        }
+      }
+    },
+    {
+      "round": 2,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.0028102609794586897,
+          "cpu_seconds": 0.003657023,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 2735,
+          "union_seconds": 0.40015026810579,
+          "cpu_seconds": 2.809436897,
+          "bytes": 8042045440
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.002888570073992014,
+          "cpu_seconds": 0.000283066,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.006493495195172727,
+          "cpu_seconds": 0.001104026,
+          "bytes": 8053002240
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.40904682490509003,
+          "cpu_seconds": 0.407328606,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2517,
+          "union_seconds": 0.40039021091070026,
+          "cpu_seconds": 2.824037161,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.40644940617494285,
+          "cpu_seconds": 0.404748857,
+          "bytes": 8053002240
+        },
+        "output.discard_worker": {
+          "count": 15,
+          "union_seconds": 0.40639638190623373,
+          "cpu_seconds": 0.404689721,
+          "bytes": 8053002240
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.00010800000745803118,
+          "cpu_seconds": 7.2907e-05,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.2704180362634361,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        }
+      }
+    },
+    {
+      "round": 3,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.0029275909764692187,
+          "cpu_seconds": 0.003568401,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 2983,
+          "union_seconds": 0.41519776452332735,
+          "cpu_seconds": 2.878563229,
+          "bytes": 8041005056
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.002619305858388543,
+          "cpu_seconds": 0.00027328,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.003012799075804651,
+          "cpu_seconds": 0.001055613,
+          "bytes": 8053002240
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.47179402923211455,
+          "cpu_seconds": 0.47009749,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2808,
+          "union_seconds": 0.41555948299355805,
+          "cpu_seconds": 2.896342977,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.4688483600039035,
+          "cpu_seconds": 0.467168732,
+          "bytes": 8053002240
+        },
+        "output.discard_worker": {
+          "count": 15,
+          "union_seconds": 0.4687948387581855,
+          "cpu_seconds": 0.467109339,
+          "bytes": 8053002240
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.00011313904542475939,
+          "cpu_seconds": 7.0574e-05,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.2513591902097687,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        }
+      }
+    },
+    {
+      "round": 4,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.0026431879960000515,
+          "cpu_seconds": 0.003555787,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 2890,
+          "union_seconds": 0.4251553660724312,
+          "cpu_seconds": 2.904174781,
+          "bytes": 8041398272
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.002062966115772724,
+          "cpu_seconds": 0.000205319,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.004324554931372404,
+          "cpu_seconds": 0.001058682,
+          "bytes": 8053002240
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.5105478101177141,
+          "cpu_seconds": 0.508358728,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2690,
+          "union_seconds": 0.4253590542357415,
+          "cpu_seconds": 2.922119879,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.5074528947006911,
+          "cpu_seconds": 0.50528472,
+          "bytes": 8053002240
+        },
+        "output.discard_worker": {
+          "count": 15,
+          "union_seconds": 0.5073963672621176,
+          "cpu_seconds": 0.505221705,
+          "bytes": 8053002240
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 9.449734352529049e-05,
+          "cpu_seconds": 6.202e-05,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.19723046605940908,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        }
+      }
+    }
+  ],
+  "discard_kernel_analysis": {
+    "source": "c51d863271905f704ebc57a81517f8866ce44fec",
+    "scope": "Kernel CPU samples within synchronous GET MADV_DONTNEED worker spans. 5 ms CPU clock period; inclusive symbols overlap. This is not wall-time attribution or proof that every spinlock sample represents contention.",
+    "initialization_status": {
+      "0": 41
+    },
+    "lost_samples": 0,
+    "rounds": [
+      {
+        "round": 1,
+        "calls": 15,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.381327558,
+        "worker_union_seconds": 0.381274459,
+        "worker_sum_seconds": 0.381274459,
+        "worker_cpu_seconds": 0.379456392,
+        "samples_inside_discard": 76,
+        "leaf_symbols": {
+          "free_unref_page_list": 25,
+          "zap_pte_range": 17,
+          "_raw_spin_unlock_irqrestore": 15,
+          "page_remove_rmap": 12,
+          "__mod_memcg_lruvec_state": 2,
+          "free_pages_and_swap_cache": 2,
+          "uncharge_batch": 1,
+          "free_pcp_prepare": 1,
+          "unlock_page_memcg": 1
+        },
+        "inclusive_symbols": {
+          "do_syscall_64": 76,
+          "zap_pmd_range.isra.0": 76,
+          "entry_SYSCALL_64_after_hwframe": 76,
+          "zap_pte_range": 76,
+          "__x64_sys_madvise": 76,
+          "zap_page_range": 76,
+          "do_madvise.part.0": 76,
+          "unmap_page_range": 76,
+          "tlb_flush_mmu": 44,
+          "release_pages": 42,
+          "free_unref_page_list": 26,
+          "_raw_spin_unlock_irqrestore": 15,
+          "page_remove_rmap": 14,
+          "__mod_memcg_lruvec_state": 2,
+          "free_pages_and_swap_cache": 2,
+          "mem_cgroup_uncharge_list": 1,
+          "uncharge_batch": 1,
+          "free_pcp_prepare": 1,
+          "unlock_page_memcg": 1
+        },
+        "spinlock_callers": {}
+      },
+      {
+        "round": 2,
+        "calls": 15,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.406449406,
+        "worker_union_seconds": 0.406396382,
+        "worker_sum_seconds": 0.406396382,
+        "worker_cpu_seconds": 0.404689721,
+        "samples_inside_discard": 81,
+        "leaf_symbols": {
+          "free_unref_page_list": 33,
+          "zap_pte_range": 25,
+          "page_remove_rmap": 9,
+          "_raw_spin_unlock_irqrestore": 4,
+          "vm_normal_page": 1,
+          "uncharge_page.part.0": 1,
+          "lock_page_lruvec_irqsave": 1,
+          "free_pcp_prepare": 1,
+          "__mod_memcg_lruvec_state": 1,
+          "free_pages_and_swap_cache": 1,
+          "page_counter_uncharge": 1,
+          "__mod_memcg_state.part.0": 1,
+          "_raw_spin_lock_irqsave": 1,
+          "tr_del_hugepage": 1
+        },
+        "inclusive_symbols": {
+          "do_syscall_64": 81,
+          "entry_SYSCALL_64_after_hwframe": 81,
+          "__x64_sys_madvise": 81,
+          "zap_page_range": 81,
+          "do_madvise.part.0": 81,
+          "zap_pmd_range.isra.0": 78,
+          "zap_pte_range": 78,
+          "unmap_page_range": 78,
+          "release_pages": 43,
+          "tlb_flush_mmu": 41,
+          "free_unref_page_list": 34,
+          "page_remove_rmap": 11,
+          "_raw_spin_unlock_irqrestore": 4,
+          "mem_cgroup_uncharge_list": 3,
+          "tlb_finish_mmu": 3,
+          "uncharge_page.part.0": 2,
+          "lock_page_lruvec_irqsave": 2,
+          "__mod_memcg_lruvec_state": 2,
+          "vm_normal_page": 1,
+          "free_pcp_prepare": 1,
+          "free_pages_and_swap_cache": 1,
+          "page_counter_uncharge": 1,
+          "uncharge_batch": 1,
+          "__mod_memcg_state.part.0": 1,
+          "_raw_spin_lock_irqsave": 1,
+          "tr_del_hugepage": 1
+        },
+        "spinlock_callers": {
+          "lock_page_lruvec_irqsave -> release_pages -> tlb_flush_mmu -> zap_pte_range -> zap_pmd_range.isra.0": 1
+        }
+      },
+      {
+        "round": 3,
+        "calls": 15,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.46884836,
+        "worker_union_seconds": 0.468794839,
+        "worker_sum_seconds": 0.468794839,
+        "worker_cpu_seconds": 0.467109339,
+        "samples_inside_discard": 94,
+        "leaf_symbols": {
+          "free_unref_page_list": 32,
+          "zap_pte_range": 30,
+          "page_remove_rmap": 13,
+          "_raw_spin_unlock_irqrestore": 9,
+          "__mod_node_page_state": 2,
+          "uncharge_page.part.0": 2,
+          "__mod_lruvec_page_state": 2,
+          "_raw_spin_lock": 1,
+          "__mod_memcg_lruvec_state": 1,
+          "free_pcp_prepare": 1,
+          "is_transparent_hugepage": 1
+        },
+        "inclusive_symbols": {
+          "entry_SYSCALL_64_after_hwframe": 94,
+          "__x64_sys_madvise": 94,
+          "zap_page_range": 94,
+          "do_madvise.part.0": 94,
+          "do_syscall_64": 94,
+          "unmap_page_range": 90,
+          "zap_pmd_range.isra.0": 90,
+          "zap_pte_range": 90,
+          "release_pages": 45,
+          "tlb_flush_mmu": 41,
+          "free_unref_page_list": 33,
+          "page_remove_rmap": 18,
+          "_raw_spin_unlock_irqrestore": 9,
+          "tlb_finish_mmu": 4,
+          "mem_cgroup_uncharge_list": 3,
+          "uncharge_page.part.0": 3,
+          "__mod_lruvec_state": 2,
+          "__mod_node_page_state": 2,
+          "__mod_lruvec_page_state": 2,
+          "_raw_spin_lock": 1,
+          "__mod_memcg_lruvec_state": 1,
+          "free_pcp_prepare": 1,
+          "is_transparent_hugepage": 1,
+          "tr_del_hugepage": 1
+        },
+        "spinlock_callers": {
+          "zap_pte_range -> zap_pmd_range.isra.0 -> unmap_page_range -> zap_page_range -> do_madvise.part.0": 1
+        }
+      },
+      {
+        "round": 4,
+        "calls": 15,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.507452895,
+        "worker_union_seconds": 0.507396367,
+        "worker_sum_seconds": 0.507396367,
+        "worker_cpu_seconds": 0.505221705,
+        "samples_inside_discard": 101,
+        "leaf_symbols": {
+          "free_unref_page_list": 48,
+          "zap_pte_range": 29,
+          "_raw_spin_unlock_irqrestore": 8,
+          "page_remove_rmap": 7,
+          "free_pages_and_swap_cache": 4,
+          "free_pcp_prepare": 2,
+          "unlock_page_memcg": 1,
+          "__mod_memcg_state.part.0": 1,
+          "tr_del_hugepage": 1
+        },
+        "inclusive_symbols": {
+          "do_syscall_64": 101,
+          "entry_SYSCALL_64_after_hwframe": 101,
+          "__x64_sys_madvise": 101,
+          "zap_page_range": 101,
+          "do_madvise.part.0": 101,
+          "zap_pmd_range.isra.0": 97,
+          "zap_pte_range": 97,
+          "unmap_page_range": 97,
+          "release_pages": 59,
+          "tlb_flush_mmu": 59,
+          "free_unref_page_list": 50,
+          "_raw_spin_unlock_irqrestore": 8,
+          "page_remove_rmap": 8,
+          "tlb_finish_mmu": 4,
+          "free_pages_and_swap_cache": 4,
+          "free_pcp_prepare": 2,
+          "unlock_page_memcg": 1,
+          "__mod_memcg_lruvec_state": 1,
+          "__mod_memcg_state.part.0": 1,
+          "tr_del_hugepage": 1,
+          "mem_cgroup_uncharge_list": 1,
+          "uncharge_page.part.0": 1
+        },
+        "spinlock_callers": {}
+      }
+    ]
+  }
+}
