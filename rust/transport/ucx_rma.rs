@@ -13,6 +13,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    cell::Cell,
     collections::{BTreeMap, VecDeque},
     ops::Range,
     rc::Rc,
@@ -343,26 +344,28 @@ impl RemoteKey {
 struct Target {
     channel: Arc<Channel>,
     owner: Option<OutputAllocation>,
-    handle: Option<NonNull<c_void>>,
+    // Only the serialized owner initializes this handle; leases retain it
+    // through DMA and copies, even when another window initializes later.
+    handle: Cell<Option<NonNull<c_void>>>,
 }
 impl Target {
     fn retain(channel: &Arc<Channel>, owner: OutputAllocation) -> Self {
         Self {
             channel: Arc::clone(channel),
             owner: Some(owner),
-            handle: None,
+            handle: Cell::new(None),
         }
     }
 
     #[cfg(test)]
     fn new(channel: &Arc<Channel>, owner: OutputAllocation) -> Result<Self> {
-        let mut target = Self::retain(channel, owner);
+        let target = Self::retain(channel, owner);
         target.map()?;
         Ok(target)
     }
-    fn map(&mut self) -> Result<()> {
+    fn map(&self) -> Result<()> {
         let owner = self.owner.as_ref().unwrap();
-        if self.handle.is_some() || owner.len() == 0 {
+        if self.handle.get().is_some() || owner.len() == 0 {
             return Ok(());
         }
         #[cfg(test)]
@@ -377,7 +380,9 @@ impl Target {
                 &mut handle,
             )
         })?;
-        self.handle = Some(NonNull::new(handle).ok_or("empty output registration")?);
+        self.handle.set(Some(
+            NonNull::new(handle).ok_or("empty output registration")?,
+        ));
         span.finish(0);
         Ok(())
     }
@@ -452,9 +457,11 @@ impl Targets {
         let active = if self.windows.is_empty() {
             &mut self.columns
         } else {
-            &mut self.windows
+            // The first slot overlaps remote source preparation. Remaining
+            // slots register on demand after already-admitted Reads are posted.
+            &mut self.windows[..1]
         };
-        active.iter_mut().try_for_each(Target::map)
+        active.iter().try_for_each(Target::map)
     }
 
     fn unmap(&mut self) -> Result<()> {
@@ -687,6 +694,12 @@ impl PeerRead {
             let mut destinations = vec![];
             if let Some(slot) = slot {
                 let target = &self.lease.targets.windows[slot];
+                if target.handle.get().is_none() {
+                    engine.poll()?;
+                    #[cfg(test)]
+                    group_tests::before_lazy_map(engine.stats()?.submitted)?;
+                    target.map()?;
+                }
                 let mut offset = 0;
                 destinations = reads;
                 reads = Vec::with_capacity(destinations.len());
@@ -702,7 +715,7 @@ impl PeerRead {
                                 .add(offset)
                         }
                         .cast(),
-                        local: target.handle.unwrap().as_ptr(),
+                        local: target.handle.get().unwrap().as_ptr(),
                         ..*destination
                     };
                     offset += read.length;
@@ -797,7 +810,7 @@ pub(super) fn call_group(
     }
     let mut targets = Targets::new(&peers[0].channel, allocations, budget.bytes, buffers)?;
     let mut pending = send_wave(peers, &mut queued, buffers.map(Arc::as_ref))?;
-    // Remote preparation overlaps the group's only target registration pass.
+    // Remote preparation overlaps registration of the first usable target.
     targets.map()?;
     let targets = Rc::new(targets);
     // These leases outlive the scope on success, failure and unwind. Copies
@@ -805,7 +818,7 @@ pub(super) fn call_group(
     let mut active = vec![];
     let mut completed = vec![];
     let mut copying = CopyCompletions {
-        available: (0..targets.windows.len()).collect(),
+        available: (0..targets.windows.len()).rev().collect(),
         pending: vec![],
     };
     copies.scope(|scope| -> std::result::Result<(), ReadError> {

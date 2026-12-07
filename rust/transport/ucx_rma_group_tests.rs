@@ -17,6 +17,19 @@ thread_local! {
     static READ_ERROR: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
     static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
     static AFTER_WINDOWS: RefCell<Option<(usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
+    static LAZY_MAP: RefCell<Option<(bool, Vec<usize>)>> = const { RefCell::new(None) };
+}
+
+pub(super) fn before_lazy_map(submitted: usize) -> Result<()> {
+    LAZY_MAP.with(|slot| {
+        if let Some((fail, observed)) = slot.borrow_mut().as_mut() {
+            observed.push(submitted);
+            if *fail {
+                return Err("injected target registration failure".into());
+            }
+        }
+        Ok(())
+    })
 }
 
 pub(super) struct CopyGate {
@@ -103,6 +116,7 @@ impl Drop for ResetGate {
         READ_ERROR.with(|slot| slot.borrow_mut().take());
         COPYING.with(|slot| slot.borrow_mut().take());
         AFTER_WINDOWS.with(|slot| slot.borrow_mut().take());
+        LAZY_MAP.with(|slot| slot.borrow_mut().take());
     }
 }
 
@@ -396,6 +410,61 @@ fn server(
         drop(sources);
     });
     (endpoint, release, worker)
+}
+
+#[test]
+fn first_read_posts_before_second_window_registration_and_failure_drains() {
+    const CREDIT: usize = 32769;
+    for fail in [false, true] {
+        let _reset = ResetGate;
+        LAZY_MAP.with(|slot| *slot.borrow_mut() = Some((fail, vec![])));
+        let (endpoint, release, worker) = server(0, None, false, 1);
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, CREDIT).unwrap();
+        let cache = Arc::new(BufferPool::new("test.pool", CREDIT));
+        let buffers = [
+            Vec::with_capacity(CREDIT / 2),
+            Vec::with_capacity(CREDIT - CREDIT / 2),
+        ];
+        let addresses = buffers.each_ref().map(|buffer| buffer.as_ptr());
+        for buffer in buffers {
+            cache.recycle(buffer);
+        }
+        let keys = vec!["row-0".to_string()];
+        let output =
+            Arc::new(BatchOutput::new(keys.clone(), vec![field(1)], vec![(0, 1)]).unwrap());
+        let result = group.call_into(
+            vec![OutputRequest {
+                endpoint: 0,
+                packet: vec![Frame::Owned(b"request".to_vec())],
+                grant: output.begin(0, &keys).unwrap(),
+                context: trace::context(),
+                read_bytes: None,
+            }],
+            Some(&cache),
+            &CopyExecutor::new(2).unwrap(),
+        );
+        let (_, observed) = LAZY_MAP.with(|slot| slot.borrow_mut().take().unwrap());
+        assert_eq!(observed.len(), 1);
+        assert!(observed[0] > 0, "second map blocked the first native Read");
+        if fail {
+            assert!(matches!(result, Err(ReadError::Invalid(ref error))
+                if error == "injected target registration failure"));
+            assert!(output.finish().is_err());
+        } else {
+            result.unwrap();
+            assert_eq!(output.finish().unwrap(), vec![vec![7; BYTES]]);
+        }
+        // Error return drains the posted Read before registrations or scratch
+        // ownership are returned. The two original slots remain reclaimable.
+        let reclaimed = [cache.take(CREDIT / 2), cache.take(CREDIT - CREDIT / 2)];
+        assert_eq!(
+            reclaimed.each_ref().map(|buffer| buffer.as_ptr()),
+            addresses
+        );
+        drop(group);
+        release.send(()).unwrap();
+        worker.join().unwrap();
+    }
 }
 
 #[test]

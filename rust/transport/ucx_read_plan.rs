@@ -54,7 +54,7 @@ impl ReadPlan {
                     .ok_or("Read destination byte overflow")?;
             }
             if total != size
-                || (total > 0 && target.handle.is_none() && lease.targets.windows.is_empty())
+                || (total > 0 && target.handle.get().is_none() && lease.targets.windows.is_empty())
             {
                 return Err("source does not cover mapped output grant".into());
             }
@@ -139,7 +139,10 @@ impl ReadPlan {
                 // this fragment is inside it. The cursor retains all owners.
                 target: unsafe { output.address().cast::<u8>().add(offset) }.cast(),
                 length,
-                local: target.handle.map_or(std::ptr::null_mut(), NonNull::as_ptr),
+                local: target
+                    .handle
+                    .get()
+                    .map_or(std::ptr::null_mut(), NonNull::as_ptr),
                 remote: self.lease.keys[source.region].handle.as_ptr(),
                 source_offset: source.offset + self.source_used,
             };
