@@ -140,6 +140,8 @@ fn export(
     request: &Request,
     columns: &[&ColumnReadLease],
 ) -> Result<(Export, Descriptor)> {
+    #[cfg(test)]
+    group_tests::before_source_map()?;
     let planning = trace::Span::new(
         "ucx.rma.source_plan",
         columns.iter().map(|c| c.payload_bytes as u64).sum(),
@@ -1233,24 +1235,34 @@ impl Connection {
             .iter()
             .try_fold(0usize, |n, column| n.checked_add(column.payload_bytes))
             .ok_or("source byte overflow")?;
-        // Export waits for the peer's ACK before another request. A second
-        // slot cannot overlap work and would take credit from other peers.
-        self.prepare_payload_window(total, 1)?;
-        let exported = if total > 0
-            && self
-                .payload_window
-                .as_ref()
-                .is_some_and(|w| w.capacity() >= total)
-        {
+        // Immutable storage leases already retain the source through ACK.
+        // Copy only if those ranges cannot be registered, before publishing
+        // any descriptor; the fallback keeps its original cache reservation.
+        let exported = export(&self.channel, request, &columns).or_else(|error| {
+            self.prepare_payload_window(total, 1)?;
+            if total == 0
+                || self
+                    .payload_window
+                    .as_ref()
+                    .is_none_or(|w| w.capacity() < total)
+            {
+                return Err(error);
+            }
+            trace::record(
+                "ucx.rma.source_fallback",
+                trace::now(),
+                0,
+                total as u64,
+                1,
+                [0; 4],
+            );
             export_window(
                 &self.channel,
                 request,
                 &columns,
                 self.payload_window.take().unwrap(),
             )
-        } else {
-            export(&self.channel, request, &columns)
-        };
+        });
         let (mut lease, descriptor) = match exported {
             Ok(value) => value,
             Err(error) => return self.send_frames(&protocol::error(error)),
