@@ -6,7 +6,14 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **200 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 200 Gb/s 对应每方向 2.359296 秒，历史目标和测量保持原归属。
-最新[关闭 profiling 的六组测试](2026-12-07-unprofiled-six-cases.md)已完成双端核验，
+最新[有界接收窗口复测](2026-12-08-bounded-receive-windows.md)已完成双端核验，
+源码 `876dfdd`，关闭 profiling、16 SU、ready、双节点全远端、四轮含首轮。
+普通 Small PUT / GET / E2E 为 **46.07 / 38.79 / 41.43 Gb/s**；
+普通 Medium 为 **76.97 / 119.88 / 93.66 Gb/s**。Small GET 尚未超过 40 Gb/s。
+先继续优化 Small GET，再优化 Large 双向到 200 Gb/s，之后统一重跑普通三组；
+complex 以这次新基线的同规模、同方向吞吐 × 0.9 为目标。
+
+此前[关闭 profiling 的六组测试](2026-12-07-unprofiled-six-cases.md)已完成双端核验，
 沿用 `e61cc5a`、ready、16 SU、双节点全远端，每组四轮含首轮。
 普通 Medium PUT / GET / E2E 均值为 **77.52 / 102.47 / 88.14 Gb/s**；
 普通 Large 为 **105.96 / 122.19 / 113.04 Gb/s**，complex Large 为
@@ -14,9 +21,10 @@
 当前目标尚未达到。六组完整均值、逐轮数据及网卡见记录。
 
 [保留路由后的 tensor 行视图](2026-12-07-routed-tensor-views.md)消除 nested
-数据在 chunk admission 前的列拼接复制；候选尚未取得新的 E2E 性能结果。
+数据在 chunk admission 前的列拼接复制；已包含在上述普通用例复测源码中，
+complex 的新性能结果仍待后续阶段。
 
-当前生产实现已按要求恢复为 `e61cc5a`，此前带 profiling 的[固定条件复测已完成](2026-12-07-restored-polling.md)：
+此前生产实现按要求恢复为 `e61cc5a`，此前带 profiling 的[固定条件复测已完成](2026-12-07-restored-polling.md)：
 PUT / GET / E2E 四轮均值为 **89.35 / 105.92 / 96.59 Gb/s**。
 该轮目标为 PUT、GET 各 **100 Gb/s**；GET 均值达标，PUT 均值与两方向首轮未达标。
 每节点可用 **8 × 200 Gb/s mlx5 VF 端口，ConnectX-7，支持 RoCE v2**。
