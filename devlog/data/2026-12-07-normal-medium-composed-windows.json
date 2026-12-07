@@ -1,0 +1,286 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "source": "6bdd7d1afbf5d21b029f2c6dc8a6133fbe5fa994",
+  "diagnostic": true,
+  "accepted": false,
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 1.5339269507676363,
+      "get_seconds": 2.366128981113434,
+      "put_gbps": 41.999724568213296,
+      "get_gbps": 27.227809622484585,
+      "e2e_gbps": 33.037736158274456
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.6924554519355297,
+      "get_seconds": 1.5881782285869122,
+      "put_gbps": 93.03776764255755,
+      "get_gbps": 40.5650375256195,
+      "e2e_gbps": 56.49702535765568
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.6632848400622606,
+      "get_seconds": 1.5799715090543032,
+      "put_gbps": 97.12947673273018,
+      "get_gbps": 40.775741252803655,
+      "e2e_gbps": 57.43838368305216
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.7526840679347515,
+      "get_seconds": 1.6858000122010708,
+      "put_gbps": 85.59302924634883,
+      "get_gbps": 38.21598586648716,
+      "e2e_gbps": 52.839803191507066
+    }
+  ],
+  "average": {
+    "put_seconds": 0.9105878276750445,
+    "get_seconds": 1.80501968273893,
+    "put_gbps": 79.43999954746246,
+    "get_gbps": 36.696143566848725,
+    "e2e_gbps": 49.95323709762234
+  },
+  "verification": {
+    "task_completed_successfully": false,
+    "both_complete_records_present": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "server_archive_checksum_valid": true,
+    "client_archive_available": false
+  },
+  "limitation": "Four API rounds and integrity records were published; final archive preparation failed on a shared-parent directory race. Client raw archive is unavailable. This is diagnostic evidence, not a successful acceptance run.",
+  "scope": "Frozen lazy benchmark with first round, complete output destruction, native profiling and existing budgets included.",
+  "comparison_scope": "Separate allocation; no same-node causal speedup claim.",
+  "get_stages": [
+    {
+      "round": 1,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.6933635305613279,
+          "cpu_seconds": 0.004349206,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 2347,
+          "union_seconds": 1.3999609630554914,
+          "cpu_seconds": 1.961926633,
+          "bytes": 7166230528
+        },
+        "copy.page_fill_prepare": {
+          "count": 2347,
+          "union_seconds": 1.2267970629036427,
+          "cpu_seconds": 0.07586654,
+          "bytes": 7166230528
+        },
+        "copy.page_fill_release": {
+          "count": 2347,
+          "union_seconds": 1.2333402689546347,
+          "cpu_seconds": 0.171534301,
+          "bytes": 7166230528
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.14666088484227657,
+          "cpu_seconds": 0.002803799,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2548,
+          "union_seconds": 1.4250081088393927,
+          "cpu_seconds": 2.587353187,
+          "bytes": 8053063680
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.21038342267274857,
+          "cpu_seconds": 0.701602562,
+          "bytes": 268435456
+        }
+      }
+    },
+    {
+      "round": 2,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.0029947664588689804,
+          "cpu_seconds": 0.003674754,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 2201,
+          "union_seconds": 1.365712171420455,
+          "cpu_seconds": 1.914932448,
+          "bytes": 7041036288
+        },
+        "copy.page_fill_prepare": {
+          "count": 2201,
+          "union_seconds": 1.1949957888573408,
+          "cpu_seconds": 0.06953398,
+          "bytes": 7041036288
+        },
+        "copy.page_fill_release": {
+          "count": 2201,
+          "union_seconds": 1.250396128743887,
+          "cpu_seconds": 0.15880294,
+          "bytes": 7041036288
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.1494658999145031,
+          "cpu_seconds": 0.0028541,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2425,
+          "union_seconds": 1.3790329601615667,
+          "cpu_seconds": 2.555534683,
+          "bytes": 8053063680
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.00010248646140098572,
+          "cpu_seconds": 7.4073e-05,
+          "bytes": 268435456
+        }
+      }
+    },
+    {
+      "round": 3,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.0028817038983106613,
+          "cpu_seconds": 0.003535288,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 2202,
+          "union_seconds": 1.352951966226101,
+          "cpu_seconds": 1.909506019,
+          "bytes": 7028649984
+        },
+        "copy.page_fill_prepare": {
+          "count": 2202,
+          "union_seconds": 1.192889368161559,
+          "cpu_seconds": 0.070042815,
+          "bytes": 7028649984
+        },
+        "copy.page_fill_release": {
+          "count": 2202,
+          "union_seconds": 1.263271288946271,
+          "cpu_seconds": 0.159718435,
+          "bytes": 7028649984
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.15152185037732124,
+          "cpu_seconds": 0.002882305,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2427,
+          "union_seconds": 1.3672434408217669,
+          "cpu_seconds": 2.554259349,
+          "bytes": 8053063680
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.00010901317000389099,
+          "cpu_seconds": 8.2643e-05,
+          "bytes": 268435456
+        }
+      }
+    },
+    {
+      "round": 4,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.003290027379989624,
+          "cpu_seconds": 0.003880222,
+          "bytes": 0
+        },
+        "copy.page_fill": {
+          "count": 2190,
+          "union_seconds": 1.4634231384843588,
+          "cpu_seconds": 1.980188514,
+          "bytes": 7066947584
+        },
+        "copy.page_fill_prepare": {
+          "count": 2190,
+          "union_seconds": 1.2871038317680359,
+          "cpu_seconds": 0.074701582,
+          "bytes": 7066947584
+        },
+        "copy.page_fill_release": {
+          "count": 2190,
+          "union_seconds": 1.3312561456114054,
+          "cpu_seconds": 0.167394947,
+          "bytes": 7066947584
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.15162622928619385,
+          "cpu_seconds": 0.003365961,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2411,
+          "union_seconds": 1.4800493512302637,
+          "cpu_seconds": 2.642778509,
+          "bytes": 8053063680
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 9.130686521530151e-05,
+          "cpu_seconds": 7.16e-05,
+          "bytes": 268435456
+        }
+      }
+    }
+  ]
+}
