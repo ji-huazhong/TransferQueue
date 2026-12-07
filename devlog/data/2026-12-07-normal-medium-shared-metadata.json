@@ -1,0 +1,1360 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "diagnostic": true,
+  "comparison_scope": "New allocation in environment A; a mechanism check and observed E2E result, not a same-node causal speedup comparison.",
+  "source": "d2850e6406dd32c014dffd9988b2c6cd582a4be3",
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 1.679998965933919,
+      "get_seconds": 1.548678893595934,
+      "put_gbps": 38.34794588947032,
+      "get_gbps": 41.59965613685765,
+      "e2e_gbps": 39.90767257863331
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.88721470721066,
+      "get_seconds": 0.6565553657710552,
+      "put_gbps": 72.61433891526222,
+      "get_gbps": 98.1250215879969,
+      "e2e_gbps": 83.46386624216295
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.806474082171917,
+      "get_seconds": 0.6829311400651932,
+      "put_gbps": 79.88416598150089,
+      "get_gbps": 94.33529335600363,
+      "e2e_gbps": 86.51038478733594
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.8339493125677109,
+      "get_seconds": 0.6872390266507864,
+      "put_gbps": 77.25230834670083,
+      "get_gbps": 93.74396235028816,
+      "e2e_gbps": 84.70287048492334
+    }
+  ],
+  "average": {
+    "put_seconds": 1.0519092669710517,
+    "get_seconds": 0.8938511065207422,
+    "put_gbps": 67.02468978323357,
+    "get_gbps": 81.95098335778658,
+    "e2e_gbps": 73.64619852326388
+  },
+  "scope": "Full original public API including result destruction, native and verbs tracing, 5 ms kernel CPU sampling during self-copy, UCX startup and synchronous page discard, and 10 ms read-only thread observations. No excluded warmup.",
+  "registration_policy": "Unchanged bounded-transfer implementation, lazy connections and original budgets. Only batch metadata sharing changes the measured product path; a later unchanged-schema projection optimization is not included.",
+  "verification": {
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "native_regression_passed_on_both_nodes": true,
+    "same_runtime_archive_as_previous_measurement": true,
+    "copy_and_discard_sampler_canary_passed_on_both_nodes": true
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "stages": {
+    "put": [
+      {
+        "round": 1,
+        "client": {
+          "ucx.context_open": {
+            "count": 1,
+            "union_seconds": 0.273198019,
+            "cpu_seconds": 0.127015893
+          },
+          "ucx.worker_open": {
+            "count": 1,
+            "union_seconds": 0.095908754,
+            "cpu_seconds": 0.047553962
+          },
+          "ucx.address_lock_wait": {
+            "count": 8,
+            "union_seconds": 0.000943089,
+            "cpu_seconds": null
+          },
+          "ucx.address_call": {
+            "count": 8,
+            "union_seconds": 0.001047492,
+            "cpu_seconds": null
+          },
+          "ucx.address_exchange": {
+            "count": 8,
+            "union_seconds": 0.053441096,
+            "cpu_seconds": 0.000226567
+          },
+          "ucx.endpoint_lock_wait": {
+            "count": 8,
+            "union_seconds": 0.195721177,
+            "cpu_seconds": null
+          },
+          "ucx.endpoint_call": {
+            "count": 8,
+            "union_seconds": 0.208651096,
+            "cpu_seconds": null
+          },
+          "routing.snapshot": {
+            "count": 128,
+            "union_seconds": 0.494055484,
+            "cpu_seconds": 0.013490764
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "union_seconds": 0.13986538,
+            "cpu_seconds": 0.200596203
+          }
+        },
+        "server": {
+          "server.write_lock_wait": {
+            "count": 128,
+            "union_seconds": 0.014555091,
+            "cpu_seconds": 9.6354e-05
+          },
+          "server.write_lock_hold": {
+            "count": 128,
+            "union_seconds": 0.283510028,
+            "cpu_seconds": 0.035235628
+          },
+          "storage_index.publish": {
+            "count": 128,
+            "union_seconds": 0.002178449,
+            "cpu_seconds": 0.002073824
+          },
+          "storage.install": {
+            "count": 128,
+            "union_seconds": 0.181350462,
+            "cpu_seconds": 0.016344515
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "union_seconds": 0.117330699,
+            "cpu_seconds": 0.004101663
+          },
+          "ucx.receive_window_copy": {
+            "count": 976,
+            "union_seconds": 0.82970227,
+            "cpu_seconds": 3.929672009
+          },
+          "ucx.region_map": {
+            "count": 8,
+            "union_seconds": 0.083251781,
+            "cpu_seconds": 0.279021215
+          }
+        }
+      },
+      {
+        "round": 2,
+        "client": {
+          "routing.snapshot": {
+            "count": 128,
+            "union_seconds": 0.296571593,
+            "cpu_seconds": 0.01200512
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "union_seconds": 0.166348524,
+            "cpu_seconds": 0.795048973
+          }
+        },
+        "server": {
+          "server.write_lock_wait": {
+            "count": 128,
+            "union_seconds": 0.000394883,
+            "cpu_seconds": 6.3837e-05
+          },
+          "server.write_lock_hold": {
+            "count": 128,
+            "union_seconds": 0.133207118,
+            "cpu_seconds": 0.032460025
+          },
+          "storage_index.publish": {
+            "count": 128,
+            "union_seconds": 0.002688464,
+            "cpu_seconds": 0.002549722
+          },
+          "storage.install": {
+            "count": 128,
+            "union_seconds": 0.08217374,
+            "cpu_seconds": 0.014209167
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "union_seconds": 0.101435371,
+            "cpu_seconds": 0.004860888
+          },
+          "ucx.receive_window_copy": {
+            "count": 976,
+            "union_seconds": 0.779845814,
+            "cpu_seconds": 4.156376253
+          }
+        }
+      },
+      {
+        "round": 3,
+        "client": {
+          "routing.snapshot": {
+            "count": 128,
+            "union_seconds": 0.282469367,
+            "cpu_seconds": 0.011961393
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "union_seconds": 0.133897865,
+            "cpu_seconds": 0.653105663
+          }
+        },
+        "server": {
+          "server.write_lock_wait": {
+            "count": 128,
+            "union_seconds": 0.007843832,
+            "cpu_seconds": 7.5936e-05
+          },
+          "server.write_lock_hold": {
+            "count": 128,
+            "union_seconds": 0.053778401,
+            "cpu_seconds": 0.029396273
+          },
+          "storage_index.publish": {
+            "count": 128,
+            "union_seconds": 0.002455738,
+            "cpu_seconds": 0.002321958
+          },
+          "storage.install": {
+            "count": 128,
+            "union_seconds": 0.026401196,
+            "cpu_seconds": 0.012664316
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "union_seconds": 0.104204736,
+            "cpu_seconds": 0.004886885
+          },
+          "ucx.receive_window_copy": {
+            "count": 976,
+            "union_seconds": 0.688240154,
+            "cpu_seconds": 3.957451381
+          }
+        }
+      },
+      {
+        "round": 4,
+        "client": {
+          "routing.snapshot": {
+            "count": 128,
+            "union_seconds": 0.266682636,
+            "cpu_seconds": 0.012375764
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "union_seconds": 0.21339537,
+            "cpu_seconds": 1.073049713
+          }
+        },
+        "server": {
+          "server.write_lock_wait": {
+            "count": 128,
+            "union_seconds": 0.00016133,
+            "cpu_seconds": 5.2803e-05
+          },
+          "server.write_lock_hold": {
+            "count": 128,
+            "union_seconds": 0.039992151,
+            "cpu_seconds": 0.029023243
+          },
+          "storage_index.publish": {
+            "count": 128,
+            "union_seconds": 0.002469376,
+            "cpu_seconds": 0.002330341
+          },
+          "storage.install": {
+            "count": 128,
+            "union_seconds": 0.018033793,
+            "cpu_seconds": 0.012560073
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "union_seconds": 0.105798681,
+            "cpu_seconds": 0.00443976
+          },
+          "ucx.receive_window_copy": {
+            "count": 976,
+            "union_seconds": 0.65691542,
+            "cpu_seconds": 3.919368943
+          }
+        }
+      }
+    ],
+    "get": [
+      {
+        "round": 1,
+        "client": {
+          "ucx.context_open": {
+            "count": 1,
+            "union_seconds": 0.289855419,
+            "cpu_seconds": 0.131252104
+          },
+          "ucx.worker_open": {
+            "count": 1,
+            "union_seconds": 0.095287911,
+            "cpu_seconds": 0.047700791
+          },
+          "ucx.address_lock_wait": {
+            "count": 8,
+            "union_seconds": 0.000984289,
+            "cpu_seconds": null
+          },
+          "ucx.address_call": {
+            "count": 8,
+            "union_seconds": 0.001071464,
+            "cpu_seconds": null
+          },
+          "ucx.address_exchange": {
+            "count": 8,
+            "union_seconds": 0.017714417,
+            "cpu_seconds": 0.000248605
+          },
+          "ucx.endpoint_lock_wait": {
+            "count": 8,
+            "union_seconds": 0.250314259,
+            "cpu_seconds": null
+          },
+          "ucx.endpoint_call": {
+            "count": 8,
+            "union_seconds": 0.158936545,
+            "cpu_seconds": null
+          },
+          "batch_read.layout": {
+            "count": 16,
+            "union_seconds": 0.772738699,
+            "cpu_seconds": 0.004639149
+          },
+          "ucx.rma.output_map": {
+            "count": 16,
+            "union_seconds": 0.205384845,
+            "cpu_seconds": 0.309858265
+          },
+          "output.copy_worker": {
+            "count": 2926,
+            "union_seconds": 0.488608581,
+            "cpu_seconds": 3.608089645
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "union_seconds": 0.135295473,
+            "cpu_seconds": 0.002596842
+          }
+        },
+        "server": {
+          "ucx.receive_alloc_init": {
+            "count": 496,
+            "union_seconds": 0.000797221,
+            "cpu_seconds": 0.000402726
+          },
+          "ucx.region_map": {
+            "count": 8,
+            "union_seconds": 0.072963793,
+            "cpu_seconds": 0.161377888
+          },
+          "ucx.rma.source_window_copy": {
+            "count": 480,
+            "union_seconds": 0.341551645,
+            "cpu_seconds": 0.768089194
+          }
+        }
+      },
+      {
+        "round": 2,
+        "client": {
+          "batch_read.layout": {
+            "count": 16,
+            "union_seconds": 0.002974279,
+            "cpu_seconds": 0.003814212
+          },
+          "ucx.rma.output_map": {
+            "count": 16,
+            "union_seconds": 9.3823e-05,
+            "cpu_seconds": 7.1798e-05
+          },
+          "output.copy_worker": {
+            "count": 2372,
+            "union_seconds": 0.477891762,
+            "cpu_seconds": 3.49419136
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "union_seconds": 0.127874871,
+            "cpu_seconds": 0.00265944
+          }
+        },
+        "server": {
+          "ucx.receive_alloc_init": {
+            "count": 496,
+            "union_seconds": 0.001173098,
+            "cpu_seconds": 0.000788443
+          },
+          "ucx.rma.source_window_copy": {
+            "count": 480,
+            "union_seconds": 0.325509919,
+            "cpu_seconds": 0.969198777
+          }
+        }
+      },
+      {
+        "round": 3,
+        "client": {
+          "batch_read.layout": {
+            "count": 16,
+            "union_seconds": 0.002894902,
+            "cpu_seconds": 0.003739264
+          },
+          "ucx.rma.output_map": {
+            "count": 16,
+            "union_seconds": 8.7703e-05,
+            "cpu_seconds": 6.8328e-05
+          },
+          "output.copy_worker": {
+            "count": 2303,
+            "union_seconds": 0.493233265,
+            "cpu_seconds": 3.627187971
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "union_seconds": 0.134137604,
+            "cpu_seconds": 0.002819511
+          }
+        },
+        "server": {
+          "ucx.receive_alloc_init": {
+            "count": 496,
+            "union_seconds": 0.001068022,
+            "cpu_seconds": 0.000667732
+          },
+          "ucx.rma.source_window_copy": {
+            "count": 480,
+            "union_seconds": 0.338355969,
+            "cpu_seconds": 0.875761392
+          }
+        }
+      },
+      {
+        "round": 4,
+        "client": {
+          "batch_read.layout": {
+            "count": 16,
+            "union_seconds": 0.002910042,
+            "cpu_seconds": 0.003708511
+          },
+          "ucx.rma.output_map": {
+            "count": 16,
+            "union_seconds": 9.5382e-05,
+            "cpu_seconds": 6.8059e-05
+          },
+          "output.copy_worker": {
+            "count": 2314,
+            "union_seconds": 0.498166114,
+            "cpu_seconds": 3.685689821
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "union_seconds": 0.135397547,
+            "cpu_seconds": 0.00276079
+          }
+        },
+        "server": {
+          "ucx.receive_alloc_init": {
+            "count": 496,
+            "union_seconds": 0.001048961,
+            "cpu_seconds": 0.0006746
+          },
+          "ucx.rma.source_window_copy": {
+            "count": 480,
+            "union_seconds": 0.30646633,
+            "cpu_seconds": 0.834378455
+          }
+        }
+      }
+    ]
+  },
+  "stage_scope": "Intervals overlap and cannot be added. Client and server measurements use their own clocks and matched request contexts; CPU values sum concurrent thread CPU.",
+  "page_discard": {
+    "scope": "Kernel CPU samples within synchronous GET MADV_DONTNEED worker spans. 5 ms CPU clock period; inclusive symbols overlap. This is not wall-time attribution or proof that every spinlock sample represents contention.",
+    "initialization_status": {
+      "0": 48
+    },
+    "lost_samples": 0,
+    "rounds": [
+      {
+        "round": 1,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.132849678,
+        "worker_union_seconds": 0.132265807,
+        "worker_sum_seconds": 1.045158895,
+        "worker_cpu_seconds": 1.040662973,
+        "samples_inside_discard": 206,
+        "leaf_symbols": {
+          "free_unref_page_list": 108,
+          "_raw_spin_unlock_irqrestore": 45,
+          "zap_pte_range": 22,
+          "page_remove_rmap": 15,
+          "free_pages_and_swap_cache": 3,
+          "__mod_memcg_state.part.0": 2,
+          "free_pcp_prepare": 2,
+          "uncharge_page.part.0": 2,
+          "__mod_memcg_lruvec_state": 2,
+          "mem_cgroup_uncharge_list": 2,
+          "lock_page_memcg": 1,
+          "__mod_node_page_state": 1,
+          "uncharge_batch": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 206,
+          "do_syscall_64": 206,
+          "entry_SYSCALL_64_after_hwframe": 206,
+          "__x64_sys_madvise": 206,
+          "do_madvise.part.0": 206,
+          "release_pages": 160,
+          "unmap_page_range": 144,
+          "zap_pte_range": 144,
+          "zap_pmd_range.isra.0": 144,
+          "free_unref_page_list": 110,
+          "tlb_flush_mmu": 101,
+          "tlb_finish_mmu": 62,
+          "_raw_spin_unlock_irqrestore": 45,
+          "page_remove_rmap": 21,
+          "mem_cgroup_uncharge_list": 5,
+          "__mod_memcg_lruvec_state": 4,
+          "free_pages_and_swap_cache": 3,
+          "__mod_memcg_state.part.0": 2,
+          "free_pcp_prepare": 2,
+          "uncharge_page.part.0": 2,
+          "lock_page_memcg": 1,
+          "__mod_node_page_state": 1,
+          "__mod_lruvec_state": 1,
+          "uncharge_batch": 1
+        },
+        "spinlock_callers": {}
+      },
+      {
+        "round": 2,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.125351233,
+        "worker_union_seconds": 0.12469145,
+        "worker_sum_seconds": 0.981798173,
+        "worker_cpu_seconds": 0.977587729,
+        "samples_inside_discard": 195,
+        "leaf_symbols": {
+          "_raw_spin_unlock_irqrestore": 98,
+          "free_unref_page_list": 65,
+          "zap_pte_range": 13,
+          "page_remove_rmap": 10,
+          "__mod_memcg_lruvec_state": 2,
+          "__mod_memcg_state.part.0": 2,
+          "free_pcp_prepare": 1,
+          "unlock_page_memcg": 1,
+          "free_pages_and_swap_cache": 1,
+          "__mod_lruvec_state": 1,
+          "_raw_spin_lock": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 195,
+          "do_syscall_64": 195,
+          "entry_SYSCALL_64_after_hwframe": 195,
+          "__x64_sys_madvise": 195,
+          "do_madvise.part.0": 195,
+          "release_pages": 164,
+          "unmap_page_range": 131,
+          "zap_pte_range": 131,
+          "zap_pmd_range.isra.0": 131,
+          "tlb_flush_mmu": 101,
+          "_raw_spin_unlock_irqrestore": 98,
+          "free_unref_page_list": 66,
+          "tlb_finish_mmu": 64,
+          "page_remove_rmap": 15,
+          "__mod_memcg_lruvec_state": 4,
+          "__mod_memcg_state.part.0": 2,
+          "free_pcp_prepare": 1,
+          "unlock_page_memcg": 1,
+          "free_pages_and_swap_cache": 1,
+          "__mod_lruvec_state": 1,
+          "_raw_spin_lock": 1
+        },
+        "spinlock_callers": {
+          "zap_pte_range -> zap_pmd_range.isra.0 -> unmap_page_range -> zap_page_range -> do_madvise.part.0": 1
+        }
+      },
+      {
+        "round": 3,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.131443073,
+        "worker_union_seconds": 0.130671609,
+        "worker_sum_seconds": 1.012222845,
+        "worker_cpu_seconds": 1.007891973,
+        "samples_inside_discard": 202,
+        "leaf_symbols": {
+          "_raw_spin_unlock_irqrestore": 82,
+          "free_unref_page_list": 59,
+          "zap_pte_range": 27,
+          "page_remove_rmap": 13,
+          "__mod_memcg_lruvec_state": 5,
+          "__mod_node_page_state": 3,
+          "free_pages_and_swap_cache": 2,
+          "page_counter_uncharge": 2,
+          "release_pages": 2,
+          "uncharge_batch": 1,
+          "uncharge_page.part.0": 1,
+          "is_transparent_hugepage": 1,
+          "free_unref_page": 1,
+          "__mod_lruvec_page_state": 1,
+          "tr_del_hugepage": 1,
+          "__tlb_remove_page_size": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 202,
+          "do_syscall_64": 202,
+          "entry_SYSCALL_64_after_hwframe": 202,
+          "__x64_sys_madvise": 202,
+          "do_madvise.part.0": 202,
+          "release_pages": 149,
+          "unmap_page_range": 144,
+          "zap_pte_range": 144,
+          "zap_pmd_range.isra.0": 144,
+          "tlb_flush_mmu": 94,
+          "_raw_spin_unlock_irqrestore": 82,
+          "free_unref_page_list": 59,
+          "tlb_finish_mmu": 58,
+          "page_remove_rmap": 22,
+          "mem_cgroup_uncharge_list": 6,
+          "__mod_memcg_lruvec_state": 5,
+          "uncharge_batch": 3,
+          "uncharge_page.part.0": 3,
+          "__mod_node_page_state": 3,
+          "__mod_lruvec_state": 3,
+          "tr_del_hugepage": 2,
+          "free_pages_and_swap_cache": 2,
+          "page_counter_uncharge": 2,
+          "is_transparent_hugepage": 1,
+          "free_unref_page": 1,
+          "__mod_lruvec_page_state": 1,
+          "__tlb_remove_page_size": 1
+        },
+        "spinlock_callers": {}
+      },
+      {
+        "round": 4,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.132767658,
+        "worker_union_seconds": 0.132034685,
+        "worker_sum_seconds": 1.014540578,
+        "worker_cpu_seconds": 1.009098101,
+        "samples_inside_discard": 202,
+        "leaf_symbols": {
+          "_raw_spin_unlock_irqrestore": 89,
+          "free_unref_page_list": 60,
+          "zap_pte_range": 18,
+          "page_remove_rmap": 16,
+          "mem_cgroup_uncharge_list": 4,
+          "release_pages": 4,
+          "__mod_memcg_lruvec_state": 3,
+          "free_pages_and_swap_cache": 2,
+          "free_pcp_prepare": 1,
+          "tr_del_hugepage": 1,
+          "page_counter_uncharge": 1,
+          "__mod_lruvec_page_state": 1,
+          "uncharge_page.part.0": 1,
+          "propagate_protected_usage": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 202,
+          "do_syscall_64": 202,
+          "entry_SYSCALL_64_after_hwframe": 202,
+          "__x64_sys_madvise": 202,
+          "do_madvise.part.0": 202,
+          "release_pages": 162,
+          "unmap_page_range": 142,
+          "zap_pte_range": 142,
+          "zap_pmd_range.isra.0": 142,
+          "tlb_flush_mmu": 104,
+          "_raw_spin_unlock_irqrestore": 89,
+          "free_unref_page_list": 61,
+          "tlb_finish_mmu": 60,
+          "page_remove_rmap": 20,
+          "mem_cgroup_uncharge_list": 8,
+          "__mod_memcg_lruvec_state": 3,
+          "uncharge_page.part.0": 2,
+          "free_pages_and_swap_cache": 2,
+          "page_counter_uncharge": 2,
+          "uncharge_batch": 2,
+          "free_pcp_prepare": 1,
+          "tr_del_hugepage": 1,
+          "__mod_lruvec_page_state": 1,
+          "propagate_protected_usage": 1
+        },
+        "spinlock_callers": {}
+      }
+    ]
+  },
+  "copy_kernel": {
+    "scope": "Kernel CPU clock samples only during process_vm_readv/process_vm_writev; 5 ms period. Server PUT copies are paired by request context; sample matching uses same-host monotonic timestamps. Counts are statistical samples, not exact stage durations. Inclusive callchain counts overlap. No affinity, page or memory policy changes.",
+    "roles": [
+      {
+        "role": "client",
+        "initialization_status": {
+          "0": 48
+        },
+        "lost_samples": 0,
+        "rounds": [
+          {
+            "round": 1,
+            "operation": "get",
+            "samples_inside_copy": 714,
+            "samples_with_copy_syscall": 713,
+            "leaf_symbols": {
+              "_raw_spin_lock": 183,
+              "copy_user_enhanced_fast_string": 137,
+              "mem_cgroup_charge": 91,
+              "rmqueue_pcplist": 89,
+              "_raw_spin_unlock_irqrestore": 39,
+              "clear_page_erms": 21,
+              "try_charge": 12,
+              "handle_mm_fault": 12,
+              "__handle_mm_fault": 9,
+              "rmqueue": 8,
+              "follow_page_mask": 8,
+              "try_grab_page.part.0": 7,
+              "mod_node_page_state": 7,
+              "cgroup_throttle_swaprate": 7,
+              "page_counter_try_charge": 6,
+              "put_compound_head": 5,
+              "mark_page_accessed": 5,
+              "tr_add_hugepage": 4,
+              "follow_pmd_mask.isra.0": 4,
+              "get_page_from_freelist": 4,
+              "workingset_age_nonresident": 4,
+              "release_pages": 4,
+              "unlock_page": 3,
+              "kernel_init_free_pages": 3,
+              "set_page_dirty_lock": 3
+            },
+            "inclusive_symbols": {
+              "entry_SYSCALL_64_after_hwframe": 714,
+              "do_syscall_64": 714,
+              "process_vm_rw_single_vec.constprop.0": 713,
+              "process_vm_rw_core.constprop.0": 713,
+              "__x64_sys_process_vm_writev": 713,
+              "process_vm_rw": 713,
+              "__get_user_pages_remote": 549,
+              "__get_user_pages": 549,
+              "handle_mm_fault": 502,
+              "__handle_mm_fault": 489,
+              "do_anonymous_page": 480,
+              "_raw_spin_lock": 183,
+              "copy_page_from_iter_iovec": 140,
+              "copy_user_enhanced_fast_string": 137,
+              "alloc_pages_vma": 130,
+              "__alloc_pages_nodemask": 127,
+              "get_page_from_freelist": 127,
+              "mem_cgroup_charge": 116,
+              "rmqueue": 97,
+              "rmqueue_pcplist": 89,
+              "lru_cache_add": 44,
+              "__pagevec_lru_add": 43,
+              "_raw_spin_unlock_irqrestore": 39,
+              "follow_page_pte": 27,
+              "prep_new_page": 26,
+              "kernel_init_free_pages": 24,
+              "unpin_user_pages_dirty_lock": 21,
+              "clear_page_erms": 21,
+              "try_charge": 18,
+              "put_compound_head": 12,
+              "mark_page_accessed": 11,
+              "set_page_dirty_lock": 9,
+              "follow_page_mask": 8,
+              "cgroup_throttle_swaprate": 8,
+              "try_grab_page.part.0": 7
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 176,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 7,
+              "lock_page_lruvec_irqsave -> __pagevec_lru_add -> lru_cache_add -> do_anonymous_page": 1
+            }
+          },
+          {
+            "round": 2,
+            "operation": "get",
+            "samples_inside_copy": 698,
+            "samples_with_copy_syscall": 695,
+            "leaf_symbols": {
+              "copy_user_enhanced_fast_string": 155,
+              "_raw_spin_lock": 125,
+              "rmqueue_pcplist": 91,
+              "mem_cgroup_charge": 78,
+              "_raw_spin_unlock_irqrestore": 41,
+              "clear_page_erms": 19,
+              "follow_page_mask": 12,
+              "handle_mm_fault": 12,
+              "cgroup_throttle_swaprate": 12,
+              "page_counter_try_charge": 12,
+              "put_compound_head": 10,
+              "__handle_mm_fault": 10,
+              "try_charge": 10,
+              "mark_page_accessed": 7,
+              "release_pages": 7,
+              "get_page_from_freelist": 6,
+              "rmqueue": 5,
+              "__mod_memcg_lruvec_state": 5,
+              "follow_page_pte": 5,
+              "handle_pte_fault": 5,
+              "set_page_dirty": 4,
+              "kernel_init_free_pages": 4,
+              "alloc_pages_vma": 4,
+              "unlock_page": 3,
+              "follow_pud_mask": 3
+            },
+            "inclusive_symbols": {
+              "entry_SYSCALL_64_after_hwframe": 698,
+              "do_syscall_64": 697,
+              "process_vm_rw_core.constprop.0": 695,
+              "__x64_sys_process_vm_writev": 695,
+              "process_vm_rw": 695,
+              "process_vm_rw_single_vec.constprop.0": 693,
+              "__get_user_pages_remote": 507,
+              "__get_user_pages": 507,
+              "handle_mm_fault": 455,
+              "__handle_mm_fault": 443,
+              "do_anonymous_page": 428,
+              "copy_page_from_iter_iovec": 156,
+              "copy_user_enhanced_fast_string": 155,
+              "alloc_pages_vma": 134,
+              "__alloc_pages_nodemask": 130,
+              "_raw_spin_lock": 125,
+              "get_page_from_freelist": 125,
+              "mem_cgroup_charge": 104,
+              "rmqueue": 96,
+              "rmqueue_pcplist": 91,
+              "lru_cache_add": 48,
+              "__pagevec_lru_add": 45,
+              "_raw_spin_unlock_irqrestore": 41,
+              "follow_page_pte": 33,
+              "unpin_user_pages_dirty_lock": 23,
+              "kernel_init_free_pages": 23,
+              "prep_new_page": 23,
+              "try_charge": 22,
+              "clear_page_erms": 19,
+              "mark_page_accessed": 14,
+              "follow_page_mask": 12,
+              "set_page_dirty_lock": 12,
+              "cgroup_throttle_swaprate": 12,
+              "page_counter_try_charge": 12,
+              "put_compound_head": 11
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 117,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 8
+            }
+          },
+          {
+            "round": 3,
+            "operation": "get",
+            "samples_inside_copy": 724,
+            "samples_with_copy_syscall": 724,
+            "leaf_symbols": {
+              "_raw_spin_lock": 162,
+              "copy_user_enhanced_fast_string": 150,
+              "rmqueue_pcplist": 95,
+              "mem_cgroup_charge": 61,
+              "_raw_spin_unlock_irqrestore": 45,
+              "follow_page_mask": 21,
+              "clear_page_erms": 17,
+              "cgroup_throttle_swaprate": 14,
+              "page_counter_try_charge": 13,
+              "try_charge": 13,
+              "follow_page_pte": 9,
+              "__handle_mm_fault": 8,
+              "handle_mm_fault": 7,
+              "follow_pmd_mask.isra.0": 6,
+              "unlock_page": 6,
+              "get_mem_cgroup_from_mm": 5,
+              "rmqueue": 5,
+              "do_anonymous_page": 5,
+              "mod_node_page_state": 5,
+              "__alloc_pages_nodemask": 5,
+              "workingset_age_nonresident": 5,
+              "set_page_dirty_lock": 4,
+              "try_grab_page.part.0": 4,
+              "__mod_memcg_state.part.0": 3,
+              "put_compound_head": 3
+            },
+            "inclusive_symbols": {
+              "process_vm_rw_core.constprop.0": 724,
+              "entry_SYSCALL_64_after_hwframe": 724,
+              "__x64_sys_process_vm_writev": 724,
+              "process_vm_rw": 724,
+              "do_syscall_64": 724,
+              "process_vm_rw_single_vec.constprop.0": 723,
+              "__get_user_pages_remote": 545,
+              "__get_user_pages": 545,
+              "handle_mm_fault": 480,
+              "__handle_mm_fault": 467,
+              "do_anonymous_page": 458,
+              "_raw_spin_lock": 162,
+              "copy_page_from_iter_iovec": 153,
+              "copy_user_enhanced_fast_string": 150,
+              "alloc_pages_vma": 131,
+              "__alloc_pages_nodemask": 130,
+              "get_page_from_freelist": 123,
+              "rmqueue": 100,
+              "rmqueue_pcplist": 95,
+              "mem_cgroup_charge": 93,
+              "lru_cache_add": 49,
+              "__pagevec_lru_add": 46,
+              "_raw_spin_unlock_irqrestore": 45,
+              "follow_page_pte": 33,
+              "try_charge": 26,
+              "unpin_user_pages_dirty_lock": 21,
+              "prep_new_page": 21,
+              "follow_page_mask": 21,
+              "kernel_init_free_pages": 20,
+              "clear_page_erms": 17,
+              "set_page_dirty_lock": 14,
+              "cgroup_throttle_swaprate": 14,
+              "page_counter_try_charge": 13,
+              "mark_page_accessed": 12,
+              "page_add_new_anon_rmap": 8
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 156,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 6
+            }
+          },
+          {
+            "round": 4,
+            "operation": "get",
+            "samples_inside_copy": 734,
+            "samples_with_copy_syscall": 733,
+            "leaf_symbols": {
+              "_raw_spin_lock": 153,
+              "copy_user_enhanced_fast_string": 153,
+              "rmqueue_pcplist": 84,
+              "mem_cgroup_charge": 77,
+              "_raw_spin_unlock_irqrestore": 42,
+              "follow_page_mask": 26,
+              "clear_page_erms": 19,
+              "page_counter_try_charge": 14,
+              "__handle_mm_fault": 14,
+              "cgroup_throttle_swaprate": 12,
+              "put_compound_head": 10,
+              "handle_mm_fault": 10,
+              "try_grab_page.part.0": 9,
+              "try_charge": 9,
+              "set_page_dirty_lock": 6,
+              "do_anonymous_page": 5,
+              "get_page_from_freelist": 5,
+              "__mod_memcg_lruvec_state": 4,
+              "__alloc_pages_nodemask": 4,
+              "alloc_pages_vma": 4,
+              "mod_node_page_state": 4,
+              "release_pages": 4,
+              "__get_user_pages": 4,
+              "__mod_memcg_state.part.0": 3,
+              "unlock_page": 3
+            },
+            "inclusive_symbols": {
+              "entry_SYSCALL_64_after_hwframe": 734,
+              "process_vm_rw_single_vec.constprop.0": 733,
+              "process_vm_rw_core.constprop.0": 733,
+              "__x64_sys_process_vm_writev": 733,
+              "process_vm_rw": 733,
+              "do_syscall_64": 733,
+              "__get_user_pages_remote": 543,
+              "__get_user_pages": 543,
+              "handle_mm_fault": 478,
+              "__handle_mm_fault": 467,
+              "do_anonymous_page": 450,
+              "copy_page_from_iter_iovec": 158,
+              "_raw_spin_lock": 153,
+              "copy_user_enhanced_fast_string": 153,
+              "alloc_pages_vma": 124,
+              "__alloc_pages_nodemask": 119,
+              "get_page_from_freelist": 112,
+              "mem_cgroup_charge": 103,
+              "rmqueue": 85,
+              "rmqueue_pcplist": 84,
+              "lru_cache_add": 46,
+              "__pagevec_lru_add": 43,
+              "_raw_spin_unlock_irqrestore": 42,
+              "follow_page_pte": 29,
+              "unpin_user_pages_dirty_lock": 28,
+              "follow_page_mask": 27,
+              "try_charge": 23,
+              "prep_new_page": 22,
+              "kernel_init_free_pages": 20,
+              "clear_page_erms": 19,
+              "set_page_dirty_lock": 14,
+              "page_counter_try_charge": 14,
+              "put_compound_head": 13,
+              "cgroup_throttle_swaprate": 12,
+              "mark_page_accessed": 11
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 148,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 5
+            }
+          }
+        ]
+      },
+      {
+        "role": "storage",
+        "initialization_status": {
+          "0": 32
+        },
+        "lost_samples": 0,
+        "rounds": [
+          {
+            "round": 1,
+            "operation": "put",
+            "samples_inside_copy": 790,
+            "samples_with_copy_syscall": 790,
+            "leaf_symbols": {
+              "copy_user_enhanced_fast_string": 212,
+              "_raw_spin_lock": 159,
+              "mem_cgroup_charge": 106,
+              "rmqueue_pcplist": 68,
+              "_raw_spin_unlock_irqrestore": 42,
+              "clear_page_erms": 31,
+              "__handle_mm_fault": 17,
+              "try_charge": 17,
+              "unpin_user_pages_dirty_lock": 15,
+              "handle_mm_fault": 10,
+              "page_counter_try_charge": 10,
+              "rmqueue": 7,
+              "get_mem_cgroup_from_mm": 7,
+              "put_compound_head": 7,
+              "set_page_dirty_lock": 5,
+              "release_pages": 4,
+              "page_mapping": 4,
+              "unlock_page": 4,
+              "set_page_dirty": 4,
+              "cgroup_throttle_swaprate": 4,
+              "lru_cache_add": 4,
+              "get_page_from_freelist": 4,
+              "copy_page_from_iter_iovec": 3,
+              "policy_nodemask": 3,
+              "follow_page_pte": 3
+            },
+            "inclusive_symbols": {
+              "process_vm_rw_single_vec.constprop.0": 790,
+              "process_vm_rw_core.constprop.0": 790,
+              "entry_SYSCALL_64_after_hwframe": 790,
+              "__x64_sys_process_vm_writev": 790,
+              "process_vm_rw": 790,
+              "do_syscall_64": 790,
+              "__get_user_pages_remote": 532,
+              "__get_user_pages": 532,
+              "handle_mm_fault": 506,
+              "__handle_mm_fault": 495,
+              "do_anonymous_page": 476,
+              "copy_page_from_iter_iovec": 215,
+              "copy_user_enhanced_fast_string": 212,
+              "_raw_spin_lock": 159,
+              "mem_cgroup_charge": 142,
+              "alloc_pages_vma": 121,
+              "__alloc_pages_nodemask": 116,
+              "get_page_from_freelist": 113,
+              "rmqueue": 75,
+              "rmqueue_pcplist": 68,
+              "lru_cache_add": 51,
+              "__pagevec_lru_add": 47,
+              "_raw_spin_unlock_irqrestore": 42,
+              "unpin_user_pages_dirty_lock": 41,
+              "prep_new_page": 34,
+              "kernel_init_free_pages": 33,
+              "clear_page_erms": 31,
+              "try_charge": 28,
+              "follow_page_pte": 19,
+              "set_page_dirty_lock": 17,
+              "page_counter_try_charge": 10,
+              "put_compound_head": 9,
+              "set_page_dirty": 8,
+              "get_mem_cgroup_from_mm": 7,
+              "page_add_new_anon_rmap": 6
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 149,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 10,
+              "lock_page_lruvec_irqsave -> __pagevec_lru_add -> lru_cache_add -> do_anonymous_page": 1
+            }
+          },
+          {
+            "round": 2,
+            "operation": "put",
+            "samples_inside_copy": 833,
+            "samples_with_copy_syscall": 833,
+            "leaf_symbols": {
+              "copy_user_enhanced_fast_string": 246,
+              "_raw_spin_lock": 167,
+              "mem_cgroup_charge": 76,
+              "rmqueue_pcplist": 73,
+              "clear_page_erms": 42,
+              "_raw_spin_unlock_irqrestore": 39,
+              "__handle_mm_fault": 14,
+              "try_charge": 13,
+              "unpin_user_pages_dirty_lock": 10,
+              "get_page_from_freelist": 10,
+              "follow_page_mask": 10,
+              "page_counter_try_charge": 9,
+              "cgroup_throttle_swaprate": 9,
+              "set_page_dirty_lock": 7,
+              "handle_mm_fault": 7,
+              "follow_pmd_mask.isra.0": 6,
+              "put_compound_head": 6,
+              "rmqueue": 6,
+              "page_mapping": 6,
+              "mod_node_page_state": 5,
+              "rcu_read_unlock_strict": 5,
+              "unlock_page": 5,
+              "do_anonymous_page": 5,
+              "get_mem_cgroup_from_mm": 4,
+              "mark_page_accessed": 4
+            },
+            "inclusive_symbols": {
+              "process_vm_rw_single_vec.constprop.0": 833,
+              "process_vm_rw_core.constprop.0": 833,
+              "entry_SYSCALL_64_after_hwframe": 833,
+              "__x64_sys_process_vm_writev": 833,
+              "process_vm_rw": 833,
+              "do_syscall_64": 833,
+              "__get_user_pages_remote": 542,
+              "__get_user_pages": 542,
+              "handle_mm_fault": 507,
+              "__handle_mm_fault": 496,
+              "do_anonymous_page": 480,
+              "copy_page_from_iter_iovec": 248,
+              "copy_user_enhanced_fast_string": 246,
+              "_raw_spin_lock": 167,
+              "alloc_pages_vma": 146,
+              "__alloc_pages_nodemask": 139,
+              "get_page_from_freelist": 134,
+              "mem_cgroup_charge": 107,
+              "rmqueue": 79,
+              "rmqueue_pcplist": 73,
+              "lru_cache_add": 45,
+              "prep_new_page": 45,
+              "kernel_init_free_pages": 44,
+              "__pagevec_lru_add": 42,
+              "clear_page_erms": 42,
+              "unpin_user_pages_dirty_lock": 40,
+              "_raw_spin_unlock_irqrestore": 39,
+              "try_charge": 23,
+              "set_page_dirty_lock": 20,
+              "follow_page_pte": 14,
+              "put_compound_head": 10,
+              "follow_page_mask": 10,
+              "page_counter_try_charge": 9,
+              "cgroup_throttle_swaprate": 9,
+              "set_page_dirty": 8
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 161,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 6
+            }
+          },
+          {
+            "round": 3,
+            "operation": "put",
+            "samples_inside_copy": 793,
+            "samples_with_copy_syscall": 792,
+            "leaf_symbols": {
+              "copy_user_enhanced_fast_string": 230,
+              "_raw_spin_lock": 160,
+              "rmqueue_pcplist": 83,
+              "mem_cgroup_charge": 69,
+              "_raw_spin_unlock_irqrestore": 39,
+              "clear_page_erms": 39,
+              "handle_mm_fault": 14,
+              "put_compound_head": 10,
+              "unpin_user_pages_dirty_lock": 10,
+              "try_charge": 9,
+              "page_counter_try_charge": 9,
+              "follow_page_mask": 8,
+              "follow_page_pte": 8,
+              "cgroup_throttle_swaprate": 8,
+              "__handle_mm_fault": 8,
+              "mod_node_page_state": 6,
+              "try_grab_page.part.0": 6,
+              "get_mem_cgroup_from_mm": 5,
+              "do_anonymous_page": 5,
+              "__mod_memcg_state.part.0": 4,
+              "rmqueue": 4,
+              "get_page_from_freelist": 4,
+              "set_page_dirty_lock": 4,
+              "lru_cache_add": 4,
+              "__mod_memcg_lruvec_state": 4
+            },
+            "inclusive_symbols": {
+              "entry_SYSCALL_64_after_hwframe": 793,
+              "do_syscall_64": 793,
+              "process_vm_rw_core.constprop.0": 792,
+              "__x64_sys_process_vm_writev": 792,
+              "process_vm_rw": 792,
+              "process_vm_rw_single_vec.constprop.0": 791,
+              "__get_user_pages_remote": 522,
+              "__get_user_pages": 522,
+              "handle_mm_fault": 484,
+              "__handle_mm_fault": 470,
+              "do_anonymous_page": 459,
+              "copy_page_from_iter_iovec": 232,
+              "copy_user_enhanced_fast_string": 230,
+              "_raw_spin_lock": 161,
+              "__alloc_pages_nodemask": 136,
+              "alloc_pages_vma": 135,
+              "get_page_from_freelist": 134,
+              "mem_cgroup_charge": 95,
+              "rmqueue": 87,
+              "rmqueue_pcplist": 83,
+              "lru_cache_add": 49,
+              "__pagevec_lru_add": 45,
+              "prep_new_page": 43,
+              "kernel_init_free_pages": 41,
+              "_raw_spin_unlock_irqrestore": 39,
+              "clear_page_erms": 39,
+              "unpin_user_pages_dirty_lock": 37,
+              "follow_page_pte": 25,
+              "try_charge": 18,
+              "put_compound_head": 16,
+              "set_page_dirty_lock": 11,
+              "page_add_new_anon_rmap": 10,
+              "follow_page_mask": 9,
+              "page_counter_try_charge": 9,
+              "__mod_memcg_lruvec_state": 8
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 150,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 7,
+              "__pte_alloc -> do_anonymous_page -> __handle_mm_fault -> handle_mm_fault": 3
+            }
+          },
+          {
+            "round": 4,
+            "operation": "put",
+            "samples_inside_copy": 786,
+            "samples_with_copy_syscall": 786,
+            "leaf_symbols": {
+              "copy_user_enhanced_fast_string": 208,
+              "_raw_spin_lock": 175,
+              "mem_cgroup_charge": 77,
+              "rmqueue_pcplist": 69,
+              "_raw_spin_unlock_irqrestore": 39,
+              "clear_page_erms": 33,
+              "unpin_user_pages_dirty_lock": 17,
+              "page_counter_try_charge": 12,
+              "__handle_mm_fault": 11,
+              "try_charge": 11,
+              "set_page_dirty_lock": 11,
+              "follow_page_mask": 10,
+              "handle_mm_fault": 10,
+              "put_compound_head": 8,
+              "mod_node_page_state": 7,
+              "get_mem_cgroup_from_mm": 6,
+              "rmqueue": 6,
+              "do_anonymous_page": 6,
+              "__mod_memcg_state.part.0": 5,
+              "set_page_dirty": 5,
+              "lru_cache_add": 5,
+              "cgroup_throttle_swaprate": 5,
+              "mark_page_accessed": 4,
+              "copy_page_from_iter_iovec": 4,
+              "__alloc_pages_nodemask": 4
+            },
+            "inclusive_symbols": {
+              "process_vm_rw_single_vec.constprop.0": 786,
+              "process_vm_rw_core.constprop.0": 786,
+              "entry_SYSCALL_64_after_hwframe": 786,
+              "__x64_sys_process_vm_writev": 786,
+              "process_vm_rw": 786,
+              "do_syscall_64": 786,
+              "__get_user_pages_remote": 522,
+              "__get_user_pages": 522,
+              "handle_mm_fault": 490,
+              "__handle_mm_fault": 478,
+              "do_anonymous_page": 465,
+              "copy_page_from_iter_iovec": 212,
+              "copy_user_enhanced_fast_string": 208,
+              "_raw_spin_lock": 175,
+              "alloc_pages_vma": 120,
+              "__alloc_pages_nodemask": 119,
+              "get_page_from_freelist": 113,
+              "mem_cgroup_charge": 107,
+              "rmqueue": 75,
+              "rmqueue_pcplist": 69,
+              "unpin_user_pages_dirty_lock": 51,
+              "lru_cache_add": 46,
+              "__pagevec_lru_add": 41,
+              "_raw_spin_unlock_irqrestore": 39,
+              "prep_new_page": 36,
+              "kernel_init_free_pages": 35,
+              "clear_page_erms": 33,
+              "try_charge": 23,
+              "set_page_dirty_lock": 20,
+              "put_compound_head": 14,
+              "follow_page_pte": 13,
+              "page_counter_try_charge": 12,
+              "follow_page_mask": 10,
+              "page_add_new_anon_rmap": 9,
+              "__mod_memcg_lruvec_state": 7
+            },
+            "spinlock_callers": {
+              "do_anonymous_page -> __handle_mm_fault -> handle_mm_fault -> __get_user_pages": 169,
+              "follow_page_pte -> __get_user_pages -> __get_user_pages_remote -> process_vm_rw_single_vec.constprop.0": 4,
+              "__pte_alloc -> do_anonymous_page -> __handle_mm_fault -> handle_mm_fault": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "run_status": "Both workers finished successfully; one case of four rounds, functional preflight, registration and trace integrity checks, source and native binary consistency, and both archive checksums verified."
+}
