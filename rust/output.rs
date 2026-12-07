@@ -53,7 +53,7 @@ unsafe impl Sync for Column {}
 
 impl Column {
     fn new(size: usize, pool: Option<&Arc<BufferPool>>) -> Result<Self> {
-        let allocation = Allocation::new(size, pool)?;
+        let allocation = Allocation::column(size, pool)?;
         let pointer = NonNull::new(allocation.address().cast()).unwrap();
         Ok(Self {
             owner: UnsafeCell::new(Some(allocation)),
