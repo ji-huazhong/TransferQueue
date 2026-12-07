@@ -1,0 +1,101 @@
+{
+  "source": "1e70156963b00cf0ded5db257fd247ffc220812a",
+  "evidence_scope": "Reanalysis of the existing four-round run; no new benchmark or code change. First-operation endpoints and first metadata sends are correlated on each client host clock. Public API times include the established complete result lifecycle.",
+  "interpretation_limits": [
+    "Endpoint and progress intervals include shared worker mutex waiting; the trace cannot separate lock waiting, library execution and scheduling.",
+    "Overlapping stages and owner durations are not additive. Small control-frame completion time is not payload bandwidth or active DMA time.",
+    "The first-round excess is a diagnostic difference, not an independently removable stage or promised saving."
+  ],
+  "roles": {
+    "put": {
+      "first_operation_seconds": 2.1213675681501627,
+      "later_three_mean_seconds": 0.830878666912516,
+      "context_initializations": 1,
+      "context_seconds": 0.284093191,
+      "worker_initializations": 1,
+      "worker_seconds": 0.096363853,
+      "endpoint_calls": 8,
+      "endpoint_union_seconds": 0.207654159,
+      "first_control_frame_bytes": 16,
+      "first_control_frame_min_seconds": 0.184137459,
+      "first_control_frame_max_seconds": 0.286140966,
+      "first_control_completion_spread_seconds": 0.00244713,
+      "after_last_endpoint_to_first_control_completion_seconds": 0.196534467,
+      "after_last_endpoint_to_all_first_control_completions_seconds": 0.198981597,
+      "slowest_progress_call_min_seconds": 0.093795274,
+      "slowest_progress_call_max_seconds": 0.098621959,
+      "slowest_progress_call_union_seconds": 0.09865102,
+      "slowest_progress_calls_reporting_work": 1
+    },
+    "get": {
+      "first_operation_seconds": 1.4768958427011967,
+      "later_three_mean_seconds": 0.6408084891736507,
+      "context_initializations": 1,
+      "context_seconds": 0.285381471,
+      "worker_initializations": 1,
+      "worker_seconds": 0.093986727,
+      "endpoint_calls": 8,
+      "endpoint_union_seconds": 0.20435485,
+      "first_control_frame_bytes": 16,
+      "first_control_frame_min_seconds": 0.182386977,
+      "first_control_frame_max_seconds": 0.27540298,
+      "first_control_completion_spread_seconds": 0.002389456,
+      "after_last_endpoint_to_first_control_completion_seconds": 0.180034135,
+      "after_last_endpoint_to_all_first_control_completions_seconds": 0.182423591,
+      "slowest_progress_call_min_seconds": 0.085425671,
+      "slowest_progress_call_max_seconds": 0.087897486,
+      "slowest_progress_call_union_seconds": 0.087905243,
+      "slowest_progress_calls_reporting_work": 1
+    }
+  },
+  "put_receive_overlap": [
+    {
+      "round": 1,
+      "copies": 976,
+      "payload_bytes": 8053063680,
+      "next_frame_opportunities": 848,
+      "next_frames_posted_before_copy": 848,
+      "receive_lifetime_copy_overlap_union_seconds": 0.138867156,
+      "next_callbacks_before_copy": 1,
+      "next_callbacks_during_copy": 841,
+      "next_callbacks_after_copy": 6,
+      "next_callback_after_copy_union_seconds": 0.242607766
+    },
+    {
+      "round": 2,
+      "copies": 976,
+      "payload_bytes": 8053063680,
+      "next_frame_opportunities": 848,
+      "next_frames_posted_before_copy": 848,
+      "receive_lifetime_copy_overlap_union_seconds": 0.071343655,
+      "next_callbacks_before_copy": 2,
+      "next_callbacks_during_copy": 846,
+      "next_callbacks_after_copy": 0,
+      "next_callback_after_copy_union_seconds": 0.0
+    },
+    {
+      "round": 3,
+      "copies": 976,
+      "payload_bytes": 8053063680,
+      "next_frame_opportunities": 848,
+      "next_frames_posted_before_copy": 848,
+      "receive_lifetime_copy_overlap_union_seconds": 0.079482557,
+      "next_callbacks_before_copy": 1,
+      "next_callbacks_during_copy": 842,
+      "next_callbacks_after_copy": 5,
+      "next_callback_after_copy_union_seconds": 0.167436435
+    },
+    {
+      "round": 4,
+      "copies": 976,
+      "payload_bytes": 8053063680,
+      "next_frame_opportunities": 848,
+      "next_frames_posted_before_copy": 848,
+      "receive_lifetime_copy_overlap_union_seconds": 0.073112732,
+      "next_callbacks_before_copy": 0,
+      "next_callbacks_during_copy": 847,
+      "next_callbacks_after_copy": 1,
+      "next_callback_after_copy_union_seconds": 0.078713025
+    }
+  ]
+}
