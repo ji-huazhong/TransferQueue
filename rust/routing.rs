@@ -450,7 +450,12 @@ impl Client {
             };
             let mut data: Packet = plans
                 .iter()
-                .map(|plan| self.pools[0].payload_buffer(plan.len()))
+                .map(|plan| {
+                    self.send_buffers.as_ref().map_or_else(
+                        || Vec::with_capacity(plan.len()),
+                        |pool| pool.take_initialized(plan.len()),
+                    )
+                })
                 .collect();
             self.copies
                 .copy_owned(&mut data, plans, "routing.snapshot_worker")?;
@@ -522,11 +527,12 @@ impl Client {
             } else {
                 selected
             };
-            data.extend(
-                selected
-                    .iter()
-                    .map(|p| self.pools[endpoint].payload_buffer(p.len())),
-            );
+            data.extend(selected.iter().map(|plan| {
+                self.send_buffers.as_ref().map_or_else(
+                    || Vec::with_capacity(plan.len()),
+                    |pool| pool.take_initialized(plan.len()),
+                )
+            }));
             plans.extend(selected);
             shards.push(ShardRequest {
                 endpoint,

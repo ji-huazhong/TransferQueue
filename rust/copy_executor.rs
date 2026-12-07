@@ -594,18 +594,25 @@ impl CopyExecutor {
             || destinations
                 .iter()
                 .zip(plans)
-                .any(|(out, p)| !out.is_empty() || out.capacity() < p.len())
+                .any(|(out, p)| out.capacity() < p.len())
         {
-            return Err("snapshot buffers must be empty with sufficient capacity".into());
+            return Err("snapshot buffers must have sufficient capacity".into());
         }
+        // Previously initialized buffers usually retain their backing pages.
+        // A full overwrite can use the ordinary copy without a kernel page walk.
+        let cold_output = destinations
+            .iter()
+            .zip(plans)
+            .any(|(out, plan)| out.len() < plan.len());
         let slices = destinations
             .iter_mut()
             .zip(plans)
-            .map(|(out, plan)| (&mut out.spare_capacity_mut()[..plan.len()], 0, plan))
+            .map(|(out, plan)| {
+                out.clear();
+                (&mut out.spare_capacity_mut()[..plan.len()], 0, plan)
+            })
             .collect();
-        // Fresh snapshots can fault on every destination page. Reuse the
-        // receive-output kernel; it also handles resident pooled allocations.
-        self.copy_ranges(slices, true, stage)?;
+        self.copy_ranges(slices, cold_output, stage)?;
         for (out, plan) in destinations.iter_mut().zip(plans) {
             // SAFETY: every byte was initialized above; borrowed tasks are
             // drained before copy returns. Failure leaves Vec lengths at zero.
@@ -1036,13 +1043,13 @@ mod tests {
                 .is_err()
         );
         assert!(short[0].is_empty());
-        let mut published = [vec![31; 64]];
+        let mut mismatched = [vec![31; 64], vec![17; 64]];
         assert!(
             executor
-                .copy_owned(&mut published, &plans, "test.copy")
+                .copy_owned(&mut mismatched, &plans, "test.copy")
                 .is_err()
         );
-        assert_eq!(published[0], vec![31; 64]);
+        assert_eq!(mismatched, [vec![31; 64], vec![17; 64]]);
         let mut canary = [MaybeUninit::new(71); 63];
         assert!(
             executor
@@ -1055,5 +1062,26 @@ mod tests {
                 .iter()
                 .all(|value| unsafe { value.assume_init() == 71 })
         );
+    }
+
+    #[test]
+    fn overwrites_cached_snapshots_and_initializes_unwritten_tails() {
+        let executor = CopyExecutor::new(3).unwrap();
+        let source: Vec<u8> = (0..256 * 1024 + 7).map(|i| (i % 251) as u8).collect();
+        let plan = CopyPlan::new(vec![&source[19..], &[], &source[..19]]).unwrap();
+        let expected: Vec<_> = source[19..].iter().chain(&source[..19]).copied().collect();
+        for initialized in [0, source.len() / 2, source.len(), source.len() + 13] {
+            let mut target = Vec::with_capacity(source.len() + 13);
+            target.resize(initialized, 255);
+            let address = target.as_ptr();
+            let mut outputs = [target];
+            for _ in 0..2 {
+                executor
+                    .copy_owned(&mut outputs, std::slice::from_ref(&plan), "test.copy")
+                    .unwrap();
+                assert_eq!(outputs[0].as_ptr(), address);
+                assert_eq!(outputs[0], expected);
+            }
+        }
     }
 }

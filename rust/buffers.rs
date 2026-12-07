@@ -167,6 +167,14 @@ impl BufferPool {
     }
 
     pub fn take(&self, length: usize) -> Vec<u8> {
+        let mut bytes = self.take_initialized(length);
+        bytes.clear();
+        bytes
+    }
+
+    /// Retain the initialized prefix for private overwrite copies. Ordinary
+    /// consumers use take(), which never exposes bytes from a previous request.
+    pub(crate) fn take_initialized(&self, length: usize) -> Vec<u8> {
         let trace = crate::trace::Span::new(self.trace_stage, length as u64);
         if length == 0 || length > self.max_bytes {
             let result = Vec::with_capacity(length);
@@ -180,7 +188,8 @@ impl BufferPool {
             .next()
             .map(|(&capacity, _)| capacity);
         if let Some(capacity) = best {
-            let result = idle.remove(capacity);
+            let mut result = idle.remove(capacity);
+            result.truncate(length);
             trace.finish(0);
             return result;
         }
@@ -213,13 +222,12 @@ impl BufferPool {
         })
     }
 
-    pub fn recycle(&self, mut bytes: Vec<u8>) {
+    pub fn recycle(&self, bytes: Vec<u8>) {
         const MAX_ENTRIES: usize = 4096;
         let capacity = bytes.capacity();
         if self.pid != std::process::id() || capacity == 0 || capacity > self.max_bytes {
             return;
         }
-        bytes.clear();
         let mut idle = self.idle.lock().unwrap();
         if idle.closed {
             return;
@@ -328,6 +336,24 @@ mod tests {
         let concurrent = buffers.take(800);
         assert_ne!(concurrent.as_ptr(), held.as_ptr());
         assert_eq!(buffers.idle.lock().unwrap().entries, 0);
+    }
+
+    #[test]
+    fn private_overwrites_retain_only_the_initialized_prefix() {
+        let buffers = BufferPool::new("test.pool", 4096);
+        let mut original = Vec::with_capacity(1024);
+        original.extend_from_slice(&[37; 700]);
+        let address = original.as_ptr();
+        buffers.recycle(original);
+        let initialized = buffers.take_initialized(800);
+        assert_eq!(initialized.as_ptr(), address);
+        assert_eq!(initialized, [37; 700]);
+        assert!(buffers.take_initialized(800).is_empty());
+        buffers.recycle(initialized);
+        let shorter = buffers.take_initialized(600);
+        assert_eq!(shorter.len(), 600);
+        buffers.recycle(shorter);
+        assert!(buffers.take(600).is_empty());
     }
 
     #[test]
