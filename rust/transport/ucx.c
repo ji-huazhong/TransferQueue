@@ -570,13 +570,7 @@ int tq_ucx_connect(tq_ucx *channel, const void *address) {
     params.err_handler.cb = peer_error;
     params.err_handler.arg = channel;
     pthread_mutex_lock(&channel->owner->context->worker_lock);
-    // Endpoint creation shares this lock with live traffic. Advance outstanding
-    // wireup and requests between creations instead of deferring all progress.
-    ucp_worker_progress(channel->owner->worker);
-    int status = channel->owner->error;
-    if (status == UCS_OK)
-        status = ucp_ep_create(channel->owner->worker, &params, &channel->endpoint);
-    if (status == UCS_OK) ucp_worker_progress(channel->owner->worker);
+    int status = ucp_ep_create(channel->owner->worker, &params, &channel->endpoint);
     pthread_mutex_unlock(&channel->owner->context->worker_lock);
     return status;
 }
