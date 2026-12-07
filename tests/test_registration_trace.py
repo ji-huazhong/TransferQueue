@@ -15,7 +15,8 @@ import pytest
 
 
 @pytest.mark.skipif(sys.platform != "linux" or not shutil.which("cc"), reason="Linux C preload test")
-def test_registration_trace_limit_preserves_forwarding_and_errno(tmp_path):
+@pytest.mark.parametrize("sampling", [False, True])
+def test_registration_trace_limit_preserves_forwarding_and_errno(tmp_path, sampling):
     source = Path(__file__).resolve().parents[1] / "scripts/diagnostics/registration_trace.c"
     provider = tmp_path / "provider.c"
     provider.write_text(
@@ -32,6 +33,17 @@ void *ibv_reg_mr(void *pd, void *address, size_t length, int flags) {
 unsigned mock_registrations(void) { return calls; }
 """
     )
+    if sampling:
+        with provider.open("a") as stream:
+            stream.write(
+                """
+static unsigned starts, stops;
+void tq_registration_profile_begin(void) { ++starts; errno = EIO; }
+void tq_registration_profile_end(void) { ++stops; errno = ENOMEM; }
+unsigned mock_profile_starts(void) { return starts; }
+unsigned mock_profile_stops(void) { return stops; }
+"""
+            )
     tracer = tmp_path / "trace.so"
     mock = tmp_path / "provider.so"
     for source_file, output in [(source, tracer), (provider, mock)]:
@@ -69,6 +81,11 @@ for index in range(40000):
     assert result == (None if failed else address)
     assert ctypes.get_errno() == (errno.EACCES if failed else errno.EAGAIN)
 assert library.mock_registrations() == 40000
+"""
+    if sampling:
+        code += """
+assert library.mock_profile_starts() == 40000
+assert library.mock_profile_stops() == 40000
 """
     result = subprocess.run(
         [sys.executable, "-c", code],
