@@ -529,19 +529,30 @@ impl WriteGrant {
             .collect())
     }
 
-    /// Count only this grant's writes when sizing the shared receive windows.
+    /// Disjoint grants prove whole-column ownership. Contiguity is measured in
+    /// bytes, so empty rows neither create gaps nor require page-fill calls.
     #[cfg(feature = "ucx")]
-    pub(crate) fn covered_bytes(&self, allocation: &OutputAllocation) -> usize {
+    pub(crate) fn column_coverage(&self, allocation: &OutputAllocation) -> (usize, bool) {
         let out = &self.chunk.output;
         let Some(&column) = self.columns.iter().find(|&&column| {
             out.columns[column].pointer.as_ptr().cast::<u8>() == allocation.allocation.address()
         }) else {
-            return 0;
+            return (0, true);
         };
-        self.rows
-            .iter()
-            .map(|&row| out.offsets[column][row + 1] - out.offsets[column][row])
-            .sum()
+        let mut bytes = 0;
+        let mut previous_end = None;
+        let mut contiguous = true;
+        for &row in &self.rows {
+            let start = out.offsets[column][row];
+            let end = out.offsets[column][row + 1];
+            if start == end {
+                continue;
+            }
+            contiguous &= previous_end.is_none_or(|previous| previous == start);
+            bytes += end - start;
+            previous_end = Some(end);
+        }
+        (bytes, contiguous)
     }
 
     /// Consume the parent authority and partition it by local request position.
@@ -1145,31 +1156,31 @@ mod tests {
             assert_eq!(
                 children
                     .iter()
-                    .map(|g| g.covered_bytes(allocation))
+                    .map(|g| g.column_coverage(allocation).0)
                     .sum::<usize>(),
                 allocation.len()
             );
             assert!(
                 children
                     .iter()
-                    .all(|g| g.covered_bytes(allocation) < allocation.len())
+                    .all(|g| g.column_coverage(allocation).0 < allocation.len())
             );
         }
-        assert_eq!(children[0].covered_bytes(&allocations[0]), 0);
-        assert_eq!(children[0].covered_bytes(&allocations[1]), 3);
-        assert_eq!(children[1].covered_bytes(&allocations[0]), 4_102);
-        assert_eq!(children[2].covered_bytes(&allocations[1]), 3);
+        assert_eq!(children[0].column_coverage(&allocations[0]), (0, true));
+        assert_eq!(children[0].column_coverage(&allocations[1]), (3, false));
+        assert_eq!(children[1].column_coverage(&allocations[0]), (4_102, false));
+        assert_eq!(children[2].column_coverage(&allocations[1]), (3, true));
         drop(children);
         assert!(out.finish().is_err());
     }
 
     #[cfg(feature = "ucx")]
     #[test]
-    fn grant_byte_count_preserves_empty_rows_gaps_and_reordering() {
-        for rows in [
-            vec![0, 1, 2, 3, 4],
-            vec![3, 1, 0, 2, 4],
-            vec![2, 1, 0, 3, 4],
+    fn grant_contiguity_ignores_empty_rows_but_rejects_gaps_and_reordering() {
+        for (rows, contiguous) in [
+            (vec![0, 1, 2, 3, 4], true),
+            (vec![3, 1, 0, 2, 4], true),
+            (vec![2, 1, 0, 3, 4], false),
         ] {
             let out = Arc::new(
                 BatchOutput::new(keys(5), vec![field("a", &[4, 0, 7, 0, 9])], vec![(0, 5)])
@@ -1178,7 +1189,7 @@ mod tests {
             let grant = out.begin(0, &out.keys).unwrap();
             let allocation = grant.output_allocations().unwrap().remove(0);
             let child = grant.split(&[rows]).unwrap().remove(0);
-            assert_eq!(child.covered_bytes(&allocation), 20);
+            assert_eq!(child.column_coverage(&allocation), (20, contiguous));
         }
         let out = Arc::new(
             BatchOutput::new(keys(3), vec![field("a", &[4, 7, 9])], vec![(0, 3)]).unwrap(),
@@ -1186,8 +1197,8 @@ mod tests {
         let grant = out.begin(0, &out.keys).unwrap();
         let allocation = grant.output_allocations().unwrap().remove(0);
         let children = grant.split(&[vec![0, 2], vec![1]]).unwrap();
-        assert_eq!(children[0].covered_bytes(&allocation), 13);
-        assert_eq!(children[1].covered_bytes(&allocation), 7);
+        assert_eq!(children[0].column_coverage(&allocation), (13, false));
+        assert_eq!(children[1].column_coverage(&allocation), (7, true));
     }
 
     #[cfg(feature = "ucx")]
