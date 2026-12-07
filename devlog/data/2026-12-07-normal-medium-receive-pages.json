@@ -1,0 +1,1640 @@
+{
+  "date": "2026-12-07",
+  "transport": "ucx",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "ready",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0",
+    "rustc": "1.100.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "metric_unit": "decimal Gb/s",
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "scope": "Full public API and complete output destruction. Ready connection preparation is reported separately; all existing profiling remains enabled.",
+  "validation": {
+    "python_passed": 1062,
+    "python_skipped": 28,
+    "compileall_passed": true,
+    "linux_ucx_gates_on_both_nodes": true
+  },
+  "environment": "x86 ready receive page preparation",
+  "source": "c64e8297a0b968521cba4ef349f680d101198548",
+  "hardware": [
+    {
+      "role": "client",
+      "architecture": "x86_64",
+      "base_page_bytes": 4096,
+      "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+      "gpu_model": "L20Z",
+      "gpu_count": 8,
+      "transparent_hugepage": "never",
+      "rdma": {
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible mlx5 VF functions have one sibling PCI function with vendor 0x15b3 and device 0x1021 under each recorded parent.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 VF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    },
+    {
+      "role": "storage",
+      "architecture": "x86_64",
+      "base_page_bytes": 4096,
+      "platform": "Linux-5.10.134-16.101.al8.x86_64-x86_64-with-glibc2.39",
+      "gpu_model": "L20Z",
+      "gpu_count": 8,
+      "transparent_hugepage": "never",
+      "rdma": {
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible mlx5 VF functions have one sibling PCI function with vendor 0x15b3 and device 0x1021 under each recorded parent.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 VF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    }
+  ],
+  "nic_label": "8 \u00d7 200 Gb/s mlx5 VF ports per node; ConnectX-7 hardware, RoCE v2 capable",
+  "nic_scope": "Port speed and available device count describe capacity, not measured bandwidth. Per-rail payload utilization was not verified; netdev byte counters do not account for these RDMA transfers.",
+  "comparison_scope": "Same workload, resource requests, runtime, transport settings, timing and profiling. Physical nodes differ; the client kernel patch changed from 5.10.134-16.101 to 5.10.134-19.103. No same-host causal speedup claim.",
+  "run_completed_successfully": true,
+  "target_gbps": 100,
+  "performance_target_met": false,
+  "target_met_by_mean": {
+    "put": false,
+    "get": false
+  },
+  "target_met_on_every_round": {
+    "put": false,
+    "get": false
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 1.3310751251410693,
+      "get_seconds": 0.9546171850524843,
+      "put_gbps": 48.40035563971056,
+      "get_gbps": 67.48727180776447,
+      "e2e_gbps": 56.37198773665604
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.6599937069695443,
+      "get_seconds": 0.8268317240290344,
+      "put_gbps": 97.61382382843371,
+      "get_gbps": 77.91731687079985,
+      "e2e_gbps": 86.66048898118638
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.6324332649819553,
+      "get_seconds": 0.8002840899862349,
+      "put_gbps": 101.86767997068937,
+      "get_gbps": 80.50204951732593,
+      "e2e_gbps": 89.93331338745509
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.7021152719389647,
+      "get_seconds": 0.797404055017978,
+      "put_gbps": 91.7577383868677,
+      "get_gbps": 80.79280389230966,
+      "e2e_gbps": 85.92688107693844
+    }
+  ],
+  "average": {
+    "put_seconds": 0.8314043422578834,
+    "get_seconds": 0.8447842635214329,
+    "put_gbps": 84.90989945642534,
+    "get_gbps": 76.67486052204998,
+    "e2e_gbps": 79.723167795559
+  },
+  "verification": {
+    "source": "c64e8297a0b968521cba4ef349f680d101198548",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "ordinary_medium_rounds": 4
+  },
+  "connection_preparation": {
+    "source": "c64e8297a0b968521cba4ef349f680d101198548",
+    "connection_mode": "ready",
+    "scope": "Connection preparation envelope spans the first owner start through the last successful protocol ping. It excludes discovery and other tq.init work, and is not complete tq.init latency. Stage unions overlap.",
+    "roles": {
+      "put": {
+        "prepared_connections": 8,
+        "preparation_envelope_seconds": 0.693967823,
+        "preparation_union_seconds": 0.693967823,
+        "initialization_stages": {
+          "ucx.context_open": {
+            "calls": 1,
+            "union_seconds": 0.224762051
+          },
+          "ucx.worker_open": {
+            "calls": 1,
+            "union_seconds": 0.090824577
+          },
+          "ucx.endpoint_connect": {
+            "calls": 8,
+            "union_seconds": 0.259780428
+          }
+        },
+        "rounds": [
+          {
+            "round": 1,
+            "actor_seconds": 1.324158121,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 1.204198623
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.295935213
+              }
+            }
+          },
+          {
+            "round": 2,
+            "actor_seconds": 0.657927321,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 0.206942222
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.08445865
+              }
+            }
+          },
+          {
+            "round": 3,
+            "actor_seconds": 0.630659281,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 0.20723484
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.083786674
+              }
+            }
+          },
+          {
+            "round": 4,
+            "actor_seconds": 0.700290436,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 0.355117202
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.153132547
+              }
+            }
+          }
+        ]
+      },
+      "get": {
+        "prepared_connections": 8,
+        "preparation_envelope_seconds": 0.663461277,
+        "preparation_union_seconds": 0.663461277,
+        "initialization_stages": {
+          "ucx.context_open": {
+            "calls": 1,
+            "union_seconds": 0.212549173
+          },
+          "ucx.worker_open": {
+            "calls": 1,
+            "union_seconds": 0.089724584
+          },
+          "ucx.endpoint_connect": {
+            "calls": 8,
+            "union_seconds": 0.251580736
+          }
+        },
+        "rounds": [
+          {
+            "round": 1,
+            "actor_seconds": 0.952194155,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.003084322
+              },
+              "ucx.rma.output_map": {
+                "calls": 16,
+                "union_seconds": 0.067621903
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.229547081
+              },
+              "output.copy_worker": {
+                "calls": 3476,
+                "union_seconds": 0.397819644
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.382624352
+              }
+            }
+          },
+          {
+            "round": 2,
+            "actor_seconds": 0.824435747,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.002773809
+              },
+              "ucx.rma.output_map": {
+                "calls": 16,
+                "union_seconds": 8.7806e-05
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.273431575
+              },
+              "output.copy_worker": {
+                "calls": 3500,
+                "union_seconds": 0.363760774
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.385489075
+              }
+            }
+          },
+          {
+            "round": 3,
+            "actor_seconds": 0.797904672,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.003300901
+              },
+              "ucx.rma.output_map": {
+                "calls": 16,
+                "union_seconds": 9.5975e-05
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.180624304
+              },
+              "output.copy_worker": {
+                "calls": 3159,
+                "union_seconds": 0.366925284
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.383082869
+              }
+            }
+          },
+          {
+            "round": 4,
+            "actor_seconds": 0.795136062,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.002992949
+              },
+              "ucx.rma.output_map": {
+                "calls": 16,
+                "union_seconds": 7.886e-05
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.076314709
+              },
+              "output.copy_worker": {
+                "calls": 2989,
+                "union_seconds": 0.374507903
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.377397561
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "stage_intervals": {
+    "source": "c64e8297a0b968521cba4ef349f680d101198548",
+    "scope": "Same-process actor intervals. Stage unions overlap and are not additive. Pool status 0 means hit and 1 allocation. Alignment is a scheduling hint and does not report the backing page size.",
+    "rounds": [
+      {
+        "round": 1,
+        "operation": "put",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.output_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.read": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ffi.output_release": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.discard_pages": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "routing.snapshot": {
+            "calls": 128,
+            "union_seconds": 1.204198623,
+            "sum_seconds": 1.204198623,
+            "cpu_seconds": 0.013147092
+          },
+          "ucx.region_map": {
+            "calls": 128,
+            "union_seconds": 0.295935213,
+            "sum_seconds": 0.580516394,
+            "cpu_seconds": 0.525240804
+          },
+          "ucx.send.payload": {
+            "calls": 976,
+            "union_seconds": 1.146718003,
+            "sum_seconds": 9.14912906,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {},
+        "snapshot_pool_states": {
+          "1": 16,
+          "0": 112
+        }
+      },
+      {
+        "round": 2,
+        "operation": "put",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.output_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.read": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ffi.output_release": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.discard_pages": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "routing.snapshot": {
+            "calls": 128,
+            "union_seconds": 0.206942222,
+            "sum_seconds": 0.206942222,
+            "cpu_seconds": 0.012210762
+          },
+          "ucx.region_map": {
+            "calls": 128,
+            "union_seconds": 0.08445865,
+            "sum_seconds": 0.322212018,
+            "cpu_seconds": 0.311711697
+          },
+          "ucx.send.payload": {
+            "calls": 976,
+            "union_seconds": 0.559139058,
+            "sum_seconds": 10.598561603,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {},
+        "snapshot_pool_states": {
+          "0": 124,
+          "1": 4
+        }
+      },
+      {
+        "round": 3,
+        "operation": "put",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.output_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.read": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ffi.output_release": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.discard_pages": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "routing.snapshot": {
+            "calls": 128,
+            "union_seconds": 0.20723484,
+            "sum_seconds": 0.20723484,
+            "cpu_seconds": 0.012441435
+          },
+          "ucx.region_map": {
+            "calls": 128,
+            "union_seconds": 0.083786674,
+            "sum_seconds": 0.367615026,
+            "cpu_seconds": 0.359382421
+          },
+          "ucx.send.payload": {
+            "calls": 976,
+            "union_seconds": 0.541213931,
+            "sum_seconds": 10.537299388,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {},
+        "snapshot_pool_states": {
+          "0": 124,
+          "1": 4
+        }
+      },
+      {
+        "round": 4,
+        "operation": "put",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.output_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.rma.read": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ffi.output_release": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "output.discard_pages": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "routing.snapshot": {
+            "calls": 128,
+            "union_seconds": 0.355117202,
+            "sum_seconds": 0.355117202,
+            "cpu_seconds": 0.012841628
+          },
+          "ucx.region_map": {
+            "calls": 128,
+            "union_seconds": 0.153132547,
+            "sum_seconds": 0.623032848,
+            "cpu_seconds": 0.605238007
+          },
+          "ucx.send.payload": {
+            "calls": 976,
+            "union_seconds": 0.568015994,
+            "sum_seconds": 9.725248423,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {},
+        "snapshot_pool_states": {
+          "0": 122,
+          "1": 6
+        }
+      },
+      {
+        "round": 1,
+        "operation": "get",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 16,
+            "union_seconds": 0.003084322,
+            "sum_seconds": 0.015079081,
+            "cpu_seconds": 0.003834626
+          },
+          "ucx.rma.output_map": {
+            "calls": 16,
+            "union_seconds": 0.067621903,
+            "sum_seconds": 0.188706899,
+            "cpu_seconds": 0.160367116
+          },
+          "ucx.rma.read": {
+            "calls": 480,
+            "union_seconds": 0.229547081,
+            "sum_seconds": 0.673216896,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 3476,
+            "union_seconds": 0.397819644,
+            "sum_seconds": 2.98577887,
+            "cpu_seconds": 2.950532129
+          },
+          "ffi.output_release": {
+            "calls": 15,
+            "union_seconds": 0.382624352,
+            "sum_seconds": 0.382624352,
+            "cpu_seconds": 0.000440164
+          },
+          "output.discard_pages": {
+            "calls": 15,
+            "union_seconds": 0.382341537,
+            "sum_seconds": 0.382341537,
+            "cpu_seconds": 0.000154753
+          },
+          "routing.snapshot": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.region_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.send.payload": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {
+          "12272": 33,
+          "4080": 29,
+          "2097152": 1814,
+          "2101248": 380,
+          "2088976": 43,
+          "2080784": 42,
+          "28656": 28,
+          "36848": 24,
+          "2064400": 46,
+          "2056208": 41,
+          "45040": 27,
+          "2048016": 44,
+          "61424": 9,
+          "2035728": 23,
+          "2125808": 28,
+          "2101232": 24,
+          "2150384": 23,
+          "2039824": 44,
+          "2142192": 32,
+          "2109424": 18,
+          "4186128": 19,
+          "4194304": 258,
+          "2158576": 14,
+          "4145168": 20,
+          "4177936": 22,
+          "4214768": 7,
+          "4247536": 10,
+          "4169744": 19,
+          "4198400": 64,
+          "4136976": 20,
+          "4231152": 12,
+          "4153360": 22,
+          "53232": 31,
+          "2134000": 27,
+          "2117616": 33,
+          "4222960": 8,
+          "4161552": 18,
+          "4198384": 9,
+          "4206576": 13,
+          "4255728": 9,
+          "4132880": 9,
+          "2072592": 44,
+          "20464": 23,
+          "4239344": 5,
+          "8388608": 8
+        },
+        "snapshot_pool_states": {
+          "1": 16
+        }
+      },
+      {
+        "round": 2,
+        "operation": "get",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 16,
+            "union_seconds": 0.002773809,
+            "sum_seconds": 0.017864208,
+            "cpu_seconds": 0.003721357
+          },
+          "ucx.rma.output_map": {
+            "calls": 16,
+            "union_seconds": 8.7806e-05,
+            "sum_seconds": 8.7806e-05,
+            "cpu_seconds": 7.1194e-05
+          },
+          "ucx.rma.read": {
+            "calls": 480,
+            "union_seconds": 0.273431575,
+            "sum_seconds": 0.961583898,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 3500,
+            "union_seconds": 0.363760774,
+            "sum_seconds": 2.722699074,
+            "cpu_seconds": 2.674861328
+          },
+          "ffi.output_release": {
+            "calls": 15,
+            "union_seconds": 0.385489075,
+            "sum_seconds": 0.385489075,
+            "cpu_seconds": 0.000488874
+          },
+          "output.discard_pages": {
+            "calls": 15,
+            "union_seconds": 0.385145273,
+            "sum_seconds": 0.385145273,
+            "cpu_seconds": 0.000141546
+          },
+          "routing.snapshot": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.region_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.send.payload": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {
+          "4080": 41,
+          "2097152": 1831,
+          "2088976": 36,
+          "2101248": 385,
+          "12272": 25,
+          "2080784": 39,
+          "20464": 25,
+          "2072592": 49,
+          "28656": 33,
+          "2064400": 42,
+          "2101232": 42,
+          "2117616": 36,
+          "2125808": 14,
+          "2109424": 33,
+          "4194304": 260,
+          "4161552": 22,
+          "2134000": 32,
+          "4153360": 26,
+          "36848": 24,
+          "2056208": 38,
+          "4186128": 28,
+          "2142192": 18,
+          "4145168": 17,
+          "53232": 28,
+          "2039824": 41,
+          "2093072": 28,
+          "4169744": 15,
+          "4177936": 25,
+          "2150384": 22,
+          "4136976": 23,
+          "4247536": 14,
+          "4198400": 63,
+          "4231152": 8,
+          "45040": 39,
+          "2048016": 47,
+          "4190224": 4,
+          "4198384": 12,
+          "4222960": 17,
+          "4239344": 7,
+          "4214768": 3,
+          "4206576": 6,
+          "6295536": 1,
+          "8388608": 1
+        },
+        "snapshot_pool_states": {
+          "0": 16
+        }
+      },
+      {
+        "round": 3,
+        "operation": "get",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 16,
+            "union_seconds": 0.003300901,
+            "sum_seconds": 0.018139414,
+            "cpu_seconds": 0.003812255
+          },
+          "ucx.rma.output_map": {
+            "calls": 16,
+            "union_seconds": 9.5975e-05,
+            "sum_seconds": 9.5975e-05,
+            "cpu_seconds": 7.9085e-05
+          },
+          "ucx.rma.read": {
+            "calls": 480,
+            "union_seconds": 0.180624304,
+            "sum_seconds": 0.441029003,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 3159,
+            "union_seconds": 0.366925284,
+            "sum_seconds": 2.752151474,
+            "cpu_seconds": 2.651988297
+          },
+          "ffi.output_release": {
+            "calls": 15,
+            "union_seconds": 0.383082869,
+            "sum_seconds": 0.383082869,
+            "cpu_seconds": 0.000459493
+          },
+          "output.discard_pages": {
+            "calls": 15,
+            "union_seconds": 0.382775391,
+            "sum_seconds": 0.382775391,
+            "cpu_seconds": 0.000151673
+          },
+          "routing.snapshot": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.region_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.send.payload": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {
+          "4080": 26,
+          "12272": 20,
+          "2097152": 1400,
+          "2101248": 333,
+          "20464": 20,
+          "2088976": 32,
+          "28656": 18,
+          "2080784": 35,
+          "2072592": 37,
+          "2064400": 32,
+          "2109424": 30,
+          "2101232": 33,
+          "2117616": 27,
+          "2125808": 34,
+          "4194304": 353,
+          "4161552": 32,
+          "2134000": 28,
+          "4186128": 31,
+          "4153360": 34,
+          "36848": 19,
+          "2056208": 30,
+          "4239344": 15,
+          "4145168": 28,
+          "4198400": 113,
+          "45040": 20,
+          "2048016": 36,
+          "2142192": 29,
+          "2150384": 31,
+          "4247536": 14,
+          "4136976": 30,
+          "4231152": 17,
+          "53232": 19,
+          "2039824": 34,
+          "4214768": 17,
+          "4169744": 27,
+          "4198384": 36,
+          "4190224": 11,
+          "2093072": 21,
+          "4177936": 28,
+          "4206576": 13,
+          "4222960": 12,
+          "8388608": 4
+        },
+        "snapshot_pool_states": {
+          "0": 16
+        }
+      },
+      {
+        "round": 4,
+        "operation": "get",
+        "stages": {
+          "batch_read.layout": {
+            "calls": 16,
+            "union_seconds": 0.002992949,
+            "sum_seconds": 0.018271981,
+            "cpu_seconds": 0.003648819
+          },
+          "ucx.rma.output_map": {
+            "calls": 16,
+            "union_seconds": 7.886e-05,
+            "sum_seconds": 7.886e-05,
+            "cpu_seconds": 6.3062e-05
+          },
+          "ucx.rma.read": {
+            "calls": 480,
+            "union_seconds": 0.076314709,
+            "sum_seconds": 0.266678221,
+            "cpu_seconds": 0.0
+          },
+          "output.copy_worker": {
+            "calls": 2989,
+            "union_seconds": 0.374507903,
+            "sum_seconds": 2.78772422,
+            "cpu_seconds": 2.686031153
+          },
+          "ffi.output_release": {
+            "calls": 15,
+            "union_seconds": 0.377397561,
+            "sum_seconds": 0.377397561,
+            "cpu_seconds": 0.000483312
+          },
+          "output.discard_pages": {
+            "calls": 15,
+            "union_seconds": 0.377067908,
+            "sum_seconds": 0.377067908,
+            "cpu_seconds": 0.000150174
+          },
+          "routing.snapshot": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.region_map": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "ucx.send.payload": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.plan": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          },
+          "copy.execute": {
+            "calls": 0,
+            "union_seconds": 0.0,
+            "sum_seconds": 0.0,
+            "cpu_seconds": 0.0
+          }
+        },
+        "plans": 0,
+        "planned_bytes": 0,
+        "task_counts": {},
+        "alignment_spans": {},
+        "copy_worker_sizes": {
+          "4080": 21,
+          "2097152": 1188,
+          "2088976": 29,
+          "2101248": 308,
+          "12272": 20,
+          "2080784": 30,
+          "20464": 12,
+          "2072592": 25,
+          "2117616": 32,
+          "2125808": 22,
+          "2064400": 36,
+          "2109424": 25,
+          "4194304": 395,
+          "4161552": 28,
+          "28656": 23,
+          "2101232": 39,
+          "2134000": 22,
+          "4153360": 37,
+          "4177936": 33,
+          "36848": 15,
+          "2056208": 26,
+          "4169744": 37,
+          "2142192": 32,
+          "4145168": 35,
+          "4186128": 35,
+          "4239344": 16,
+          "4206576": 18,
+          "4198400": 135,
+          "45040": 15,
+          "2048016": 28,
+          "2150384": 27,
+          "4136976": 35,
+          "4198384": 33,
+          "4231152": 26,
+          "4247536": 18,
+          "53232": 19,
+          "2039824": 29,
+          "4222960": 19,
+          "4190224": 13,
+          "2093072": 19,
+          "6295536": 3,
+          "8388608": 13,
+          "4214768": 18
+        },
+        "snapshot_pool_states": {
+          "0": 16
+        }
+      }
+    ]
+  },
+  "receive_page_preparation": {
+    "scope": "Same-process spans starting inside each actor request. Stage unions may overlap; thread CPU sums are not elapsed API time.",
+    "rounds": [
+      {
+        "operation": "put",
+        "round": 1,
+        "actor_seconds": 1.324158121,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ucx.rma.output_map": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 128,
+            "bytes": 8053063680,
+            "union_seconds": 1.204198623,
+            "thread_cpu_seconds": 0.013147092,
+            "minor_faults": 516
+          },
+          "routing.snapshot_worker": {
+            "events": 1024,
+            "bytes": 8053063680,
+            "union_seconds": 1.188125667,
+            "thread_cpu_seconds": 3.032967217,
+            "minor_faults": 475067
+          },
+          "output.copy_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ffi.output_release": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.0
+      },
+      {
+        "operation": "put",
+        "round": 2,
+        "actor_seconds": 0.657927321,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ucx.rma.output_map": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 128,
+            "bytes": 8053063680,
+            "union_seconds": 0.206942222,
+            "thread_cpu_seconds": 0.012210762,
+            "minor_faults": 158
+          },
+          "routing.snapshot_worker": {
+            "events": 1024,
+            "bytes": 8053063680,
+            "union_seconds": 0.191006303,
+            "thread_cpu_seconds": 1.456626441,
+            "minor_faults": 65280
+          },
+          "output.copy_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ffi.output_release": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.0
+      },
+      {
+        "operation": "put",
+        "round": 3,
+        "actor_seconds": 0.630659281,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ucx.rma.output_map": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 128,
+            "bytes": 8053063680,
+            "union_seconds": 0.20723484,
+            "thread_cpu_seconds": 0.012441435,
+            "minor_faults": 113
+          },
+          "routing.snapshot_worker": {
+            "events": 1024,
+            "bytes": 8053063680,
+            "union_seconds": 0.190866209,
+            "thread_cpu_seconds": 1.451262251,
+            "minor_faults": 65280
+          },
+          "output.copy_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ffi.output_release": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.0
+      },
+      {
+        "operation": "put",
+        "round": 4,
+        "actor_seconds": 0.700290436,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ucx.rma.output_map": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 128,
+            "bytes": 8053063680,
+            "union_seconds": 0.355117202,
+            "thread_cpu_seconds": 0.012841628,
+            "minor_faults": 59
+          },
+          "routing.snapshot_worker": {
+            "events": 1024,
+            "bytes": 8053063680,
+            "union_seconds": 0.338179951,
+            "thread_cpu_seconds": 1.740912543,
+            "minor_faults": 120997
+          },
+          "output.copy_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "ffi.output_release": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.0
+      },
+      {
+        "operation": "get",
+        "round": 1,
+        "actor_seconds": 0.952194155,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 0.037878992,
+            "thread_cpu_seconds": 0.132952601,
+            "minor_faults": 65536
+          },
+          "ucx.rma.output_map": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 0.067621903,
+            "thread_cpu_seconds": 0.160367116,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "output.copy_worker": {
+            "events": 3476,
+            "bytes": 8053063680,
+            "union_seconds": 0.397819644,
+            "thread_cpu_seconds": 2.950532129,
+            "minor_faults": 999
+          },
+          "ffi.output_release": {
+            "events": 15,
+            "bytes": 8053063680,
+            "union_seconds": 0.382624352,
+            "thread_cpu_seconds": 0.000440164,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.087363844
+      },
+      {
+        "operation": "get",
+        "round": 2,
+        "actor_seconds": 0.824435747,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 0.0015041,
+            "thread_cpu_seconds": 0.001474429,
+            "minor_faults": 0
+          },
+          "ucx.rma.output_map": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 8.7806e-05,
+            "thread_cpu_seconds": 7.1194e-05,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "output.copy_worker": {
+            "events": 3500,
+            "bytes": 8053063680,
+            "union_seconds": 0.363760774,
+            "thread_cpu_seconds": 2.674861328,
+            "minor_faults": 948
+          },
+          "ffi.output_release": {
+            "events": 15,
+            "bytes": 8053063680,
+            "union_seconds": 0.385489075,
+            "thread_cpu_seconds": 0.000488874,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.001591906
+      },
+      {
+        "operation": "get",
+        "round": 3,
+        "actor_seconds": 0.797904672,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 0.001389433,
+            "thread_cpu_seconds": 0.001362769,
+            "minor_faults": 0
+          },
+          "ucx.rma.output_map": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 9.5975e-05,
+            "thread_cpu_seconds": 7.9085e-05,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "output.copy_worker": {
+            "events": 3159,
+            "bytes": 8053063680,
+            "union_seconds": 0.366925284,
+            "thread_cpu_seconds": 2.651988297,
+            "minor_faults": 949
+          },
+          "ffi.output_release": {
+            "events": 15,
+            "bytes": 8053063680,
+            "union_seconds": 0.383082869,
+            "thread_cpu_seconds": 0.000459493,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.001485408
+      },
+      {
+        "operation": "get",
+        "round": 4,
+        "actor_seconds": 0.795136062,
+        "stages": {
+          "ucx.receive_page_prepare": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 0.001453784,
+            "thread_cpu_seconds": 0.001431291,
+            "minor_faults": 0
+          },
+          "ucx.rma.output_map": {
+            "events": 16,
+            "bytes": 268435456,
+            "union_seconds": 7.886e-05,
+            "thread_cpu_seconds": 6.3062e-05,
+            "minor_faults": 0
+          },
+          "routing.snapshot": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "routing.snapshot_worker": {
+            "events": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "thread_cpu_seconds": 0.0,
+            "minor_faults": 0
+          },
+          "output.copy_worker": {
+            "events": 2989,
+            "bytes": 8053063680,
+            "union_seconds": 0.374507903,
+            "thread_cpu_seconds": 2.686031153,
+            "minor_faults": 956
+          },
+          "ffi.output_release": {
+            "events": 15,
+            "bytes": 8053063680,
+            "union_seconds": 0.377397561,
+            "thread_cpu_seconds": 0.000483312,
+            "minor_faults": 0
+          }
+        },
+        "prepare_and_map_union_seconds": 0.001532644
+      }
+    ]
+  },
+  "release_kernel_samples": {
+    "scope": "Kernel CPU samples within synchronous GET MADV_DONTNEED worker spans. 5 ms CPU clock period; inclusive symbols overlap. This is not wall-time attribution or proof that every spinlock sample represents contention.",
+    "lost_samples": 0,
+    "rounds": [
+      {
+        "round": 1,
+        "calls": 120,
+        "release_union_seconds": 0.382341537,
+        "thread_cpu_seconds": 1.782713129,
+        "cpu_samples": 347,
+        "samples_with_write_lock_slowpath": 269
+      },
+      {
+        "round": 2,
+        "calls": 120,
+        "release_union_seconds": 0.385145273,
+        "thread_cpu_seconds": 1.809029554,
+        "cpu_samples": 342,
+        "samples_with_write_lock_slowpath": 268
+      },
+      {
+        "round": 3,
+        "calls": 120,
+        "release_union_seconds": 0.382775391,
+        "thread_cpu_seconds": 1.831671507,
+        "cpu_samples": 351,
+        "samples_with_write_lock_slowpath": 275
+      },
+      {
+        "round": 4,
+        "calls": 120,
+        "release_union_seconds": 0.377067908,
+        "thread_cpu_seconds": 1.779130886,
+        "cpu_samples": 344,
+        "samples_with_write_lock_slowpath": 269
+      }
+    ]
+  }
+}
