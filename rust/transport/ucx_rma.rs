@@ -99,7 +99,7 @@ pub(super) fn supported() -> bool {
     unsafe { tq_ucx_rma_supported() != 0 }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct RegionDescriptor {
     address: u64,
     length: usize,
@@ -304,6 +304,7 @@ fn export_window(
 struct RemoteKey {
     _channel: Arc<Channel>,
     handle: NonNull<c_void>,
+    descriptor: RegionDescriptor,
 }
 impl Drop for RemoteKey {
     fn drop(&mut self) {
@@ -311,7 +312,7 @@ impl Drop for RemoteKey {
     }
 }
 impl RemoteKey {
-    fn new(channel: &Arc<Channel>, descriptor: &RegionDescriptor) -> Result<Self> {
+    fn new(channel: &Arc<Channel>, descriptor: &RegionDescriptor) -> Result<Rc<Self>> {
         let rmpv::Value::Binary(key) = &descriptor.key else {
             return Err("RMA key must be binary".into());
         };
@@ -324,6 +325,7 @@ impl RemoteKey {
         {
             return Err("invalid remote region".into());
         }
+        let span = trace::Span::new("ucx.rma.key_unpack", key.len() as u64);
         let mut handle = std::ptr::null_mut();
         check(unsafe {
             tq_ucx_remote_unpack(
@@ -334,10 +336,15 @@ impl RemoteKey {
                 &mut handle,
             )
         })?;
-        Ok(Self {
+        let key = Rc::new(Self {
             _channel: Arc::clone(channel),
             handle: NonNull::new(handle).ok_or("empty UCX remote key")?,
-        })
+            descriptor: descriptor.clone(),
+        });
+        span.finish(0);
+        #[cfg(test)]
+        group_tests::unpacked_key();
+        Ok(key)
     }
 }
 
@@ -817,6 +824,7 @@ pub(super) fn call_group(
     // may still borrow a previous wave's scratch slot and output grant.
     let mut active = vec![];
     let mut completed = vec![];
+    let mut remote_keys = vec![vec![]; peers.len()];
     let mut copying = CopyCompletions {
         available: (0..targets.windows.len()).rev().collect(),
         pending: vec![],
@@ -831,6 +839,7 @@ pub(super) fn call_group(
                 budget,
                 &mut active,
                 &mut copying,
+                &mut remote_keys,
                 copies,
                 scope,
             )?;
@@ -918,6 +927,7 @@ fn read_wave<'scope>(
     budget: Budget,
     active: &mut Vec<PeerRead>,
     copying: &mut CopyCompletions,
+    remote_keys: &mut [Vec<Rc<RemoteKey>>],
     copies: &'scope CopyExecutor,
     scope: &rayon::Scope<'scope>,
 ) -> std::result::Result<(), ReadError> {
@@ -1015,8 +1025,17 @@ fn read_wave<'scope>(
                 let keys = descriptor
                     .regions
                     .iter()
-                    .map(|r| RemoteKey::new(&peers[endpoint].channel, r))
+                    .enumerate()
+                    .map(|(index, region)| {
+                        // Only the preceding descriptor set for this peer is
+                        // cached. Changed addresses, extents or keys must unpack.
+                        match remote_keys[endpoint].get(index) {
+                            Some(key) if key.descriptor == *region => Ok(Rc::clone(key)),
+                            _ => RemoteKey::new(&peers[endpoint].channel, region),
+                        }
+                    })
                     .collect::<Result<Vec<_>>>()?;
+                remote_keys[endpoint].clone_from(&keys);
                 let lease = Rc::new(ReadLease {
                     targets: Rc::clone(targets),
                     keys,

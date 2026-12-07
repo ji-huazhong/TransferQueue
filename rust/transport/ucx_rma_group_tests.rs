@@ -18,6 +18,11 @@ thread_local! {
     static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
     static AFTER_WINDOWS: RefCell<Option<(usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
     static LAZY_MAP: RefCell<Option<(bool, Vec<usize>)>> = const { RefCell::new(None) };
+    static KEY_UNPACKS: Cell<usize> = const { Cell::new(0) };
+}
+
+pub(super) fn unpacked_key() {
+    KEY_UNPACKS.set(KEY_UNPACKS.get() + 1);
 }
 
 pub(super) fn before_lazy_map(submitted: usize) -> Result<()> {
@@ -117,6 +122,7 @@ impl Drop for ResetGate {
         COPYING.with(|slot| slot.borrow_mut().take());
         AFTER_WINDOWS.with(|slot| slot.borrow_mut().take());
         LAZY_MAP.with(|slot| slot.borrow_mut().take());
+        KEY_UNPACKS.set(0);
     }
 }
 
@@ -126,6 +132,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 #[test]
 fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
     for capacity in [0, BYTES, 2 * BYTES] {
+        let _reset = ResetGate;
         let service = Service::default();
         let stored: Vec<String> = (0..3).map(|i| format!("row-{i}")).collect();
         let request = |op: &str, keys: Vec<String>| Request {
@@ -209,6 +216,9 @@ fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
             output.finish().unwrap(),
             vec![[vec![9; BYTES], vec![7; BYTES], vec![9; BYTES]].concat()]
         );
+        if capacity > 0 {
+            assert_eq!(KEY_UNPACKS.get(), 1);
+        }
         let mut release = request("get_rma_release", vec![]);
         release.read_lease = Some(token);
         group.call(0, vec![frame(&release)], None).unwrap();
@@ -621,6 +631,98 @@ fn late_peer_failure_joins_cpu_copy_before_unmapping_its_source() {
     });
     delayed_peer(true, Some(37));
     witness.join().unwrap();
+}
+
+#[test]
+fn reused_remote_key_honors_changed_extent_on_the_same_peer() {
+    for credit in [73, 3 * BYTES] {
+        let _reset = ResetGate;
+        let keys: Vec<_> = (0..3).map(|i| format!("row-{i}")).collect();
+        let output = Arc::new(
+            BatchOutput::new(keys.clone(), vec![field(3)], vec![(0, 1), (1, 2), (2, 3)]).unwrap(),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+        let (release, done) = mpsc::channel();
+        let server = thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
+            let source = registered::RegisteredRegion::owned(
+                Arc::clone(&connection.channel),
+                Arc::new([vec![7; BYTES], vec![9; BYTES]].concat()),
+                0..2 * BYTES,
+            )
+            .unwrap();
+            let buffer = source.send_buffer(0..2 * BYTES).unwrap();
+            let mut key = std::ptr::null_mut();
+            let mut length = 0;
+            check(unsafe {
+                tq_ucx_region_pack(
+                    connection.channel.as_ptr(),
+                    buffer.region,
+                    &mut key,
+                    &mut length,
+                )
+            })
+            .unwrap();
+            let packed = unsafe { std::slice::from_raw_parts(key.cast::<u8>(), length) }.to_vec();
+            unsafe { tq_ucx_key_release(key) };
+            for row in 0..3 {
+                assert_eq!(
+                    connection.receive(TIMEOUT).unwrap().unwrap(),
+                    vec![b"request".to_vec()]
+                );
+                let offset = if row == 2 { BYTES } else { 0 };
+                let descriptor = Descriptor {
+                    version: 1,
+                    response: Response {
+                        keys: vec![format!("row-{row}")],
+                        fields: vec![field(1)],
+                        ..Default::default()
+                    },
+                    regions: vec![RegionDescriptor {
+                        address: buffer.data as usize as u64,
+                        length: offset + BYTES,
+                        key: rmpv::Value::Binary(packed.clone()),
+                    }],
+                    payload: vec![vec![SourceSpan {
+                        region: 0,
+                        offset,
+                        length: BYTES,
+                    }]],
+                };
+                connection
+                    .send_frames(&[Frame::Owned(rmp_serde::to_vec_named(&descriptor).unwrap())])
+                    .unwrap();
+                let mut ack = [0];
+                check(connection.receive_bytes(&mut ack, TIMEOUT)).unwrap();
+                assert_eq!(ack, [0xd3]);
+            }
+            done.recv_timeout(TIMEOUT).unwrap();
+            drop(source);
+        });
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, credit).unwrap();
+        let requests = (0..3)
+            .map(|row| OutputRequest {
+                endpoint: 0,
+                packet: vec![Frame::Owned(b"request".to_vec())],
+                grant: output.begin(row, &keys[row..row + 1]).unwrap(),
+                context: trace::context(),
+                read_bytes: None,
+            })
+            .collect();
+        group
+            .call_into(requests, None, &CopyExecutor::new(2).unwrap())
+            .unwrap();
+        assert_eq!(KEY_UNPACKS.get(), 2);
+        assert_eq!(
+            output.finish().unwrap(),
+            vec![[vec![7; BYTES], vec![7; BYTES], vec![9; BYTES]].concat()]
+        );
+        drop(group);
+        release.send(()).unwrap();
+        server.join().unwrap();
+    }
 }
 
 #[test]

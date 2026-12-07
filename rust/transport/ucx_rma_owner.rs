@@ -39,7 +39,7 @@ unsafe extern "C" {
 // registrations shared with other peers remain on this serialized owner.
 pub(super) struct ReadLease {
     pub targets: Rc<Targets>,
-    pub keys: Vec<RemoteKey>,
+    pub keys: Vec<Rc<RemoteKey>>,
     pub write: RegisteredWrite,
 }
 
