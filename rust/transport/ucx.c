@@ -127,7 +127,9 @@ static unsigned progress(tq_ucx *channel) {
     tq_ucx_progress *p = channel->progress;
     tq_context *context = channel->owner->context;
     uint64_t begin = p ? now_ns() : 0;
-    pthread_mutex_lock(&context->worker_lock);
+    // Another owner may already be completing our requests. A poll must not
+    // queue behind its worker call before inspecting those atomic completions.
+    if (pthread_mutex_trylock(&context->worker_lock) != 0) return 0;
     uint64_t locked = p ? now_ns() : 0;
     unsigned made = ucp_worker_progress(context->worker);
     uint64_t returned = p ? now_ns() : 0;
@@ -360,7 +362,7 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
         if (channel->probe_active_poll) continue;
         // Shared-worker progress may belong to another connection. It must
         // not continually renew this request's initial busy-poll interval.
-        if (made) continue;
+        if (made || request_status(request) != UCS_INPROGRESS) continue;
         if (now() < spin_until) {
             if (channel->progress) ++channel->progress->yields;
             sched_yield();

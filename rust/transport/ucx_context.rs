@@ -181,13 +181,13 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let start = Arc::new(std::array::from_fn::<_, 4, _>(|_| {
-            crate::transport::probe_gate::StartGate::new(2)
+            crate::transport::probe_gate::StartGate::new(4)
         }));
         let timeout = Duration::from_secs(10);
         let server_factory = Arc::clone(&factory);
         let server = thread::spawn(move || {
             let mut sessions = vec![];
-            for _ in 0..2 {
+            for _ in 0..4 {
                 let (stream, _) = listener.accept().unwrap();
                 let factory = Arc::clone(&server_factory);
                 sessions.push(thread::spawn(move || {
@@ -209,7 +209,7 @@ mod tests {
                 session.join().unwrap();
             }
         });
-        let clients: Vec<_> = (0..2u8)
+        let clients: Vec<_> = (0..4u8)
             .map(|id| {
                 let factory = Arc::clone(&factory);
                 let start = Arc::clone(&start);
@@ -219,10 +219,9 @@ mod tests {
                     let mut connection =
                         Connection::finish_handshake(channel, stream, timeout, false, 0).unwrap();
                     for round in 0..4u8 {
-                        let packet = vec![
-                            vec![id, round],
-                            vec![id * 16 + round; 128 * 1024 + id as usize * 13],
-                        ];
+                        let length = [0, 37, 64 * 1024 + 7, 2 * 1024 * 1024 + 19]
+                            [(round as usize + id as usize) % 4];
+                        let packet = vec![vec![id, round], vec![id * 16 + round; length]];
                         start[round as usize].wait(timeout).unwrap();
                         connection.send(&packet).unwrap();
                         assert_eq!(connection.receive(timeout).unwrap().unwrap(), packet);
