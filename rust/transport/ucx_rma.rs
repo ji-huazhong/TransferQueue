@@ -139,7 +139,6 @@ fn export(
     channel: &Arc<Channel>,
     request: &Request,
     columns: &[&ColumnReadLease],
-    registrations: Option<&crate::read_snapshot::RegistrationRanges>,
 ) -> Result<(Export, Descriptor)> {
     let planning = trace::Span::new(
         "ucx.rma.source_plan",
@@ -166,22 +165,7 @@ fn export(
     let mut spans = BTreeMap::<usize, Vec<(Range<usize>, usize)>>::new();
     let mut regions = vec![];
     for (id, (owner, ranges)) in owners {
-        let ranges = if let Some(registrations) = registrations {
-            registrations
-                .get(&id)
-                .ok_or("source allocation absent from snapshot")?
-                .iter()
-                .filter(|cover| {
-                    ranges
-                        .iter()
-                        .any(|r| cover.start <= r.start && r.end <= cover.end)
-                })
-                .cloned()
-                .collect()
-        } else {
-            contiguous_ranges(ranges)
-        };
-        for range in ranges {
+        for range in contiguous_ranges(ranges) {
             let mapped = registered::RegisteredRegion::owned(
                 Arc::clone(channel),
                 Arc::clone(&owner),
@@ -443,69 +427,48 @@ struct Targets {
 }
 
 impl Targets {
-    fn new(channel: &Arc<Channel>, allocations: Vec<OutputAllocation>) -> Self {
+    fn new(
+        channel: &Arc<Channel>,
+        allocations: Vec<OutputAllocation>,
+        bytes: usize,
+        buffers: Option<&Arc<BufferPool>>,
+    ) -> Result<Self> {
+        let total = allocations
+            .iter()
+            .try_fold(0usize, |n, a| n.checked_add(a.len()))
+            .ok_or("output byte overflow")?;
+        let staged = total > bytes;
         let columns = allocations
             .into_iter()
             .map(|a| Target::retain(channel, a))
             .collect();
-        Self {
-            columns,
-            windows: vec![],
+        let mut windows = vec![];
+        if staged {
+            // All windows together consume at most this group's held Read credit.
+            // Return them to the existing cache only after all DMA, copies and
+            // registrations drain. Final user outputs never alias these windows.
+            for length in [bytes / 2, bytes - bytes / 2]
+                .into_iter()
+                .filter(|&n| n > 0)
+            {
+                windows.push(Target::retain(
+                    channel,
+                    OutputAllocation::scratch(length, buffers)?,
+                ));
+            }
         }
+        Ok(Self { columns, windows })
     }
 
-    fn map(&mut self, bytes: usize, buffers: Option<&Arc<BufferPool>>) -> Result<()> {
-        let total = self
-            .columns
-            .iter()
-            .try_fold(0usize, |n, target| {
-                n.checked_add(target.owner.as_ref().unwrap().len())
-            })
-            .ok_or("output byte overflow")?;
-        // Temporary outputs larger than the transfer window would repeatedly
-        // pin and unpin their full size on every UCX memory domain.
-        if total <= bytes {
-            let direct = self
-                .columns
-                .iter()
-                .enumerate()
-                .try_for_each(|(_index, target)| {
-                    #[cfg(test)]
-                    group_tests::before_output_map(_index)?;
-                    target.map()
-                });
-            if direct.is_ok() {
-                return Ok(());
-            }
-            // No DMA has started; release partial mappings before using windows.
-            for target in &mut self.columns {
-                target.unmap()?;
-            }
-            trace::record(
-                "ucx.rma.output_fallback",
-                trace::now(),
-                0,
-                total as u64,
-                1,
-                [0; 4],
-            );
-        }
-        let channel = &self
-            .columns
-            .first()
-            .ok_or("missing output allocation")?
-            .channel;
-        for length in [bytes / 2, bytes - bytes / 2]
-            .into_iter()
-            .filter(|&n| n > 0)
-        {
-            self.windows.push(Target::retain(
-                channel,
-                OutputAllocation::scratch(length, buffers)?,
-            ));
-        }
-        // Register the second slot only after the first native Read is posted.
-        self.windows[0].map()
+    fn map(&mut self) -> Result<()> {
+        let active = if self.windows.is_empty() {
+            &mut self.columns
+        } else {
+            // The first slot overlaps remote source preparation. Remaining
+            // slots register on demand after already-admitted Reads are posted.
+            &mut self.windows[..1]
+        };
+        active.iter().try_for_each(Target::map)
     }
 
     fn unmap(&mut self) -> Result<()> {
@@ -845,7 +808,7 @@ pub(super) fn call_group(
         }
         queued[request.endpoint].push_back(request);
     }
-    let mut targets = Targets::new(&peers[0].channel, allocations);
+    let mut targets = Targets::new(&peers[0].channel, allocations, budget.bytes, buffers)?;
     let metadata = control_receive::MetadataBudget::new();
     let receiving = queued
         .iter_mut()
@@ -859,7 +822,7 @@ pub(super) fn call_group(
         })
         .collect::<Result<Vec<_>>>()?;
     // Remote preparation overlaps registration of the first usable target.
-    targets.map(budget.bytes, buffers)?;
+    targets.map()?;
     let targets = Rc::new(targets);
     // These leases outlive the scope on success, failure and unwind. Copies
     // may still borrow an earlier request's scratch slot and output grant.
@@ -1214,14 +1177,14 @@ impl Connection {
             Ok(PreparedReply::Read { request, columns })
                 if self.channel.1 && request.op == "get_rma" =>
             {
-                let result = self.send_export(&request, &columns.iter().collect::<Vec<_>>(), None);
+                let result = self.send_export(&request, &columns.iter().collect::<Vec<_>>());
                 request_metrics.finish(&result);
                 return result;
             }
             Ok(PreparedReply::Snapshot { request, snapshot }) if self.channel.1 => {
-                let result = snapshot.select(&request).and_then(|columns| {
-                    self.send_export(&request, &columns, Some(&snapshot.registrations))
-                });
+                let result = snapshot
+                    .select(&request)
+                    .and_then(|columns| self.send_export(&request, &columns));
                 request_metrics.finish(&result);
                 return result;
             }
@@ -1237,12 +1200,7 @@ impl Connection {
         result
     }
 
-    fn send_export(
-        &mut self,
-        request: &Request,
-        columns: &[&ColumnReadLease],
-        registrations: Option<&crate::read_snapshot::RegistrationRanges>,
-    ) -> Result<()> {
+    fn send_export(&mut self, request: &Request, columns: &[&ColumnReadLease]) -> Result<()> {
         let sliced;
         let columns = if let Some(rows) = &request.read_rows {
             sliced = columns
@@ -1257,8 +1215,8 @@ impl Connection {
             .iter()
             .try_fold(0usize, |n, column| n.checked_add(column.payload_bytes))
             .ok_or("source byte overflow")?;
-        // Reuse one registered window within the existing cache credit. The
-        // ACK serializes exports, so a second slot cannot overlap source work.
+        // Export waits for the peer's ACK before another request. A second
+        // slot cannot overlap work and would take credit from other peers.
         self.prepare_payload_window(total, 1)?;
         let exported = if total > 0
             && self
@@ -1273,7 +1231,7 @@ impl Connection {
                 self.payload_window.take().unwrap(),
             )
         } else {
-            export(&self.channel, request, &columns, registrations)
+            export(&self.channel, request, &columns)
         };
         let (mut lease, descriptor) = match exported {
             Ok(value) => value,

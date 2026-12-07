@@ -18,7 +18,6 @@ thread_local! {
     static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
     static AFTER_WINDOWS: RefCell<Option<(usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
     static LAZY_MAP: RefCell<Option<(bool, Vec<usize>)>> = const { RefCell::new(None) };
-    static OUTPUT_MAP_FAILURE: Cell<Option<usize>> = const { Cell::new(None) };
     static KEY_UNPACKS: Cell<usize> = const { Cell::new(0) };
     static PEER_ACKS: RefCell<Option<(usize, usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
 }
@@ -101,13 +100,6 @@ pub(super) fn before_unmap() {
     });
 }
 
-pub(super) fn before_output_map(index: usize) -> Result<()> {
-    if OUTPUT_MAP_FAILURE.get() == Some(index) {
-        return Err("injected output registration failure".into());
-    }
-    Ok(())
-}
-
 pub(super) fn mapped_target(bytes: usize) {
     MAPPINGS.with(|m| m.borrow_mut().push(bytes));
 }
@@ -146,7 +138,6 @@ impl Drop for ResetGate {
         AFTER_WINDOWS.with(|slot| slot.borrow_mut().take());
         LAZY_MAP.with(|slot| slot.borrow_mut().take());
         KEY_UNPACKS.set(0);
-        OUTPUT_MAP_FAILURE.set(None);
         PEER_ACKS.with(|slot| slot.borrow_mut().take());
     }
 }
@@ -155,7 +146,7 @@ const BYTES: usize = 65537;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
-fn direct_and_cached_sources_preserve_snapshot_rows_across_clear_and_reuse() {
+fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
     for capacity in [0, BYTES, 2 * BYTES] {
         let _reset = ResetGate;
         let service = Service::default();
@@ -178,7 +169,6 @@ fn direct_and_cached_sources_preserve_snapshot_rows_across_clear_and_reuse() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
         let worker = thread::spawn(move || {
-            let _reset = ResetGate;
             let (socket, _) = listener.accept().unwrap();
             let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
             let cache = Arc::new(BufferPool::new("test.pool", capacity));
@@ -197,9 +187,6 @@ fn direct_and_cached_sources_preserve_snapshot_rows_across_clear_and_reuse() {
                         assert!(cache.reserve(capacity - BYTES).is_some());
                     }
                 }
-            }
-            if capacity == 0 {
-                assert!(connection.payload_window.is_none());
             }
             drop(connection);
             if capacity > 0 {
@@ -291,13 +278,8 @@ fn source_exports_merge_adjacent_fields_without_exposing_unselected_bytes() {
             "version": protocol::VERSION, "op": "get_rma", "keys": ["row"]
         }))
         .unwrap();
-        let (lease, descriptor) = export(
-            &channel,
-            &request,
-            &columns.iter().collect::<Vec<_>>(),
-            None,
-        )
-        .unwrap();
+        let (lease, descriptor) =
+            export(&channel, &request, &columns.iter().collect::<Vec<_>>()).unwrap();
         assert_eq!(descriptor.regions.len(), if canonical { 1 } else { 2 });
         assert_eq!(
             descriptor.regions.iter().map(|r| r.length).sum::<usize>(),
@@ -314,36 +296,6 @@ fn source_exports_merge_adjacent_fields_without_exposing_unselected_bytes() {
         }
         assert_eq!(lease.regions.len(), descriptor.regions.len());
         drop(lease);
-        let registry = Arc::new(crate::read_snapshot::Registry::default());
-        let mut session = crate::read_snapshot::Session::new(Arc::clone(&registry));
-        let begun = session.begin(Box::new(request.clone()), columns).unwrap();
-        let response: Response = rmp_serde::from_slice(&begun[0]).unwrap();
-        let mut read = request.clone();
-        read.read_lease = Some(response.data.as_str().unwrap().into());
-        let mut descriptors = vec![];
-        for name in ["a", "b"] {
-            read.select_fields = Some(vec![name.into()]);
-            let snapshot = registry.get(&read).unwrap();
-            let (lease, descriptor) = export(
-                &channel,
-                &read,
-                &snapshot.select(&read).unwrap(),
-                Some(&snapshot.registrations),
-            )
-            .unwrap();
-            assert_eq!(descriptor.regions.len(), 1);
-            assert_eq!(descriptor.regions[0].length, if canonical { 4 } else { 2 });
-            assert_eq!(descriptor.payload[0][0].length, 2);
-            descriptors.push(descriptor);
-            drop(lease);
-        }
-        if canonical {
-            assert_eq!(
-                descriptors[0].regions[0].address,
-                descriptors[1].regions[0].address
-            );
-            assert!(descriptors[0].regions[0].key == descriptors[1].regions[0].key);
-        }
     }
 }
 
@@ -352,7 +304,6 @@ fn failed_source_window_ack_closes_endpoint_before_releasing_cache_credit() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
-        let _reset = ResetGate;
         let (socket, _) = listener.accept().unwrap();
         let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
         let cache = Arc::new(BufferPool::new("test.pool", BYTES));
@@ -371,7 +322,6 @@ fn failed_source_window_ack_closes_endpoint_before_releasing_cache_credit() {
                 ..Default::default()
             },
             &[&source],
-            None,
         );
         assert!(
             result
@@ -547,7 +497,6 @@ fn first_read_posts_before_second_window_registration_and_failure_drains() {
 fn staged_reads_recycle_windows_after_success_and_late_failure() {
     const CREDIT: usize = 32768;
     for malformed in [false, true] {
-        let _reset = ResetGate;
         let (endpoint, release, worker) = server(0, None, malformed, 2);
         let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, CREDIT).unwrap();
         let cache = Arc::new(BufferPool::new("test.pool", CREDIT));
@@ -925,7 +874,6 @@ fn next_wave_reads_before_output_copy_finishes_and_late_failure_drains() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
         let worker = thread::spawn(move || {
-            let _reset = ResetGate;
             let (socket, _) = listener.accept().unwrap();
             let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
             let cache = Arc::new(BufferPool::new("test.pool", BYTES));
@@ -1018,36 +966,4 @@ fn next_wave_reads_before_output_copy_finishes_and_late_failure_drains() {
             assert_eq!(output.finish().unwrap(), vec![expected]);
         }
     }
-}
-
-#[test]
-fn partial_output_registration_falls_back_before_any_read() {
-    let _reset = ResetGate;
-    OUTPUT_MAP_FAILURE.set(Some(1));
-    let channel = Arc::new(Channel::open().unwrap());
-    let keys = vec!["row".into()];
-    let mut second = field(1);
-    second.name = "second".into();
-    let output =
-        Arc::new(BatchOutput::new(keys.clone(), vec![field(1), second], vec![(0, 1)]).unwrap());
-    let grant = output.begin(0, &keys).unwrap();
-    let mut targets = Targets::new(&channel, grant.registration_allocations().unwrap());
-    targets.map(2 * BYTES, None).unwrap();
-    MAPPINGS.with(|slot| assert_eq!(*slot.borrow(), vec![BYTES, BYTES]));
-    assert!(
-        targets
-            .columns
-            .iter()
-            .all(|target| target.handle.get().is_none())
-    );
-    assert_eq!(
-        targets
-            .windows
-            .iter()
-            .map(|t| t.owner.as_ref().unwrap().len())
-            .sum::<usize>(),
-        2 * BYTES
-    );
-    targets.unmap().unwrap();
-    assert!(output.finish().is_err());
 }

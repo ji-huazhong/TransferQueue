@@ -4,7 +4,7 @@
 
 use crate::{
     Result,
-    buffers::{BufferPool, Frame, contiguous_ranges},
+    buffers::{BufferPool, Frame},
     protocol::{self, Packet},
     server::Service,
     trace,
@@ -208,6 +208,24 @@ fn require_rdma_tls() -> Result<()> {
         return Err("UCX requires UCX_TLS=rc,self; use the ZMQ backend for TCP".into());
     }
     Ok(())
+}
+
+fn contiguous_ranges(mut ranges: Vec<std::ops::Range<usize>>) -> Vec<std::ops::Range<usize>> {
+    ranges.sort_unstable_by_key(|range| (range.start, range.end));
+    let mut merged: Vec<std::ops::Range<usize>> = vec![];
+    for range in ranges {
+        if range.is_empty() {
+            continue;
+        }
+        if let Some(last) = merged.last_mut()
+            && range.start <= last.end
+        {
+            last.end = last.end.max(range.end);
+            continue;
+        }
+        merged.push(range);
+    }
+    merged
 }
 
 impl Connection {

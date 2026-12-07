@@ -20,7 +20,6 @@ typedef struct {
     ucp_context_h handle;
     ucp_worker_h worker;
     pthread_mutex_t worker_lock;
-    pthread_mutex_t registration_lock;
     atomic_size_t references;
     atomic_uint_fast64_t next_tag;
     int tracing, rma;
@@ -197,12 +196,7 @@ int tq_ucx_region_map(tq_ucx *channel, void *address, size_t length, tq_region *
     // UCX uses on-demand registration where supported, otherwise ordinary
     // registration. Completion/drain still precedes every unmap and release.
     params.flags = UCP_MEM_MAP_NONBLOCK;
-    tq_context *context = channel->owner->context;
-    // UCX registers new regions under its shared cache spinlock. Block competing
-    // owners here without holding the worker/progress mutex during page pinning.
-    pthread_mutex_lock(&context->registration_lock);
-    ucs_status_t status = ucp_mem_map(context->handle, &params, &mapped->memh);
-    pthread_mutex_unlock(&context->registration_lock);
+    ucs_status_t status = ucp_mem_map(channel->owner->context->handle, &params, &mapped->memh);
     if (status != UCS_OK) { free(mapped); return status; }
     mapped->owner = channel->owner; mapped->address = address; mapped->length = length;
     ++channel->owner->mapped_regions;
@@ -213,10 +207,7 @@ int tq_ucx_region_map(tq_ucx *channel, void *address, size_t length, tq_region *
 
 int tq_ucx_region_unmap(tq_ucx *channel, tq_region *region) {
     if (!region || region->owner != channel->owner) return UCS_ERR_INVALID_PARAM;
-    tq_context *context = channel->owner->context;
-    pthread_mutex_lock(&context->registration_lock);
-    ucs_status_t status = ucp_mem_unmap(context->handle, region->memh);
-    pthread_mutex_unlock(&context->registration_lock);
+    ucs_status_t status = ucp_mem_unmap(channel->owner->context->handle, region->memh);
     if (status == UCS_OK) { --channel->owner->mapped_regions; free(region); }
     return status;
 }
@@ -390,7 +381,6 @@ void tq_ucx_context_release(tq_context *context) {
     if (atomic_fetch_sub_explicit(&context->references, 1, memory_order_acq_rel) == 1) {
         if (context->worker) ucp_worker_destroy(context->worker);
         ucp_cleanup(context->handle);
-        pthread_mutex_destroy(&context->registration_lock);
         pthread_mutex_destroy(&context->worker_lock);
         free(context);
     }
@@ -401,10 +391,6 @@ static tq_context *open_context(const char **error, int tracing, int rma, int sh
     if (!context) { *error = "UCX context allocation failed"; return NULL; }
     if (pthread_mutex_init(&context->worker_lock, NULL) != 0) {
         free(context); *error = "UCX worker mutex initialization failed"; return NULL;
-    }
-    if (pthread_mutex_init(&context->registration_lock, NULL) != 0) {
-        pthread_mutex_destroy(&context->worker_lock);
-        free(context); *error = "UCX registration mutex initialization failed"; return NULL;
     }
     atomic_init(&context->references, 1);
     atomic_init(&context->next_tag, 0x5451);
@@ -444,7 +430,6 @@ static tq_context *open_context(const char **error, int tracing, int rma, int sh
     return context;
 fail:
     *error = ucs_status_string(status);
-    pthread_mutex_destroy(&context->registration_lock);
     pthread_mutex_destroy(&context->worker_lock);
     free(context);
     return NULL;

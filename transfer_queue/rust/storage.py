@@ -27,16 +27,10 @@ from . import tracing
 from .client import Client, _decode_fields, _encode, _prepare
 
 
-def _client(endpoint, backend, *, concurrency=8, partition_routes=None):
+def _client(endpoint, backend, *, concurrency=8):
     from transfer_queue.storage.managers.simple_storage_manager import TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT
 
-    return Client(
-        endpoint,
-        backend=backend,
-        concurrency=concurrency,
-        timeout=TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT,
-        _partition_routes=partition_routes,
-    )
+    return Client(endpoint, backend=backend, concurrency=concurrency, timeout=TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT)
 
 
 def _server(config):
@@ -174,26 +168,8 @@ class NativeStorageData(StorageUnitData):
 
 class NativePayloadTransfer(PayloadTransfer):
     def __init__(self, peers):
-        self._clients = {}
-        self._partitions = {}
-        by_transport = {}
-        for peer in peers.values():
-            address = peer.address
-            by_transport.setdefault(address["transport"], set()).add((address["endpoint"], address["partition"]))
-        try:
-            for backend, partitions in by_transport.items():
-                endpoints = sorted({endpoint for endpoint, _ in partitions})
-                routes = {}
-                for endpoint, partition in sorted(partitions):
-                    alias = str(len(routes))
-                    self._partitions[endpoint, partition] = alias
-                    routes[alias] = (endpoints.index(endpoint), partition)
-                client = _client(endpoints, backend, partition_routes=routes)
-                self._clients.update((endpoint, client) for endpoint in endpoints)
-        except BaseException:
-            for client in set(self._clients.values()):
-                client.close()
-            raise
+        endpoints = {peer.address["endpoint"]: peer.address["transport"] for peer in peers.values()}
+        self._clients = {endpoint: _client(endpoint, backend) for endpoint, backend in endpoints.items()}
         self._executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tq-native")
         self._closed = False
 
@@ -230,7 +206,7 @@ class NativePayloadTransfer(PayloadTransfer):
                     self._run(
                         client._native.prepare_get,
                         [str(i) for i in indexes],
-                        self._partitions[peer.address["endpoint"], peer.address["partition"]],
+                        peer.address["partition"],
                         fields,
                         client._chunk_bytes,
                     )
@@ -243,8 +219,8 @@ class NativePayloadTransfer(PayloadTransfer):
                     raise plan
             output, schema = _rust.BatchOutput.from_batches(plans, [positions for _, _, positions in requests])
             if clients[0]._native.direct_rma and all(client is clients[0] for client in clients):
-                # Peers using one transport share owners, admission and final
-                # columns, while each request keeps its explicit SU placement.
+                # One native client can share a column registration across its
+                # partitions. Independent clients retain compact receive areas.
                 results = await asyncio.gather(
                     self._run(output.execute_batches, plans, clients[0]._chunk_budget._native),
                     return_exceptions=True,
@@ -287,7 +263,7 @@ class NativePayloadTransfer(PayloadTransfer):
         if self._closed:
             raise TransferError("native payload transfer is closed")
         client = self._clients[peer.address["endpoint"]]
-        partition = self._partitions[peer.address["endpoint"], peer.address["partition"]]
+        partition = peer.address["partition"]
         params = header.params
         keys = [str(index) for index in params["global_indexes"]]
         try:
@@ -342,5 +318,5 @@ class NativePayloadTransfer(PayloadTransfer):
     def shutdown(self):
         self._closed = True
         self._executor.shutdown(wait=True, cancel_futures=True)
-        for client in set(self._clients.values()):
+        for client in self._clients.values():
             client.close()

@@ -112,9 +112,7 @@ def test_dense_row_preparation_borrows_strided_source():
 
 @pytest.mark.parametrize("chunk_bytes", [32, 64, 1024])
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
-def test_assembled_read_output_maps_repeated_keys_and_publishes_only_when_complete(
-    storage, chunk_bytes, pipeline_depth
-):
+def test_assembled_read_output_maps_repeated_keys_and_publishes_only_when_complete(storage, chunk_bytes, pipeline_depth):
     import msgpack
 
     from transfer_queue import _rust
@@ -355,40 +353,41 @@ def test_native_service_supports_admin_writer_and_reader(transport):
         pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
     ],
 )
-@pytest.mark.parametrize("units,nodes", [(1, 1), (3, 1), (8, 1), (2, 2), (3, 2), (8, 2)])
+@pytest.mark.parametrize("units", [1, 3, 8])
 @pytest.mark.asyncio
-async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output_ownership(units, nodes, transport):
+async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output_ownership(units, transport):
     first = NativeStorageData(4, {"transport": transport})
     stores = [first]
     transfer = None
     try:
         for index in range(1, units):
-            owner = stores[index % nodes] if index >= nodes else None
-            config = {"transport": transport}
-            if owner is not None:
-                config.update(
-                    _native_endpoint=owner.server.endpoint,
-                    _native_partition=f"partition-{index // nodes}",
-                    _native_client=owner.client,
+            stores.append(
+                NativeStorageData(
+                    4,
+                    {
+                        "transport": transport,
+                        "_native_endpoint": first.server.endpoint,
+                        "_native_partition": f"partition-{index}",
+                        "_native_client": first.client,
+                    },
                 )
-            stores.append(NativeStorageData(4, config))
-        transfer = NativePayloadTransfer({str(i): store.peer_info for i, store in enumerate(stores)})
-        assert len(set(transfer._clients.values())) == 1
+            )
         for index, store in enumerate(stores):
-            await request(
-                (store, transfer),
-                Operation.PUT,
-                [0, 1],
+            store.put_data(
                 {
                     "dense": torch.arange(8).reshape(2, 4) + index * 100,
                     "ragged": [torch.arange(1), torch.arange(3) + index],
                     "empty": torch.empty((2, 0)),
                     "label": [f"{index}-a", f"{index}-b"],
                 },
+                [0, 1],
             )
+        transfer = NativePayloadTransfer({str(i): store.peer_info for i, store in enumerate(stores)})
         count = units * 3
         positions = list(reversed(range(count)))
-        requests = [(store.peer_info, [1, 0, 1], positions[3 * i : 3 * i + 3]) for i, store in enumerate(stores)]
+        requests = [
+            (store.peer_info, [1, 0, 1], positions[3 * i : 3 * i + 3]) for i, store in enumerate(stores)
+        ]
         actual = await transfer.get_batch(requests, ["label", "dense", "empty", "ragged"])
         assert actual is not None
         for index, (_, keys, rows) in enumerate(requests):

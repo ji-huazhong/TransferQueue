@@ -21,11 +21,6 @@
 struct ibv_pd;
 struct ibv_mr;
 
-// An optional profiling preload can sample the same outermost call. Keeping
-// hooks outside the timed interval separates sampler setup from verbs work.
-extern void tq_registration_profile_begin(void) __attribute__((weak));
-extern void tq_registration_profile_end(void) __attribute__((weak));
-
 static _Thread_local int trace_fd = -1;
 static _Thread_local pid_t trace_pid;
 static _Thread_local size_t trace_bytes;
@@ -46,8 +41,6 @@ static uint64_t clock_ns(clockid_t clock) {
 static observation begin(void) {
     observation value = {0};
     value.depth = depth++;
-    if (!value.depth && tq_registration_profile_begin && tq_registration_profile_end)
-        tq_registration_profile_begin();
     getrusage(RUSAGE_THREAD, &value.usage);
     value.cpu = clock_ns(CLOCK_THREAD_CPUTIME_ID);
     value.time = clock_ns(CLOCK_MONOTONIC);
@@ -61,8 +54,6 @@ static void record(const char *name, observation start, uintptr_t address,
     struct rusage usage;
     getrusage(RUSAGE_THREAD, &usage);
     --depth;
-    if (!start.depth && tq_registration_profile_begin && tq_registration_profile_end)
-        tq_registration_profile_end();
     pid_t pid = getpid();
     if (trace_pid != pid) {
         if (trace_fd >= 0) close(trace_fd);
