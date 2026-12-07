@@ -549,7 +549,7 @@ fn staged_reads_recycle_windows_after_success_and_late_failure() {
 
 #[test]
 fn outputs_reuse_receive_windows_without_registering_final_allocations() {
-    for row_bytes in [0, BYTES] {
+    for (row_bytes, receive_bytes) in [(0, 0), (BYTES, 2 * BYTES)] {
         let _reset = ResetGate;
         let total = 4 * row_bytes;
         let field = |rows| Field {
@@ -618,12 +618,12 @@ fn outputs_reuse_receive_windows_without_registering_final_allocations() {
                 let mapped = MAPPINGS.with(|slot| std::mem::take(&mut *slot.borrow_mut()));
                 assert_eq!(
                     mapped,
-                    [total / 2, total - total / 2]
+                    [receive_bytes / 2, receive_bytes - receive_bytes / 2]
                         .into_iter()
                         .filter(|&n| n > 0)
                         .collect::<Vec<_>>()
                 );
-                let buffers = [cache.take(total / 2), cache.take(total / 2)];
+                let buffers = [cache.take(receive_bytes / 2), cache.take(receive_bytes / 2)];
                 let mut pointers: Vec<_> = buffers.iter().map(|b| b.as_ptr() as usize).collect();
                 pointers.sort_unstable();
                 assert_eq!(*addresses.get_or_insert(pointers.clone()), pointers);
@@ -915,7 +915,7 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
         release.send(()).unwrap();
         worker.join().unwrap();
         MAPPINGS.with(|slot| {
-            let bytes = credit.min(3 * BYTES);
+            let bytes = credit.min(128 * 1024);
             let expected: Vec<_> = [bytes / 2, bytes - bytes / 2]
                 .into_iter()
                 .filter(|&n| n > 0)

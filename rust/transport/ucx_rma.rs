@@ -797,9 +797,14 @@ pub(super) fn call_group(
         .collect();
     let total = allocations
         .iter()
-        .try_fold(0usize, |n, (a, _, _)| n.checked_add(a.len()))
+        .try_fold(0usize, |n, (_, covered, _)| n.checked_add(*covered))
         .ok_or("output byte overflow".to_string())?;
-    let mut targets = Targets::new(&peers[0].channel, total.min(budget.bytes), buffers)?;
+    // Reuse slots within a short transfer instead of registering its whole
+    // payload. Keep a 64 KiB copy block per slot to avoid fragmenting tiny reads.
+    let window_bytes = total
+        .min(budget.bytes)
+        .min(total.div_ceil(2).max(128 * 1024));
+    let mut targets = Targets::new(&peers[0].channel, window_bytes, buffers)?;
     let metadata = control_receive::MetadataBudget::new();
     let receiving = queued
         .iter_mut()
