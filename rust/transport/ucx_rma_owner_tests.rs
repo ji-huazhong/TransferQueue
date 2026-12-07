@@ -122,12 +122,6 @@ fn fixture(channel: &Arc<Channel>) -> Fixture {
         BatchOutput::new(keys.clone(), vec![field.clone()], vec![(0, keys.len())]).unwrap(),
     );
     let grant = output.begin(0, &keys).unwrap();
-    let targets: Vec<_> = grant
-        .registration_allocations()
-        .unwrap()
-        .into_iter()
-        .map(|a| Target::new(channel, a).unwrap())
-        .collect();
     let expected: Vec<_> = (0..sizes.iter().sum())
         .map(|i: usize| (i % 251) as u8)
         .collect();
@@ -163,21 +157,27 @@ fn fixture(channel: &Arc<Channel>) -> Fixture {
         }]],
     };
     let write = grant
-        .prepare_registered(&mut descriptor.response, &[expected.len()])
+        .prepare_write(&mut descriptor.response, &[expected.len()])
         .unwrap();
     let keys = vec![RemoteKey::new(channel, &descriptor.regions[0]).unwrap()];
     let lease = Rc::new(ReadLease {
         targets: Rc::new(Targets {
-            columns: targets,
-            windows: vec![],
+            windows: vec![
+                Target::new(
+                    channel,
+                    OutputAllocation::scratch(expected.len(), None).unwrap(),
+                )
+                .unwrap(),
+            ],
         }),
         keys,
         write,
     });
     let copied = rmp_serde::from_slice(&rmp_serde::to_vec_named(&descriptor).unwrap()).unwrap();
-    let reads: Vec<_> = ReadPlan::new(copied, Rc::clone(&lease), 64)
+    let mut reads: Vec<_> = ReadPlan::new(copied, Rc::clone(&lease), 64)
         .unwrap()
         .collect();
+    redirect_to_window(&mut reads, &lease);
     let count = reads.len();
     Fixture {
         output,
@@ -190,6 +190,22 @@ fn fixture(channel: &Arc<Channel>) -> Fixture {
             attribution: (0..count).map(|i| (trace::context(), i)).collect(),
             bytes: buffer.length,
         },
+    }
+}
+
+// This single-column fixture retains a separate receive window so native
+// engine tests exercise the same ownership boundary as the production path.
+fn redirect_to_window(reads: &mut [Read], lease: &ReadLease) {
+    let window = &lease.targets.windows[0];
+    let owner = window.owner.as_ref().unwrap();
+    let output = &lease.write.outputs()[0];
+    for read in reads {
+        let offset = (read.target as usize)
+            .checked_sub(output.address() as usize)
+            .unwrap();
+        assert!(offset + read.length <= owner.len());
+        read.target = unsafe { owner.address().cast::<u8>().add(offset) }.cast();
+        read.local = window.handle.get().unwrap().as_ptr();
     }
 }
 
@@ -210,6 +226,23 @@ fn publish(job: PreparedReads, output: &BatchOutput, expected: &[u8]) {
     } = Rc::try_unwrap(job.lease).unwrap_or_else(|_| panic!("Read lease still retained"));
     drop(keys);
     let mut targets = Rc::try_unwrap(targets).unwrap_or_else(|_| panic!("targets still retained"));
+    let source = targets.windows[0]
+        .owner
+        .as_ref()
+        .unwrap()
+        .address()
+        .cast::<u8>();
+    let destination = &write.outputs()[0];
+    for range in &destination.ranges {
+        // SAFETY: DMA has drained; the live grant owns these destination ranges.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                source.add(range.start),
+                destination.address().cast::<u8>().add(range.start),
+                range.len(),
+            );
+        }
+    }
     targets.unmap().unwrap();
     drop(targets);
     // SAFETY: all windows completed and were checked; no key/registration or
@@ -253,12 +286,13 @@ fn bounded_windows_read_disjoint_and_repeated_source_spans() {
             ReadPlan::new(fixture.descriptor, Rc::clone(&fixture.job.lease), 64).unwrap();
         let mut completed = 0;
         loop {
-            let window = cursor.window(capacity, bytes).unwrap();
+            let mut window = cursor.window(capacity, bytes).unwrap();
             if window.is_empty() {
                 break;
             }
             assert!(window.len() <= capacity && window.iter().all(|r| r.length <= 64));
             assert!(window.iter().map(|r| r.length).sum::<usize>() <= bytes);
+            redirect_to_window(&mut window, &fixture.job.lease);
             let mut stats = Stats::default();
             // Each window uses the production synchronous adapter over the same
             // native engine. All allocations, grants and keys stay borrowed by

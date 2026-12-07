@@ -93,7 +93,7 @@ fn measure<T>(origin: Instant, action: impl FnOnce() -> Result<T>) -> Result<(T,
     ))
 }
 
-fn exclusive_column(output: &RegisteredOutput, length: usize) -> Result<()> {
+fn exclusive_column(output: &PreparedOutput, length: usize) -> Result<()> {
     let mut end = 0;
     for range in &output.ranges {
         if range.start != end || range.end < range.start {
@@ -107,7 +107,7 @@ fn exclusive_column(output: &RegisteredOutput, length: usize) -> Result<()> {
     Ok(())
 }
 
-fn touch_pages(output: &RegisteredOutput, length: usize) -> Result<usize> {
+fn touch_pages(output: &PreparedOutput, length: usize) -> Result<usize> {
     exclusive_column(output, length)?;
     let pointer = output.address().cast::<u8>();
     let mut count = 0;
@@ -152,7 +152,7 @@ fn interior_pages(address: usize, length: usize, page: usize) -> Result<(usize, 
     Ok((start, (end - start) / page * page))
 }
 
-fn populate_pages(output: &RegisteredOutput, length: usize) -> Result<Value> {
+fn populate_pages(output: &PreparedOutput, length: usize) -> Result<Value> {
     exclusive_column(output, length)?;
     let (address, bytes) = interior_pages(output.address() as usize, length, page_bytes())?;
     let status = if bytes == 0 { 0 } else {
@@ -168,7 +168,7 @@ fn populate_pages(output: &RegisteredOutput, length: usize) -> Result<Value> {
 fn preparation(
     input: &OwnerInput, mode: Preparation, copies: &CopyExecutor, origin: Instant,
 ) -> Result<Vec<Value>> {
-    let prepare = |(allocation, granted): (&OutputAllocation, &RegisteredOutput)| -> Result<Value> {
+    let prepare = |(allocation, granted): (&OutputAllocation, &PreparedOutput)| -> Result<Value> {
         let (detail, mut timing) = measure(origin, || {
             if mode == Preparation::Touch {
                 touch_pages(granted, allocation.len()).map(|pages| json!({"pages_written":pages}))
@@ -189,7 +189,7 @@ fn preparation(
 
 struct OwnerInput {
     allocations: Vec<OutputAllocation>,
-    write: crate::output::RegisteredWrite,
+    write: crate::output::PreparedWrite,
 }
 
 fn inputs(
@@ -232,14 +232,14 @@ fn inputs(
         .into_iter()
         .zip(groups)
         .map(|(grant, group)| {
-            let allocations = grant.registration_allocations()?;
+            let allocations = grant.output_allocations()?;
             let mut response = Response {
                 keys: keys.clone(),
                 fields: group.iter().map(|&column| fields[column].clone()).collect(),
                 ..Default::default()
             };
             let write = grant
-                .prepare_registered(&mut response, &vec![rows * row_bytes; group.len()])
+                .prepare_write(&mut response, &vec![rows * row_bytes; group.len()])
                 .map_err(|e| match e {
                     ReadError::Invalid(e) | ReadError::Response(e) => e,
                 })?;
@@ -525,7 +525,7 @@ fn page_preparation_preserves_values_and_rejects_partial_grants() {
     response_field.shapes = crate::row_values::RowValues::Repeated { value:vec![length], count:1 };
     response_field.sizes = crate::row_values::RowValues::Repeated { value:length, count:1 };
     let mut response = Response { keys:vec![keys[0].clone()], fields:vec![response_field], ..Default::default() };
-    let write = children.remove(0).prepare_registered(
+    let write = children.remove(0).prepare_write(
         &mut response, &[length]).unwrap();
     assert!(populate_pages(&write.outputs()[0], length * 2).is_err());
     drop(write);

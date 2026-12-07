@@ -397,8 +397,8 @@ pub struct WriteGrant {
     completed: bool,
 }
 
-/// Retains a column for registration only. It grants no read/write authority;
-/// uninitialized bytes may only be filled through a validated WriteGrant.
+/// Retains a private allocation without granting read/write authority.
+/// Final output bytes may only be filled through a validated WriteGrant.
 #[cfg(feature = "ucx")]
 pub(crate) struct OutputAllocation {
     allocation: Arc<Allocation>,
@@ -425,30 +425,26 @@ impl OutputAllocation {
     pub fn len(&self) -> usize {
         self.allocation.len()
     }
-    pub fn covers(&self, granted: &RegisteredOutput) -> bool {
-        Arc::ptr_eq(&self.allocation, &granted.allocation)
-    }
 }
 
 /// Keeps the complete allocation alive, while `ranges` grants writes only to
 /// selected rows after response validation. No mutable whole-column slice exists.
 #[cfg(feature = "ucx")]
-pub(crate) struct RegisteredOutput {
+pub(crate) struct PreparedOutput {
     allocation: Arc<Allocation>,
     pub ranges: Vec<Range<usize>>,
 }
 
-/// Validated exclusive destinations, still unpublished. A multi-peer owner can
-/// prepare every response before starting DMA, then complete all grants only
-/// after the whole operation has drained and released its registrations.
+/// Validated exclusive destinations, still unpublished. A multi-peer owner
+/// completes the grants only after every receive and output copy has drained.
 #[cfg(feature = "ucx")]
-pub(crate) struct RegisteredWrite {
-    outputs: Vec<RegisteredOutput>,
+pub(crate) struct PreparedWrite {
+    outputs: Vec<PreparedOutput>,
     grant: WriteGrant,
 }
 #[cfg(feature = "ucx")]
-impl RegisteredWrite {
-    pub fn outputs(&self) -> &[RegisteredOutput] {
+impl PreparedWrite {
+    pub fn outputs(&self) -> &[PreparedOutput] {
         &self.outputs
     }
 
@@ -462,9 +458,13 @@ impl RegisteredWrite {
     }
 }
 #[cfg(feature = "ucx")]
-impl RegisteredOutput {
+impl PreparedOutput {
     pub fn address(&self) -> *mut std::ffi::c_void {
         self.allocation.address().cast()
+    }
+
+    pub fn allocation_len(&self) -> usize {
+        self.allocation.len()
     }
 }
 
@@ -514,11 +514,10 @@ impl WriteGrant {
         Ok(windows)
     }
 
-    /// Retain known final columns before the response arrives. Registration may
-    /// overlap source preparation; no DMA is permitted until prepare_registered
-    /// validates that response and supplies its exclusive destination ranges.
+    /// Retain private destinations to plan allocation coverage before receiving
+    /// the response. prepare_write validates the exclusive write ranges.
     #[cfg(feature = "ucx")]
-    pub(crate) fn registration_allocations(&self) -> Result<Vec<OutputAllocation>> {
+    pub(crate) fn output_allocations(&self) -> Result<Vec<OutputAllocation>> {
         self.chunk.output.check_process()?;
         Ok(self
             .columns
@@ -738,14 +737,14 @@ impl WriteGrant {
     /// registrations released before returning; unmap failures retain owners and
     /// return an error. No native pointer or write authority may escape success.
     #[cfg(all(feature = "ucx", test))]
-    pub(crate) unsafe fn write_registered(
+    pub(crate) unsafe fn write_prepared(
         self,
         header: &[u8],
         lengths: &[usize],
-        consume: impl FnOnce(&[RegisteredOutput]) -> Result<()>,
+        consume: impl FnOnce(&[PreparedOutput]) -> Result<()>,
     ) -> std::result::Result<(), ReadError> {
         let mut response = rmp_serde::from_slice(header).map_err(|e| e.to_string())?;
-        let prepared = self.prepare_registered(&mut response, lengths)?;
+        let prepared = self.prepare_write(&mut response, lengths)?;
         consume(prepared.outputs())?;
         // SAFETY: the caller's callback contract guarantees completion and
         // registration release before a successful return.
@@ -756,16 +755,16 @@ impl WriteGrant {
     /// Validate without transferring bytes or completing the grant. Dropping a
     /// prepared write remains a failed grant, including after sibling success.
     #[cfg(feature = "ucx")]
-    pub(crate) fn prepare_registered(
+    pub(crate) fn prepare_write(
         self,
         response: &mut Response,
         lengths: &[usize],
-    ) -> std::result::Result<RegisteredWrite, ReadError> {
+    ) -> std::result::Result<PreparedWrite, ReadError> {
         let columns = self.stream_columns(response, lengths)?;
         let destinations = columns
             .into_iter()
-            .map(|column| RegisteredOutput {
-                // SAFETY: self remains the live write grant in RegisteredWrite.
+            .map(|column| PreparedOutput {
+                // SAFETY: self remains the live write grant in PreparedWrite.
                 allocation: unsafe { self.chunk.output.columns[column].retain() },
                 ranges: self
                     .rows
@@ -777,7 +776,7 @@ impl WriteGrant {
                     .collect(),
             })
             .collect();
-        Ok(RegisteredWrite {
+        Ok(PreparedWrite {
             outputs: destinations,
             grant: self,
         })
@@ -1116,7 +1115,7 @@ mod tests {
         );
         let batch = Arc::downgrade(&out);
         let grant = out.begin(0, &out.keys).unwrap();
-        let mut allocations = grant.registration_allocations().unwrap();
+        let mut allocations = grant.output_allocations().unwrap();
         let columns: Vec<_> = allocations
             .iter()
             .map(|a| Arc::downgrade(&a.allocation))
@@ -1149,7 +1148,7 @@ mod tests {
             .unwrap(),
         );
         let parent = out.begin(0, &out.keys).unwrap();
-        let allocations = parent.registration_allocations().unwrap();
+        let allocations = parent.output_allocations().unwrap();
         let children = parent
             .split_by(&[vec![4, 0, 3], vec![2, 1]], &[vec![1], vec![0]])
             .unwrap();
@@ -1188,7 +1187,7 @@ mod tests {
                     .unwrap(),
             );
             let grant = out.begin(0, &out.keys).unwrap();
-            let allocation = grant.registration_allocations().unwrap().remove(0);
+            let allocation = grant.output_allocations().unwrap().remove(0);
             let child = grant.split(&[rows]).unwrap().remove(0);
             assert_eq!(child.column_coverage(&allocation), (20, contiguous));
         }
@@ -1196,7 +1195,7 @@ mod tests {
             BatchOutput::new(keys(3), vec![field("a", &[4, 7, 9])], vec![(0, 3)]).unwrap(),
         );
         let grant = out.begin(0, &out.keys).unwrap();
-        let allocation = grant.registration_allocations().unwrap().remove(0);
+        let allocation = grant.output_allocations().unwrap().remove(0);
         let children = grant.split(&[vec![0, 2], vec![1]]).unwrap();
         assert_eq!(children[0].column_coverage(&allocation), (13, false));
         assert_eq!(children[1].column_coverage(&allocation), (7, true));
@@ -1215,7 +1214,7 @@ mod tests {
         );
         let batch = Arc::downgrade(&out);
         let grant = out.begin(0, &out.keys).unwrap();
-        let allocations = grant.registration_allocations().unwrap();
+        let allocations = grant.output_allocations().unwrap();
         let addresses: Vec<_> = allocations.iter().map(OutputAllocation::address).collect();
         let columns: Vec<_> = allocations
             .iter()
@@ -1250,7 +1249,7 @@ mod tests {
         let out =
             Arc::new(BatchOutput::new(keys(2), vec![field("x", &[3, 7])], vec![(0, 2)]).unwrap());
         let grant = out.begin(0, &out.keys).unwrap();
-        let allocations = grant.registration_allocations().unwrap();
+        let allocations = grant.output_allocations().unwrap();
         let allocation = Arc::downgrade(&allocations[0].allocation);
         drop(allocations);
         assert!(out.has_exclusive_allocations());
@@ -1292,7 +1291,7 @@ mod tests {
             .split(&[vec![0, 3, 5], vec![1, 2, 4]])
             .unwrap();
         for (grant, positions) in grants.into_iter().zip([vec![0, 3, 5], vec![1, 2, 4]]) {
-            let allocations = grant.registration_allocations().unwrap();
+            let allocations = grant.output_allocations().unwrap();
             assert_eq!(
                 allocations
                     .iter()
@@ -1310,7 +1309,7 @@ mod tests {
             // SAFETY: validated disjoint ranges are initialized exactly once;
             // no pointer or outstanding operation survives this callback.
             unsafe {
-                grant.write_registered(&header, &sizes, |outputs| {
+                grant.write_prepared(&header, &sizes, |outputs| {
                     for (output, bytes) in outputs.iter().zip(&payload) {
                         let matching: Vec<_> =
                             allocations.iter().filter(|a| a.covers(output)).collect();
@@ -1373,7 +1372,7 @@ mod tests {
                     response.compact();
                     let lengths = payload.iter().map(|b| b.len()).collect::<Vec<_>>();
                     (
-                        grant.prepare_registered(&mut response, &lengths).unwrap(),
+                        grant.prepare_write(&mut response, &lengths).unwrap(),
                         payload,
                     )
                 })
@@ -1439,7 +1438,7 @@ mod tests {
         let first = grants
             .next()
             .unwrap()
-            .prepare_registered(&mut response, &lengths)
+            .prepare_write(&mut response, &lengths)
             .unwrap();
         let (_, mut response, _) = reply(&out, 0, vec![1, 3]);
         response.keys[0] = "wrong-peer-row".into();
@@ -1447,7 +1446,7 @@ mod tests {
             grants
                 .next()
                 .unwrap()
-                .prepare_registered(&mut response, &lengths)
+                .prepare_write(&mut response, &lengths)
                 .is_err()
         );
         assert!(out.finish().is_err());
@@ -1471,7 +1470,7 @@ mod tests {
             );
             let weak = Arc::downgrade(&out);
             let grant = out.begin(0, &out.keys).unwrap();
-            let allocations = grant.registration_allocations().unwrap();
+            let allocations = grant.output_allocations().unwrap();
             let retained: Vec<_> = allocations
                 .iter()
                 .map(|a| Arc::downgrade(&a.allocation))
@@ -1491,7 +1490,7 @@ mod tests {
             let mut called = false;
             // SAFETY: no DMA; an error is returned even for valid metadata.
             let result = unsafe {
-                grant.write_registered(&header, &sizes, |_| {
+                grant.write_prepared(&header, &sizes, |_| {
                     called = true;
                     Err("simulated transfer failure".into())
                 })

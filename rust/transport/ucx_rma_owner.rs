@@ -4,7 +4,7 @@
 
 //! Owner-local Read states. Native borrows never outlive these owned resources.
 use super::*;
-use crate::output::RegisteredWrite;
+use crate::output::PreparedWrite;
 use std::rc::Rc;
 
 const IN_PROGRESS: c_int = 1; // UCS_INPROGRESS, stable UCX status ABI.
@@ -40,7 +40,7 @@ unsafe extern "C" {
 pub(super) struct ReadLease {
     pub targets: Rc<Targets>,
     pub keys: Vec<Rc<RemoteKey>>,
-    pub write: RegisteredWrite,
+    pub write: PreparedWrite,
 }
 
 pub(super) struct PreparedReads {

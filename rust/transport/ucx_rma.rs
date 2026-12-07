@@ -2,7 +2,7 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! Request-scoped source exports and direct writes into owned final columns.
+//! Request-scoped source exports and bounded, reusable RDMA receive windows.
 use super::*;
 use crate::{
     copy_executor::{CopyExecutor, page_copy::PageFill},
@@ -33,7 +33,7 @@ mod group_tests;
 
 #[cfg(all(test, target_os = "linux"))]
 mod registration_probe {
-    use crate::output::RegisteredOutput;
+    use crate::output::PreparedOutput;
     include!("../../scripts/diagnostics/get_registration_probe.rs");
 }
 
@@ -422,57 +422,38 @@ impl Drop for Target {
 }
 
 struct Targets {
-    columns: Vec<Target>,
     windows: Vec<Target>,
 }
 
 impl Targets {
     fn new(
         channel: &Arc<Channel>,
-        allocations: Vec<OutputAllocation>,
         bytes: usize,
         buffers: Option<&Arc<BufferPool>>,
     ) -> Result<Self> {
-        let total = allocations
-            .iter()
-            .try_fold(0usize, |n, a| n.checked_add(a.len()))
-            .ok_or("output byte overflow")?;
-        let staged = total > bytes;
-        let columns = allocations
-            .into_iter()
-            .map(|a| Target::retain(channel, a))
-            .collect();
         let mut windows = vec![];
-        if staged {
-            // All windows together consume at most this group's held Read credit.
-            // Return them to the existing cache only after all DMA, copies and
-            // registrations drain. Final user outputs never alias these windows.
-            for length in [bytes / 2, bytes - bytes / 2]
-                .into_iter()
-                .filter(|&n| n > 0)
-            {
-                windows.push(Target::retain(
-                    channel,
-                    OutputAllocation::scratch(length, buffers)?,
-                ));
-            }
+        // Only these bounded scratch allocations are registered. They return
+        // to the cache after all DMA and copies drain; user outputs never alias them.
+        for length in [bytes / 2, bytes - bytes / 2]
+            .into_iter()
+            .filter(|&n| n > 0)
+        {
+            windows.push(Target::retain(
+                channel,
+                OutputAllocation::scratch(length, buffers)?,
+            ));
         }
-        Ok(Self { columns, windows })
+        Ok(Self { windows })
     }
 
     fn map(&mut self) -> Result<()> {
-        let active = if self.windows.is_empty() {
-            &mut self.columns
-        } else {
-            // The first slot overlaps remote source preparation. Remaining
-            // slots register on demand after already-admitted Reads are posted.
-            &mut self.windows[..1]
-        };
-        active.iter().try_for_each(Target::map)
+        // Prepare one slot alongside remote source preparation; register the
+        // second only after the first Reads have been posted.
+        self.windows.first().map_or(Ok(()), Target::map)
     }
 
     fn unmap(&mut self) -> Result<()> {
-        for target in self.columns.iter_mut().chain(&mut self.windows) {
+        for target in &mut self.windows {
             target.unmap()?;
         }
         Ok(())
@@ -534,7 +515,7 @@ struct PeerRead {
 
 struct PendingWindow {
     ticket: owner::Ticket,
-    slot: Option<usize>,
+    slot: usize,
     destinations: Vec<Read>,
 }
 
@@ -601,52 +582,51 @@ impl PeerRead {
                 if !Rc::ptr_eq(&completed.job.lease, &self.lease) {
                     return Err("Read window completed for another peer".into());
                 }
-                if let Some(slot) = window.slot {
-                    let target = &self.lease.targets.windows[slot];
-                    // SAFETY: completion drained all writes into this exclusive
-                    // slot. The cursor issued each final destination once; the
-                    // outer scope joins all copies before any lease can drop.
-                    let source = unsafe {
-                        std::slice::from_raw_parts(
-                            target.owner.as_ref().unwrap().address().cast::<u8>(),
-                            completed.stats.bytes,
+                let slot = window.slot;
+                let target = &self.lease.targets.windows[slot];
+                // SAFETY: completion drained all writes into this exclusive
+                // slot. The cursor issued each final destination once; the
+                // outer scope joins all copies before any lease can drop.
+                let source = unsafe {
+                    std::slice::from_raw_parts(
+                        target.owner.as_ref().unwrap().address().cast::<u8>(),
+                        completed.stats.bytes,
+                    )
+                };
+                let destinations = window
+                    .destinations
+                    .iter()
+                    .map(|read| unsafe {
+                        std::slice::from_raw_parts_mut(
+                            read.target.cast::<std::mem::MaybeUninit<u8>>(),
+                            read.length,
                         )
-                    };
-                    let destinations = window
-                        .destinations
-                        .iter()
-                        .map(|read| unsafe {
-                            std::slice::from_raw_parts_mut(
-                                read.target.cast::<std::mem::MaybeUninit<u8>>(),
-                                read.length,
-                            )
-                        })
-                        .collect();
-                    let (done, ticket) = std::sync::mpsc::channel();
-                    let context = self.context;
-                    #[cfg(test)]
-                    let gate = group_tests::copy_gate();
-                    scope.spawn(move |_| {
-                        let _context = trace::enter(context);
-                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            #[cfg(test)]
-                            if let Some(gate) = &gate {
-                                gate.wait()?;
-                            }
-                            copies.scatter(source, destinations, Some(pages), "output.copy_worker")
-                        }))
-                        .unwrap_or_else(|_| Err("RMA output copy panicked".into()));
+                    })
+                    .collect();
+                let (done, ticket) = std::sync::mpsc::channel();
+                let context = self.context;
+                #[cfg(test)]
+                let gate = group_tests::copy_gate();
+                scope.spawn(move |_| {
+                    let _context = trace::enter(context);
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         #[cfg(test)]
-                        drop(gate);
-                        let _ = done.send(result);
-                    });
-                    copying.pending.push(PendingCopy {
-                        slot,
-                        result: ticket,
-                        context,
-                        deadline: self.deadline,
-                    });
-                }
+                        if let Some(gate) = &gate {
+                            gate.wait()?;
+                        }
+                        copies.scatter(source, destinations, Some(pages), "output.copy_worker")
+                    }))
+                    .unwrap_or_else(|_| Err("RMA output copy panicked".into()));
+                    #[cfg(test)]
+                    drop(gate);
+                    let _ = done.send(result);
+                });
+                copying.pending.push(PendingCopy {
+                    slot,
+                    result: ticket,
+                    context,
+                    deadline: self.deadline,
+                });
                 self.completed_bytes = self
                     .completed_bytes
                     .checked_add(completed.stats.bytes)
@@ -676,60 +656,49 @@ impl PeerRead {
         if self.tickets.len() < PEER_WINDOWS
             && let Some(plan) = &mut self.plan
         {
-            let slot = if self.lease.targets.windows.is_empty() {
-                None
-            } else {
-                let Some(slot) = available.pop() else {
-                    return Ok(());
-                };
-                Some(slot)
+            if plan.exhausted() {
+                self.plan = None;
+                self.metadata = None;
+                return Ok(());
+            }
+            let Some(slot) = available.pop() else {
+                return Ok(());
             };
-            let capacity = slot.map_or(usize::MAX, |slot| {
-                self.lease.targets.windows[slot]
-                    .owner
-                    .as_ref()
-                    .unwrap()
-                    .len()
-            });
-            let mut reads = plan.window(operations, capacity)?;
-            let mut destinations = vec![];
-            if let Some(slot) = slot {
-                let target = &self.lease.targets.windows[slot];
-                if target.handle.get().is_none() {
-                    engine.poll()?;
-                    #[cfg(test)]
-                    group_tests::before_lazy_map(engine.stats()?.submitted)?;
-                    target.map()?;
-                }
-                let mut offset = 0;
-                destinations = reads;
-                reads = Vec::with_capacity(destinations.len());
-                for destination in &destinations {
-                    let read = Read {
-                        target: unsafe {
-                            target
-                                .owner
-                                .as_ref()
-                                .unwrap()
-                                .address()
-                                .cast::<u8>()
-                                .add(offset)
-                        }
-                        .cast(),
-                        local: target.handle.get().unwrap().as_ptr(),
-                        ..*destination
-                    };
-                    offset += read.length;
-                    // Compact receive positions can merge contiguous source
-                    // ranges even when final rows are scattered across columns.
-                    if let Some(previous) = reads.last_mut()
-                        && previous.remote == read.remote
-                        && previous.source_offset + previous.length == read.source_offset
-                    {
-                        previous.length += read.length;
-                    } else {
-                        reads.push(read);
+            let target = &self.lease.targets.windows[slot];
+            let destinations = plan.window(operations, target.owner.as_ref().unwrap().len())?;
+            let mut reads: Vec<Read> = Vec::with_capacity(destinations.len());
+            if target.handle.get().is_none() {
+                engine.poll()?;
+                #[cfg(test)]
+                group_tests::before_lazy_map(engine.stats()?.submitted)?;
+                target.map()?;
+            }
+            let mut offset = 0;
+            for destination in &destinations {
+                let read = Read {
+                    target: unsafe {
+                        target
+                            .owner
+                            .as_ref()
+                            .unwrap()
+                            .address()
+                            .cast::<u8>()
+                            .add(offset)
                     }
+                    .cast(),
+                    local: target.handle.get().unwrap().as_ptr(),
+                    ..*destination
+                };
+                offset += read.length;
+                // Compact receive positions can merge contiguous source
+                // ranges even when final rows are scattered across columns.
+                if let Some(previous) = reads.last_mut()
+                    && previous.remote == read.remote
+                    && previous.source_offset + previous.length == read.source_offset
+                {
+                    previous.length += read.length;
+                } else {
+                    reads.push(read);
                 }
             }
             if !reads.is_empty() {
@@ -766,7 +735,7 @@ impl PeerRead {
                     slot,
                     destinations,
                 });
-            } else if let Some(slot) = slot {
+            } else {
                 available.push(slot);
             }
             if plan.exhausted() {
@@ -782,7 +751,7 @@ impl PeerRead {
 }
 
 /// Repeated requests to a peer run in order on the same owner. Their disjoint
-/// output grants share registrations until the complete group has drained.
+/// output grants share receive windows until the complete group has drained.
 pub(super) fn call_group(
     peers: &mut [&mut Connection],
     requests: Vec<crate::transport::OutputRequest>,
@@ -802,7 +771,7 @@ pub(super) fn call_group(
     let mut allocations: Vec<(OutputAllocation, usize, bool)> = vec![];
     let mut queued: Vec<VecDeque<_>> = (0..peers.len()).map(|_| VecDeque::new()).collect();
     for request in requests {
-        for allocation in request.grant.registration_allocations()? {
+        for allocation in request.grant.output_allocations()? {
             let (bytes, contiguous) = request.grant.column_coverage(&allocation);
             if let Some((_, covered, ordered)) = allocations
                 .iter_mut()
@@ -826,12 +795,11 @@ pub(super) fn call_group(
         .filter(|(a, covered, contiguous)| a.len() == *covered && *contiguous)
         .map(|(a, _, _)| (a.address() as usize, a.len()))
         .collect();
-    let mut targets = Targets::new(
-        &peers[0].channel,
-        allocations.into_iter().map(|(a, _, _)| a).collect(),
-        budget.bytes,
-        buffers,
-    )?;
+    let total = allocations
+        .iter()
+        .try_fold(0usize, |n, (a, _, _)| n.checked_add(a.len()))
+        .ok_or("output byte overflow".to_string())?;
+    let mut targets = Targets::new(&peers[0].channel, total.min(budget.bytes), buffers)?;
     let metadata = control_receive::MetadataBudget::new();
     let receiving = queued
         .iter_mut()
@@ -847,15 +815,9 @@ pub(super) fn call_group(
     // Remote preparation overlaps registration of the first usable target.
     targets.map()?;
     let targets = Rc::new(targets);
-    // SAFETY: disjoint grants cover each selected column completely. In the
-    // staged path only scoped copies write them; this guard drops before targets.
-    let pages = unsafe {
-        PageFill::new(if targets.windows.is_empty() {
-            &[]
-        } else {
-            &whole_columns
-        })
-    };
+    // SAFETY: disjoint grants cover each selected column completely. Only
+    // scoped copies write them; this guard drops before outputs can publish.
+    let pages = unsafe { PageFill::new(&whole_columns) };
     // These leases outlive the scope on success, failure and unwind. Copies
     // may still borrow an earlier request's scratch slot and output grant.
     let mut active = vec![];
@@ -926,7 +888,7 @@ pub(super) fn call_group(
 }
 
 struct CompletedOutput {
-    write: crate::output::RegisteredWrite,
+    write: crate::output::PreparedWrite,
     context: trace::Context,
     bytes: usize,
     reads: usize,
@@ -1040,7 +1002,7 @@ fn read_requests<'scope>(
                     .iter()
                     .try_fold(0usize, |n, &s| n.checked_add(s))
                     .ok_or("RMA peer byte overflow".to_string())?;
-                let write = grant.prepare_registered(&mut descriptor.response, &sizes)?;
+                let write = grant.prepare_write(&mut descriptor.response, &sizes)?;
                 let keys = descriptor
                     .regions
                     .iter()

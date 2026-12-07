@@ -547,6 +547,100 @@ fn staged_reads_recycle_windows_after_success_and_late_failure() {
     }
 }
 
+#[test]
+fn outputs_reuse_receive_windows_without_registering_final_allocations() {
+    for row_bytes in [0, BYTES] {
+        let _reset = ResetGate;
+        let total = 4 * row_bytes;
+        let field = |rows| Field {
+            shapes: vec![vec![row_bytes]; rows],
+            sizes: vec![row_bytes; rows].into(),
+            ..field(rows)
+        };
+        let keys: Vec<_> = (0..4).map(|i| format!("row-{i}")).collect();
+        let request = |op: &str, keys: Vec<String>| Request {
+            version: protocol::VERSION,
+            op: op.into(),
+            partition: "test".into(),
+            keys,
+            finalize: true,
+            ..Default::default()
+        };
+        let frame = |request: &Request| Frame::Owned(rmp_serde::to_vec_named(request).unwrap());
+        let service = Service::default();
+        let mut put = request("put", keys.clone());
+        put.fields = vec![field(4)];
+        let expected: Vec<_> = (7..11).flat_map(|value| vec![value; row_bytes]).collect();
+        service
+            .prepare_frames(vec![frame(&put), Frame::Owned(expected.clone())])
+            .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+        let worker = thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
+            let cache = BufferPool::new("test.pool", total);
+            for _ in 0..4 {
+                let packet = connection.receive_shared(TIMEOUT).unwrap().unwrap();
+                connection.reply(&service, packet, &cache).unwrap();
+            }
+        });
+        let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, 2 * total.max(1)).unwrap();
+        let copies = CopyExecutor::new(2).unwrap();
+        let mut retained = vec![];
+        for order in [vec![0, 1, 2, 3], vec![2, 0, 3, 1]] {
+            let cache = Arc::new(BufferPool::new("test.pool", total));
+            let mut addresses = None;
+            for _ in 0..2 {
+                let output = Arc::new(
+                    BatchOutput::mapped(
+                        keys.clone(),
+                        vec![field(4)],
+                        vec![(0, 4)],
+                        Some(order.clone()),
+                    )
+                    .unwrap(),
+                );
+                let selected: Vec<_> = order.iter().map(|&i| keys[i].clone()).collect();
+                group
+                    .call_into(
+                        vec![OutputRequest {
+                            endpoint: 0,
+                            packet: vec![frame(&request("get_rma", selected.clone()))],
+                            grant: output.begin(0, &selected).unwrap(),
+                            context: trace::context(),
+                            read_bytes: None,
+                        }],
+                        Some(&cache),
+                        &copies,
+                    )
+                    .unwrap();
+                let mapped = MAPPINGS.with(|slot| std::mem::take(&mut *slot.borrow_mut()));
+                assert_eq!(
+                    mapped,
+                    [total / 2, total - total / 2]
+                        .into_iter()
+                        .filter(|&n| n > 0)
+                        .collect::<Vec<_>>()
+                );
+                let buffers = [cache.take(total / 2), cache.take(total / 2)];
+                let mut pointers: Vec<_> = buffers.iter().map(|b| b.as_ptr() as usize).collect();
+                pointers.sort_unstable();
+                assert_eq!(*addresses.get_or_insert(pointers.clone()), pointers);
+                for buffer in buffers {
+                    cache.recycle(buffer);
+                }
+                retained.push(output.finish().unwrap());
+            }
+        }
+        drop(group);
+        worker.join().unwrap();
+        for result in retained {
+            assert_eq!(result, vec![expected.clone()]);
+        }
+    }
+}
+
 fn delayed_peer(malformed: bool, credit: Option<usize>) {
     let keys = vec!["row-0".to_string(), "row-1".to_string()];
     let output =
@@ -821,14 +915,11 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
         release.send(()).unwrap();
         worker.join().unwrap();
         MAPPINGS.with(|slot| {
-            let expected = if credit >= 3 * BYTES {
-                vec![3 * BYTES]
-            } else {
-                [credit / 2, credit - credit / 2]
-                    .into_iter()
-                    .filter(|&n| n > 0)
-                    .collect()
-            };
+            let bytes = credit.min(3 * BYTES);
+            let expected: Vec<_> = [bytes / 2, bytes - bytes / 2]
+                .into_iter()
+                .filter(|&n| n > 0)
+                .collect();
             assert_eq!(*slot.borrow(), expected);
         });
         if malformed {

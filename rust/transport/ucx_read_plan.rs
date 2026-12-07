@@ -6,7 +6,6 @@
 use super::*;
 
 pub(super) struct ReadPlan {
-    columns: Vec<usize>,
     payload: Vec<Vec<SourceSpan>>,
     lease: std::rc::Rc<ReadLease>,
     limit: usize,
@@ -15,7 +14,7 @@ pub(super) struct ReadPlan {
     source_used: usize,
     destination: usize,
     destination_used: usize,
-    pending: VecDeque<Read>,
+    pending: VecDeque<(Read, usize)>,
 }
 
 impl ReadPlan {
@@ -25,7 +24,6 @@ impl ReadPlan {
         limit: usize,
     ) -> Result<Self> {
         let outputs = lease.write.outputs();
-        let targets = &lease.targets.columns;
         let keys = &lease.keys;
         if limit == 0
             || outputs.len() != descriptor.payload.len()
@@ -36,14 +34,8 @@ impl ReadPlan {
         // Validate the complete peer, including its last span, before exposing
         // even the first window. Incremental execution must not weaken checks.
         let sizes = lengths(&descriptor)?;
-        let mut columns = Vec::with_capacity(outputs.len());
         for (output, size) in outputs.iter().zip(sizes) {
-            let target_index = targets
-                .iter()
-                .position(|t| t.owner.as_ref().unwrap().covers(output))
-                .ok_or("granted output has no covering registration")?;
-            let target = &targets[target_index];
-            let capacity = target.owner.as_ref().unwrap().len();
+            let capacity = output.allocation_len();
             let mut total = 0usize;
             for range in &output.ranges {
                 if range.start > range.end || range.end > capacity {
@@ -53,15 +45,11 @@ impl ReadPlan {
                     .checked_add(range.len())
                     .ok_or("Read destination byte overflow")?;
             }
-            if total != size
-                || (total > 0 && target.handle.get().is_none() && lease.targets.windows.is_empty())
-            {
-                return Err("source does not cover mapped output grant".into());
+            if total != size {
+                return Err("source does not cover output grant".into());
             }
-            columns.push(target_index);
         }
         Ok(Self {
-            columns,
             payload: descriptor.payload,
             lease,
             limit,
@@ -87,17 +75,20 @@ impl ReadPlan {
             if remaining == 0 {
                 break;
             }
-            let Some(mut read) = self.next() else {
+            let Some((mut read, column)) = self.next_fragment() else {
                 break;
             };
             if read.length > remaining {
-                // At most a split tail plus next()'s look-ahead fragment.
-                self.pending.push_front(Read {
-                    target: unsafe { read.target.cast::<u8>().add(remaining) }.cast(),
-                    source_offset: read.source_offset + remaining,
-                    length: read.length - remaining,
-                    ..read
-                });
+                // At most a split tail plus the look-ahead fragment.
+                self.pending.push_front((
+                    Read {
+                        target: unsafe { read.target.cast::<u8>().add(remaining) }.cast(),
+                        source_offset: read.source_offset + remaining,
+                        length: read.length - remaining,
+                        ..read
+                    },
+                    column,
+                ));
                 read.length = remaining;
             }
             remaining -= read.length;
@@ -107,13 +98,11 @@ impl ReadPlan {
     }
 
     pub fn exhausted(&self) -> bool {
-        self.column == self.columns.len() && self.pending.is_empty()
+        self.pending.is_empty() && self.payload[self.column..].iter().all(Vec::is_empty)
     }
 
-    fn fragment(&mut self) -> Option<Read> {
-        while let Some(&target_index) = self.columns.get(self.column) {
-            let output = &self.lease.write.outputs()[self.column];
-            let target = &self.lease.targets.columns[target_index];
+    fn fragment(&mut self) -> Option<(Read, usize)> {
+        while let Some(output) = self.lease.write.outputs().get(self.column) {
             let parts = &self.payload[self.column];
             if self.source == parts.len() {
                 self.column += 1;
@@ -139,10 +128,9 @@ impl ReadPlan {
                 // this fragment is inside it. The cursor retains all owners.
                 target: unsafe { output.address().cast::<u8>().add(offset) }.cast(),
                 length,
-                local: target
-                    .handle
-                    .get()
-                    .map_or(std::ptr::null_mut(), NonNull::as_ptr),
+                // Final destinations are CPU copy targets. Admission replaces
+                // them with registered receive slots before submitting Reads.
+                local: std::ptr::null_mut(),
                 remote: self.lease.keys[source.region].handle.as_ptr(),
                 source_offset: source.offset + self.source_used,
             };
@@ -152,19 +140,17 @@ impl ReadPlan {
                 self.source_used = 0;
             }
             self.destination_used += length;
-            return Some(read);
+            return Some((read, self.column));
         }
         None
     }
-}
 
-impl Iterator for ReadPlan {
-    type Item = Read;
-
-    fn next(&mut self) -> Option<Read> {
-        let mut current = self.pending.pop_front().or_else(|| self.fragment())?;
-        while let Some(next) = self.pending.pop_front().or_else(|| self.fragment()) {
-            if current.local == next.local
+    fn next_fragment(&mut self) -> Option<(Read, usize)> {
+        let (mut current, column) = self.pending.pop_front().or_else(|| self.fragment())?;
+        while let Some((next, next_column)) = self.pending.pop_front().or_else(|| self.fragment()) {
+            // Adjacent addresses in separate allocations must remain separate
+            // CPU copy destinations, even when their source spans are contiguous.
+            if column == next_column
                 && current.remote == next.remote
                 && current.source_offset + current.length == next.source_offset
                 && (current.target as usize).checked_add(current.length)
@@ -173,10 +159,19 @@ impl Iterator for ReadPlan {
             {
                 current.length += next.length;
             } else {
-                self.pending.push_front(next);
+                self.pending.push_front((next, next_column));
                 break;
             }
         }
-        Some(current)
+        Some((current, column))
+    }
+}
+
+#[cfg(test)]
+impl Iterator for ReadPlan {
+    type Item = Read;
+
+    fn next(&mut self) -> Option<Read> {
+        self.next_fragment().map(|(read, _)| read)
     }
 }
