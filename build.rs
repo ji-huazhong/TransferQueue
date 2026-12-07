@@ -3,13 +3,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 fn main() {
-    println!("cargo:rerun-if-changed=rust/page_copy.c");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        cc::Build::new()
-            .file("rust/page_copy.c")
-            .flag_if_supported("-std=c11")
-            .compile("tq_page_copy");
-    }
     println!("cargo:rerun-if-changed=rust/transport/ucx_trace.h");
     println!("cargo:rerun-if-changed=rust/transport/ucx.c");
     println!("cargo:rerun-if-changed=rust/transport/ucx_rma.h");
