@@ -12,6 +12,9 @@
 | ---: | ---: | ---: | --- |
 | 65.80 | 84.90 | 73.96 | [逐轮及阶段证据](data/2026-12-07-normal-medium-peer-pipeline.json) |
 
+对持续瓶颈的整体分析见 [完整数据路径复核](2026-12-07-data-path-review.md)，
+包括双端中转复制、注册与在途预算的耦合，以及跨物理 endpoint 的额外组装。
+
 | 日期 | 内容 | 性能验收状态 |
 | --- | --- | --- |
 | 2026-12-07 | [普通 Medium E2E 复测与完整路径 profiling](2026-12-07-rust-backend.md) | 普通 Medium PUT、GET 各 200 Gb/s，未达标 |
