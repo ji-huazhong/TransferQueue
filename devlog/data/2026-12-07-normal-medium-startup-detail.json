@@ -1,0 +1,93 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "diagnostic": true,
+  "comparison_scope": "New allocation in environment A; a mechanism check and observed E2E result, not a same-node causal speedup comparison.",
+  "source": "9241800c7d302e2b02b20ecb9aa3ab039906cd96",
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 2.1935636289417744,
+      "get_seconds": 1.7690558023750782,
+      "put_gbps": 29.369792874930127,
+      "get_gbps": 36.41745464077826,
+      "e2e_gbps": 32.51612250767696
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.767156507819891,
+      "get_seconds": 1.0268625058233738,
+      "put_gbps": 83.97831313858221,
+      "get_gbps": 62.73917790809024,
+      "e2e_gbps": 71.82143438844358
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.8306332342326641,
+      "get_seconds": 1.0161104090511799,
+      "put_gbps": 77.56071727555559,
+      "get_gbps": 63.403060205000855,
+      "e2e_gbps": 69.77092860104999
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.7340400069952011,
+      "get_seconds": 0.9319239109754562,
+      "put_gbps": 87.76702744544166,
+      "get_gbps": 69.13065399573884,
+      "e2e_gbps": 77.34202253128835
+    }
+  ],
+  "average": {
+    "put_seconds": 1.1313483444973826,
+    "get_seconds": 1.185988157056272,
+    "put_gbps": 69.6689626836274,
+    "get_gbps": 57.922586687402045,
+    "e2e_gbps": 62.86262700711472
+  },
+  "scope": "Full original public API including result destruction, native and verbs tracing, 5 ms kernel CPU sampling during self-copy and UCX startup calls, and 10 ms read-only thread observations. No excluded warmup.",
+  "registration_policy": "Restored bounded-transfer implementation. Startup trace separates worker lock waiting from UCX library execution; no transfer or resource policy optimization.",
+  "verification": {
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  }
+}
