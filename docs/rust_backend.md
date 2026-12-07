@@ -53,6 +53,31 @@ backend; inspect build output and import `transfer_queue._rust` to verify the
 extension was built. Native string construction uses the full CPython API, so
 wheels are specific to the Python minor version used to build them.
 
+Build each native wheel on the destination architecture with its Python version.
+For example, a `cp313-cp313-linux_x86_64` wheel targets Linux CPython 3.13 on
+x86_64; ARM64 needs an `aarch64` wheel. The Linux release workflow covers both
+architectures and Python 3.10–3.14 for ZMQ. UCX deployments also need compatible
+UCX libraries and an RDMA-capable environment; that release matrix does not
+establish UCX compatibility.
+
+Keep one set of deployment scripts and separate runtime bundles by architecture
+and Python ABI. Before scheduling a benchmark, validate its unpacked bundle
+against the destination, including every dependency wheel:
+
+```sh
+python scripts/performance_test/check_runtime_bundle.py runtime-manifest.json runtime/ \
+    --architecture aarch64 --python-version 3.13 --glibc 2.32
+```
+
+The manifest contains `architecture`, `python_abi` (for example `cp313`), and
+`wheels`, a mapping of wheel filenames to SHA-256 digests. Run the same command
+without target options on each destination before installation to check its
+actual interpreter tags. The checker rejects mismatched tags, checksums and ELF
+architectures, including libraries inside wheels and loose native libraries.
+It checks declared manylinux compatibility; a plain `linux_*` tag carries no
+glibc compatibility promise. Native imports and transport tests on the target
+remain required. Runtime packages are deployment artifacts, not repository data.
+
 For UCX, install UCX >= 1.23 headers and libraries, expose the RDMA devices to
 the process, then run `TQ_BUILD_UCX=1 python -m pip install -e .` with
 `PKG_CONFIG_PATH` pointing to that installation. An explicitly requested UCX
