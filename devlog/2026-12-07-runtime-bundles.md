@@ -21,10 +21,11 @@
 后续仍只测普通 medium、16 SU、双节点全远端、四轮 PUT/GET，保持负载、并发、
 内存额度和计时边界。`connection_mode: ready`、更换运行环境和每节点四张 GPU
 是用户明确要求的独立条件变化。新环境的架构、基础页和设备条件与历史 x86_64
-测量不同，不能将跨环境差异全部解释为 ready 的收益。当前尚无有效 ready
-四轮吞吐；[最新有效数据](2026-12-07-copy-task-boundaries.md)仍为 lazy 模式。
+测量不同，不能将跨环境差异全部解释为 ready 的收益。修复前的有效基准为
+[lazy 四轮](2026-12-07-copy-task-boundaries.md)，修复后的 ready 结果单独记录。
 
 本地验证：CPython 3.12 全量回归 1062 passed、28 skipped；新增校验测试 7 项
 通过。compileall、Ruff、部署 shell 语法和 diff 检查通过。两套实际依赖包分别
 通过平台、摘要和 ELF 检查，Rust 工具链归档也已核对官方摘要及 ELF 架构。
-这些结果不替代 ARM 目标环境上的 UCX 构建和性能测量。
+后续 ARM 双端 UCX 构建、传输回归和四轮测量均已通过，见
+[ready 四轮结果](2026-12-07-ready-arm-result.md)。

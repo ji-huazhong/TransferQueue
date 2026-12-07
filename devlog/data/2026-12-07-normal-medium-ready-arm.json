@@ -1,0 +1,331 @@
+{
+  "date": "2026-12-07",
+  "environment": "ARM ready comparison",
+  "source": "6e8ea5afaebaa6d60bbfbd12bf4ba60fe990ae55",
+  "transport": "ucx",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "ready",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "hardware": {
+    "architecture": "aarch64",
+    "base_page_bytes": 65536,
+    "kernel": "Linux-6.6.102-5.600.al8.aarch64+64k-aarch64",
+    "gpus_per_node": 4,
+    "gpu_model": "L20A"
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0",
+    "rustc": "1.100.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "metric_unit": "decimal Gb/s",
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "scope": "Full public API and complete output destruction. Ready connection preparation is reported separately; all existing profiling remains enabled.",
+  "comparison_scope": "User-authorized environment and GPU allocation change. CPU architecture and base page size differ from the earlier x86_64 lazy measurement. This is not a same-host causal comparison of connection modes.",
+  "native_source_matches_previous_lazy_measurement": true,
+  "run_completed_successfully": true,
+  "performance_target_met": false,
+  "accepted_by_user": true,
+  "acceptance_note": "User accepted this result; PUT has not met the earlier 200 Gb/s target.",
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 0.32970819901674986,
+      "get_seconds": 0.3188035092316568,
+      "put_gbps": 195.39856646612267,
+      "get_gbps": 202.08218408658198,
+      "e2e_gbps": 198.68418293944745
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.37339908722788095,
+      "get_seconds": 0.2798073939047754,
+      "put_gbps": 172.53526225328585,
+      "get_gbps": 230.24591502369333,
+      "e2e_gbps": 197.2561856039403
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.3650676580145955,
+      "get_seconds": 0.27080693701282144,
+      "put_gbps": 176.4727935374223,
+      "get_gbps": 237.89829814053027,
+      "e2e_gbps": 202.63275162682734
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.3427230748347938,
+      "get_seconds": 0.30707129603251815,
+      "put_gbps": 187.978324689854,
+      "get_gbps": 209.80309873436556,
+      "e2e_gbps": 198.29198998449155
+    }
+  ],
+  "average": {
+    "put_seconds": 0.35272450477350503,
+    "get_seconds": 0.29412228404544294,
+    "put_gbps": 183.0962367366712,
+    "get_gbps": 220.00737399629278,
+    "e2e_gbps": 199.21627753867665
+  },
+  "verification": {
+    "source": "6e8ea5afaebaa6d60bbfbd12bf4ba60fe990ae55",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "ordinary_medium_rounds": 4
+  },
+  "connection_preparation": {
+    "source": "6e8ea5afaebaa6d60bbfbd12bf4ba60fe990ae55",
+    "connection_mode": "ready",
+    "scope": "Connection preparation envelope spans the first owner start through the last successful protocol ping. It excludes discovery and other tq.init work, and is not complete tq.init latency. Stage unions overlap.",
+    "roles": {
+      "put": {
+        "prepared_connections": 8,
+        "preparation_envelope_seconds": 0.310418958,
+        "preparation_union_seconds": 0.310418958,
+        "initialization_stages": {
+          "ucx.context_open": {
+            "calls": 1,
+            "union_seconds": 0.104788352
+          },
+          "ucx.worker_open": {
+            "calls": 1,
+            "union_seconds": 0.044637357
+          },
+          "ucx.endpoint_connect": {
+            "calls": 8,
+            "union_seconds": 0.062400062
+          }
+        },
+        "rounds": [
+          {
+            "round": 1,
+            "actor_seconds": 0.325995766,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 0.113205762
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.007498594
+              }
+            }
+          },
+          {
+            "round": 2,
+            "actor_seconds": 0.36964995,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 0.169091809
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.005134846
+              }
+            }
+          },
+          {
+            "round": 3,
+            "actor_seconds": 0.361847163,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 0.197205998
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.006549628
+              }
+            }
+          },
+          {
+            "round": 4,
+            "actor_seconds": 0.3394869,
+            "stages": {
+              "routing.snapshot": {
+                "calls": 128,
+                "union_seconds": 0.180575419
+              },
+              "ucx.region_map": {
+                "calls": 128,
+                "union_seconds": 0.0072144
+              }
+            }
+          }
+        ]
+      },
+      "get": {
+        "prepared_connections": 8,
+        "preparation_envelope_seconds": 0.268484238,
+        "preparation_union_seconds": 0.268484238,
+        "initialization_stages": {
+          "ucx.context_open": {
+            "calls": 1,
+            "union_seconds": 0.077589603
+          },
+          "ucx.worker_open": {
+            "calls": 1,
+            "union_seconds": 0.042453091
+          },
+          "ucx.endpoint_connect": {
+            "calls": 8,
+            "union_seconds": 0.099386248
+          }
+        },
+        "rounds": [
+          {
+            "round": 1,
+            "actor_seconds": 0.314806243,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.003460368
+              },
+              "ucx.rma.output_map": {
+                "calls": 13,
+                "union_seconds": 0.004765588
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.190125351
+              },
+              "output.copy_worker": {
+                "calls": 3786,
+                "union_seconds": 0.161085183
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.018356788
+              }
+            }
+          },
+          {
+            "round": 2,
+            "actor_seconds": 0.275924689,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.002892845
+              },
+              "ucx.rma.output_map": {
+                "calls": 16,
+                "union_seconds": 0.000769028
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.120159048
+              },
+              "output.copy_worker": {
+                "calls": 3408,
+                "union_seconds": 0.159447495
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.024593714
+              }
+            }
+          },
+          {
+            "round": 3,
+            "actor_seconds": 0.266932807,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.00273358
+              },
+              "ucx.rma.output_map": {
+                "calls": 16,
+                "union_seconds": 0.000153313
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.105840385
+              },
+              "output.copy_worker": {
+                "calls": 3008,
+                "union_seconds": 0.159086401
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.027252733
+              }
+            }
+          },
+          {
+            "round": 4,
+            "actor_seconds": 0.303201006,
+            "stages": {
+              "batch_read.layout": {
+                "calls": 16,
+                "union_seconds": 0.00344712
+              },
+              "ucx.rma.output_map": {
+                "calls": 16,
+                "union_seconds": 0.000145441
+              },
+              "ucx.rma.read": {
+                "calls": 480,
+                "union_seconds": 0.113468621
+              },
+              "output.copy_worker": {
+                "calls": 3089,
+                "union_seconds": 0.15977949
+              },
+              "ffi.output_release": {
+                "calls": 15,
+                "union_seconds": 0.026413305
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "validation": {
+    "python_passed": 1062,
+    "python_skipped": 28,
+    "compileall_passed": true,
+    "linux_ucx_gates_on_both_nodes": true
+  }
+}

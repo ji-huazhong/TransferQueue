@@ -10,8 +10,10 @@
 补充参考：[训练数据读取 benchmark 的适用范围与计量问题](2026-12-07-training-read-benchmark.md)。
 用户另要求[ready 连接模式对照](2026-12-07-ready-connections.md)。更换运行环境后，
 先遇到双端 UCX 连通性回归失败，后续 ARM 环境因离线依赖架构不匹配而安装失败。
-正在补齐[双架构依赖与部署校验](2026-12-07-runtime-bundles.md)，尚无有效四轮数据；
-该对照单独记录启动成本，不替换以下 lazy 基准。
+[双架构依赖与部署校验](2026-12-07-runtime-bundles.md)修复后，ARM ready 已完成
+[四轮及双端核验](2026-12-07-ready-arm-result.md)：PUT / GET / E2E 为
+**183.10 / 220.01 / 199.22 Gb/s**。用户接受本轮结果，PUT 尚未达到此前 200 Gb/s
+数值目标。环境与页大小不同，该对照不替换以下 x86_64 lazy 基准。
 
 当前代码基于完整回退后的 `c626b33` 有界传输实现，后续增加连接预初始化配置、
 批量元数据共享、接收复制期间的 progress 和细分观测。固定性能测量仍使用 lazy 连接。
@@ -61,7 +63,8 @@ zero-copy Read，但内部描述截断，不能据显示设备数判断完整通
 | `b9ffc2f`，保留完整列页管理生命周期 | 87.05 | 65.29 | 74.29 | [逐轮](data/2026-12-07-normal-medium-column-lifecycle.json) |
 | `c51d863`，单次回收候选，已撤回 | 80.63 | 60.75 | 69.09 | [逐轮](data/2026-12-07-normal-medium-single-discard.json) |
 | `76c2e3c`，恢复并行回收并补充 Read 协议观测 | 85.28 | 90.12 | 87.53 | [逐轮](data/2026-12-07-normal-medium-read-protocol.json) |
-| 最新 `779c4c9`，调整冷页复制任务边界，暂时保留 | 86.14 | 99.40 | 92.06 | [逐轮](data/2026-12-07-normal-medium-copy-boundaries.json) |
+| `779c4c9`，x86_64 lazy，保留的基准 | 86.14 | 99.40 | 92.06 | [逐轮](data/2026-12-07-normal-medium-copy-boundaries.json) |
+| 最新 `6e8ea5a`，ARM ready，用户已接受 | 183.10 | 220.01 | 199.22 | [逐轮](data/2026-12-07-normal-medium-ready-arm.json) |
 
 上述结果都未达到当前目标。均为普通 Medium、16 SU、双节点全远端；不同节点分配
 不是因果对照。[内核注册证据](2026-12-07-registration-kernel.md)保留直接注册
