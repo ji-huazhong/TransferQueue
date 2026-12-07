@@ -15,9 +15,9 @@
 测试条件保持不变，尚未证明跨环境收益或长期稳定性。
 后续 [GET 完整列页填充候选](2026-12-07-column-page-fill.md)已完成测量并撤回：
 准备与清理成本很小，但片段填充失去向量批处理，复制变慢。当前恢复上一组保留实现，
-回退后尚无新的 E2E 测量。
-正在[补齐 PUT 页填充的内核采样](2026-12-07-page-fill-profiling.md)，定位剩余的
-页面准备和复制成本；该观测改动尚无新吞吐结果。
+回退后已[补齐 PUT 页填充的内核采样并完成复测](2026-12-07-page-fill-profiling.md)。
+热轮 GET 为 100–105 Gb/s，四轮含首轮均值仍未达标；PUT、GET 都有明显的每页处理
+成本。最新改动只补观测，不能将不同节点分配下的差异归为新增性能优化。
 
 | 测量 | PUT Gb/s | GET Gb/s | E2E Gb/s | 完整数据 |
 | --- | ---: | ---: | ---: | --- |
@@ -27,7 +27,8 @@
 | `d2850e6`，共享批量元数据并补充页释放采样 | 67.02 | 81.95 | 73.65 | [逐轮](data/2026-12-07-normal-medium-shared-metadata.json) |
 | `9d0e0ae`，复制间推进已提交的接收 | 74.90 | 85.59 | 79.84 | [逐轮](data/2026-12-07-normal-medium-receive-progress.json) |
 | 保留实现 `8fe3897`，按接收包复用页填充准备 | 78.78 | 82.46 | 80.54 | [逐轮](data/2026-12-07-normal-medium-packet-page-fill.json) |
-| 最新实测 `e3c3e1d`，完整列页填充，已撤回 | 77.69 | 74.03 | 75.77 | [逐轮](data/2026-12-07-normal-medium-column-page-fill.json) |
+| `e3c3e1d`，完整列页填充，已撤回 | 77.69 | 74.03 | 75.77 | [逐轮](data/2026-12-07-normal-medium-column-page-fill.json) |
+| 最新 `9fe4672`，恢复向量 GET 并补齐 PUT 内核采样 | 81.42 | 87.78 | 84.40 | [逐轮](data/2026-12-07-normal-medium-page-fill-profiling.json) |
 
 上述结果都未达到当前目标。均为普通 Medium、16 SU、双节点全远端；不同节点分配
 不是因果对照。[内核注册证据](2026-12-07-registration-kernel.md)保留直接注册
