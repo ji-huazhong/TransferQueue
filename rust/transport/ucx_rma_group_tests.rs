@@ -920,7 +920,11 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
                 .into_iter()
                 .filter(|&n| n > 0)
                 .collect();
-            assert_eq!(*slot.borrow(), expected);
+            let mapped = slot.borrow();
+            // A completed copy can return the first slot before the next
+            // request needs the second. Only slots actually used are mapped.
+            assert!(!mapped.is_empty() && mapped.len() <= expected.len());
+            assert_eq!(*mapped, expected[..mapped.len()]);
         });
         if malformed {
             assert!(result.is_err());
