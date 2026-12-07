@@ -139,6 +139,89 @@ def test_dense_row_preparation_borrows_strided_source():
     assert columns[0].strides == (96, 1)
 
 
+def test_routed_tensor_preparation_keeps_selected_views(monkeypatch):
+    import numpy as np
+
+    from transfer_queue.rust import client as native_client
+
+    backing = torch.arange(128, dtype=torch.float32)
+    rows = [backing[40:49], backing[3:5], backing[17:17], backing[40:49]]
+
+    def forbid_pack(*args, **kwargs):
+        pytest.fail("routed tensor views must not be repacked before chunk admission")
+
+    monkeypatch.setattr(native_client, "_pack_tensor_values", forbid_pack)
+    schema, columns = native_client._prepare({"x": rows}, len(rows), compact_jagged=True)
+    assert schema[0]["sizes"] == [36, 8, 0, 36]
+    assert [row.shape for row in columns[0].values] == [(36,), (8,), (0,), (36,)]
+    for source, encoded in zip(rows, columns[0].values, strict=True):
+        if source.numel():
+            assert np.shares_memory(encoded, source.numpy())
+
+
+@pytest.mark.parametrize("pipeline_depth", [None, 2])
+@pytest.mark.parametrize(
+    "transport",
+    [
+        "zmq",
+        pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
+    ],
+)
+def test_routed_tensor_views_round_trip_without_whole_column_packing(pipeline_depth, transport, monkeypatch):
+    from tensordict import NonTensorStack
+
+    from transfer_queue.rust import client as native_client
+
+    backing = torch.arange(128, dtype=torch.float32)
+    rows = [backing[40:49], backing[3:5], backing[17:17], backing[40:49]]
+    expected = [row.clone() for row in rows]
+    dense = torch.arange(32).reshape(8, 4)[::2]
+    owner = NativeStorageData(8, {"transport": transport})
+    client = Client(owner.server.endpoint, backend=transport, chunk_bytes=128, pipeline_depth=pipeline_depth)
+
+    def forbid_pack(*args, **kwargs):
+        pytest.fail("selected tensor rows were packed before sending")
+
+    monkeypatch.setattr(native_client, "_pack_tensor_values", forbid_pack)
+    try:
+        client._put_columns(
+            ["a", "b", "c", "d"],
+            owner.partition,
+            {"ragged": rows, "dense": dense, "label": NonTensorStack("a", "b", "c", "d")},
+        )
+        backing.fill_(-1)
+        actual = client.kv_batch_get(["d", "c", "a", "b", "d"], owner.partition)
+        for got, index in zip(actual.get("ragged").unbind(), [3, 2, 0, 1, 3], strict=True):
+            torch.testing.assert_close(got, expected[index])
+        torch.testing.assert_close(actual.get("dense"), dense[[3, 2, 0, 1, 3]])
+        assert actual.get("label").tolist() == ["d", "c", "a", "b", "d"]
+        with pytest.raises(ValueError, match="TensorDict"):
+            client.kv_batch_put(["a"], owner.partition, {"x": torch.ones(1)})
+        with pytest.raises(ValueError, match="row count"):
+            client._put_columns(["a"], owner.partition, {"x": rows})
+    finally:
+        client.close()
+        owner.close()
+
+
+def test_segmented_put_checks_row_lengths_before_any_write(storage):
+    import numpy as np
+
+    owner = storage[0]
+    client = Client(owner.server.endpoint, pipeline_depth=2)
+    layout = dict(
+        name="x", kind="tensor", dtype="float32", layout=dict(format="variable", shapes=[[1], [2]], sizes=[4, 8])
+    )
+    try:
+        with pytest.raises(ValueError, match="row lengths mismatch"):
+            client._put_native_batch(
+                ["a", "b"], owner.partition, [layout], [[np.zeros(8, dtype="u1"), np.zeros(4, dtype="u1")]], None, None
+            )
+        assert client.kv_list(owner.partition) == {owner.partition: {}}
+    finally:
+        client.close()
+
+
 @pytest.mark.parametrize("chunk_bytes", [32, 64, 1024])
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
 def test_assembled_read_output_maps_repeated_keys_and_publishes_only_when_complete(

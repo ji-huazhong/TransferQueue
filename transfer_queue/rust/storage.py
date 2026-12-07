@@ -149,8 +149,10 @@ class NativeStorageData(StorageUnitData):
         return _columns(data, fields)
 
     def put_data(self, field_data, global_indexes):
-        self.client.kv_batch_put(
-            [str(index) for index in global_indexes], self.partition, _batch(field_data, len(global_indexes))
+        self.client._put_columns(
+            [str(index) for index in global_indexes],
+            self.partition,
+            {name: values.cpu() if isinstance(values, torch.Tensor) else values for name, values in field_data.items()},
         )
 
     def clear(self, keys, fields=None):
@@ -303,10 +305,18 @@ class NativePayloadTransfer(PayloadTransfer):
                     parser_args=None if args is None else [cloudpickle.dumps(value) for value in args],
                 )
                 return PayloadReply(payload=cloudpickle.loads(payload[0]))
-            batch = _batch(data, len(keys))
             if header.operation == Operation.PUT:
-                client.kv_batch_put(keys, partition, batch, data_parser=params.get("data_parser"))
+                client._put_columns(
+                    keys,
+                    partition,
+                    {
+                        name: values.cpu() if isinstance(values, torch.Tensor) else values
+                        for name, values in data.items()
+                    },
+                    data_parser=params.get("data_parser"),
+                )
                 return PayloadReply()
+            batch = _batch(data, len(keys))
             schema, columns = _prepare(batch, len(keys))
             plan = params["merge_plan"]
             response, _ = client._call(

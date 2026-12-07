@@ -13,6 +13,9 @@
 **23.95 / 67.51 / 35.33 Gb/s**。普通 Small GET 为 **14.54 Gb/s**。
 当前目标尚未达到。六组完整均值、逐轮数据及网卡见记录。
 
+[保留路由后的 tensor 行视图](2026-12-07-routed-tensor-views.md)消除 nested
+数据在 chunk admission 前的列拼接复制；候选尚未取得新的 E2E 性能结果。
+
 当前生产实现已按要求恢复为 `e61cc5a`，此前带 profiling 的[固定条件复测已完成](2026-12-07-restored-polling.md)：
 PUT / GET / E2E 四轮均值为 **89.35 / 105.92 / 96.59 Gb/s**。
 该轮目标为 PUT、GET 各 **100 Gb/s**；GET 均值达标，PUT 均值与两方向首轮未达标。

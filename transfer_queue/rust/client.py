@@ -12,6 +12,7 @@ import torch
 from tensordict import NonTensorStack, TensorDict
 
 from transfer_queue import _rust
+from transfer_queue.utils.tensor_utils import _pack_tensor_values
 
 from . import tracing
 from .pipeline import ChunkBudget, run_chunks, run_submissions
@@ -116,6 +117,10 @@ class _VariableColumn(NamedTuple):
     offsets: list[int]
 
 
+class _RowColumn(NamedTuple):
+    values: list[np.ndarray]
+
+
 def _packed_jagged(column, count):
     """Borrow a packed first-ragged-dimension column; snapshots still own sends."""
     if column.layout != torch.jagged or not column.is_contiguous() or column.lengths() is not None:
@@ -146,12 +151,42 @@ def _packed_jagged(column, count):
 def _prepare(fields, count, *, compact=False, compact_jagged=False):
     if fields is None:
         return [], []
-    if not isinstance(fields, TensorDict) or list(fields.batch_size) != [count]:
+    if not isinstance(fields, (TensorDict, dict)) or (
+        isinstance(fields, TensorDict) and list(fields.batch_size) != [count]
+    ):
         raise ValueError("fields must be a TensorDict with batch_size == len(keys)")
     schema, columns = [], []
     for name, column in fields.items():
         if not isinstance(name, str) or not name:
             raise ValueError("field names must be nonempty strings")
+        if isinstance(fields, dict) and len(column) != count:
+            raise ValueError("column row count must match keys")
+        if (
+            isinstance(column, list)
+            and column
+            and all(
+                isinstance(row, torch.Tensor)
+                and not row.is_nested
+                and row.device.type == "cpu"
+                and row.dtype == column[0].dtype
+                and row.dim() == column[0].dim()
+                and row.is_contiguous()
+                for row in column
+            )
+        ):
+            schema.append(
+                dict(
+                    name=name,
+                    kind="tensor",
+                    dtype=str(column[0].dtype).removeprefix("torch."),
+                    shapes=[list(row.shape) for row in column],
+                    sizes=[row.numel() * row.element_size() for row in column],
+                )
+            )
+            columns.append(_RowColumn([_tensor_view(row) for row in column]))
+            continue
+        if isinstance(fields, dict) and not isinstance(column, (torch.Tensor, NonTensorStack)):
+            column = _pack_tensor_values(column)
         if isinstance(column, torch.Tensor):
             if column.device.type != "cpu":
                 raise NotImplementedError("prototype accepts host tensors only")
@@ -262,6 +297,8 @@ def _encode(columns, start, stop, native=None, *, defer_strings=False):
             payload.append(np.ascontiguousarray(column.values[start:stop]).reshape(-1))
         elif isinstance(column, _VariableColumn):
             payload.append(column.values[column.offsets[start] : column.offsets[stop]])
+        elif isinstance(column, _RowColumn):
+            payload.append(b"".join(column.values[start:stop]))
         elif isinstance(column, _rust._StringColumn):
             if defer_strings:
                 # Native routing reads these immutable owners directly into its
@@ -581,8 +618,15 @@ class Client:
             self._chunk_budget.close()
         self._native.close()
 
-    @tracing.api("api.put")
     def kv_batch_put(self, keys, partition_id, fields=None, tags=None, data_parser=None):
+        if fields is not None and not isinstance(fields, TensorDict):
+            raise ValueError("fields must be a TensorDict with batch_size == len(keys)")
+        return self._put_columns(keys, partition_id, fields, tags, data_parser)
+
+    @tracing.api("api.put")
+    def _put_columns(self, keys, partition_id, fields=None, tags=None, data_parser=None):
+        # Storage routing already supplies selected row views. Keep them until
+        # native admission instead of packing each unit's entire tensor column.
         if data_parser is not None and not callable(data_parser):
             raise TypeError("data_parser must be callable")
         keys = _keys(keys)
@@ -597,8 +641,8 @@ class Client:
             and isinstance(partition_id, str)
             and (
                 fields is None
-                or isinstance(fields, TensorDict)
-                and list(fields.batch_size) == [len(keys)]
+                or isinstance(fields, (TensorDict, dict))
+                and (isinstance(fields, dict) or list(fields.batch_size) == [len(keys)])
                 and all(
                     isinstance(column, torch.Tensor) and not column.is_nested and column[0].is_contiguous()
                     for column in fields.values()
@@ -618,7 +662,10 @@ class Client:
         if (
             self._chunk_budget is not None
             and isinstance(partition_id, str)
-            and all(isinstance(column, (_DenseColumn, _VariableColumn, _rust._StringColumn)) for column in columns)
+            and all(
+                isinstance(column, (_DenseColumn, _VariableColumn, _RowColumn, _rust._StringColumn))
+                for column in columns
+            )
         ):
             # Packed jagged values and immutable string owners already describe
             # every row without an eager whole-batch payload copy. Pass one
@@ -633,6 +680,9 @@ class Client:
                     sources.append(column.values)
                 elif isinstance(column, _VariableColumn):
                     layout["layout"] = field["layout"]
+                    sources.append(column.values)
+                elif isinstance(column, _RowColumn):
+                    layout["layout"] = dict(format="variable", shapes=field["shapes"], sizes=field["sizes"])
                     sources.append(column.values)
                 else:
                     layout["layout"] = dict(format="object", sizes=field["sizes"])

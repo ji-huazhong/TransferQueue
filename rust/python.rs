@@ -259,6 +259,7 @@ enum PutSource<'py> {
     Strings(PyRef<'py, crate::object_column::StringColumn>),
     Rows(PyReadonlyArray2<'py, u8>),
     Frame(InputFrame<'py>),
+    Segments(Vec<PyReadonlyArray1<'py, u8>>),
 }
 
 impl PutSource<'_> {
@@ -273,6 +274,14 @@ impl PutSource<'_> {
                 Ok(rows.len())
             }
             Self::Frame(frame) => Ok(frame.bytes()?.len()),
+            Self::Segments(rows) => rows.iter().try_fold(0usize, |total, row| {
+                let bytes = row
+                    .as_slice()
+                    .map_err(|error| PyValueError::new_err(error.to_string()))?;
+                total
+                    .checked_add(bytes.len())
+                    .ok_or_else(|| PyValueError::new_err("put column size overflow"))
+            }),
         }
     }
 }
@@ -489,6 +498,11 @@ impl Client {
                         return Err(PyValueError::new_err("put tensor row lengths mismatch"));
                     }
                 }
+                if let PutSource::Segments(rows) = frame
+                    && !plan.matches_source_rows(index, rows.iter().map(|row| row.as_array().len()))
+                {
+                    return Err(PyValueError::new_err("put tensor row lengths mismatch"));
+                }
             }
         }
         profile.record("batch_prepare");
@@ -544,7 +558,8 @@ impl Client {
                         .iter()
                         .zip(&encoded)
                         .zip(&work.ranges)
-                        .map(|((frame, encoded), range)| {
+                        .zip(&work.request.fields)
+                        .map(|(((frame, encoded), range), field)| {
                             let pieces = match (frame, encoded) {
                                 (_, Some(rows)) => rows
                                     .iter()
@@ -581,6 +596,25 @@ impl Client {
                                             })
                                             .collect::<PyResult<Vec<_>>>()?,
                                     }
+                                }
+                                (PutSource::Segments(rows), None) => {
+                                    let rows = rows.get(work.rows.clone()).ok_or_else(|| {
+                                        PyValueError::new_err("put input changed row count")
+                                    })?;
+                                    rows.iter()
+                                        .zip(field.sizes.iter())
+                                        .map(|(row, size)| {
+                                            let bytes = row.as_slice().map_err(|error| {
+                                                PyValueError::new_err(error.to_string())
+                                            })?;
+                                            if bytes.len() != *size {
+                                                return Err(PyValueError::new_err(
+                                                    "put input changed row layout",
+                                                ));
+                                            }
+                                            Ok(bytes)
+                                        })
+                                        .collect::<PyResult<Vec<_>>>()?
                                 }
                                 _ => unreachable!(),
                             };
