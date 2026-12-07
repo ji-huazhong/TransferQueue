@@ -106,7 +106,8 @@ GET 的各阶段区间有重叠，以下并集不能相加：
 并恢复并发页边界及部分驻留页失败回退检查。UCX feature 类型检查通过，隔离检查
 不执行原生 shim；compileall 通过，修复版本完整 Python 回归为
 1055 passed、28 skipped、4 warnings。
-Clippy 通过（豁免既有两处单元素 Range 向量的 `single_range_in_vec_init` 提示）；
+后续 Clippy 发现无页填充平台上的 guard 缺少显式析构边界；补齐后检查通过
+（豁免既有两处单元素 Range 向量的 `single_range_in_vec_init` 提示）。
 两端实际 Linux/UCX 原生检查及各 11 项 Python 后端检查通过，各 147 份源码与
 提交一致，扩展二进制一致；固定四轮 E2E、双端归档和完整性检查已完成，任务成功。
 

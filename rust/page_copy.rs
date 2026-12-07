@@ -30,6 +30,12 @@ pub(crate) struct PageFill {
     registrations: std::sync::RwLock<Vec<linux::Registration>>,
 }
 
+// Keep the explicit teardown boundary on platforms without page filling too.
+// Linux registrations drop automatically with the guard's fields.
+impl Drop for PageFill {
+    fn drop(&mut self) {}
+}
+
 impl PageFill {
     /// # Safety
     /// Regions are disjoint, private allocations that outlive this guard. All
