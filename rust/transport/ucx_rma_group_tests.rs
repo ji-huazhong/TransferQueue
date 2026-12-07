@@ -18,7 +18,6 @@ thread_local! {
     static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
     static AFTER_WINDOWS: RefCell<Option<(usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
     static LAZY_MAP: RefCell<Option<(bool, Vec<usize>)>> = const { RefCell::new(None) };
-    static SOURCE_MAP_FAILURE: Cell<bool> = const { Cell::new(false) };
     static OUTPUT_MAP_FAILURE: Cell<Option<usize>> = const { Cell::new(None) };
     static KEY_UNPACKS: Cell<usize> = const { Cell::new(0) };
     static PEER_ACKS: RefCell<Option<(usize, usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
@@ -102,13 +101,6 @@ pub(super) fn before_unmap() {
     });
 }
 
-pub(super) fn before_source_map() -> Result<()> {
-    if SOURCE_MAP_FAILURE.get() {
-        return Err("injected source registration failure".into());
-    }
-    Ok(())
-}
-
 pub(super) fn before_output_map(index: usize) -> Result<()> {
     if OUTPUT_MAP_FAILURE.get() == Some(index) {
         return Err("injected output registration failure".into());
@@ -155,7 +147,6 @@ impl Drop for ResetGate {
         LAZY_MAP.with(|slot| slot.borrow_mut().take());
         KEY_UNPACKS.set(0);
         OUTPUT_MAP_FAILURE.set(None);
-        SOURCE_MAP_FAILURE.set(false);
         PEER_ACKS.with(|slot| slot.borrow_mut().take());
     }
 }
@@ -164,8 +155,8 @@ const BYTES: usize = 65537;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
-fn direct_and_fallback_sources_preserve_snapshot_rows_across_clear_and_reuse() {
-    for (capacity, fallback) in [(0, false), (BYTES, false), (BYTES, true), (2 * BYTES, true)] {
+fn direct_and_cached_sources_preserve_snapshot_rows_across_clear_and_reuse() {
+    for capacity in [0, BYTES, 2 * BYTES] {
         let _reset = ResetGate;
         let service = Service::default();
         let stored: Vec<String> = (0..3).map(|i| format!("row-{i}")).collect();
@@ -188,7 +179,6 @@ fn direct_and_fallback_sources_preserve_snapshot_rows_across_clear_and_reuse() {
         let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
         let worker = thread::spawn(move || {
             let _reset = ResetGate;
-            SOURCE_MAP_FAILURE.set(fallback);
             let (socket, _) = listener.accept().unwrap();
             let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
             let cache = Arc::new(BufferPool::new("test.pool", capacity));
@@ -198,7 +188,7 @@ fn direct_and_fallback_sources_preserve_snapshot_rows_across_clear_and_reuse() {
                 let packet = connection.receive_shared(TIMEOUT).unwrap().unwrap();
                 let request: Request = rmp_serde::from_slice(&packet[0]).unwrap();
                 connection.reply(&service, packet, &cache).unwrap();
-                if request.op == "get_rma_column" && fallback {
+                if request.op == "get_rma_column" && capacity > 0 {
                     let window = connection.payload_window.as_ref().unwrap();
                     assert_eq!(window.slots, 1);
                     assert_eq!(*address.get_or_insert(window.address()), window.address());
@@ -208,11 +198,8 @@ fn direct_and_fallback_sources_preserve_snapshot_rows_across_clear_and_reuse() {
                     }
                 }
             }
-            if !fallback {
+            if capacity == 0 {
                 assert!(connection.payload_window.is_none());
-                if capacity > 0 {
-                    assert!(cache.reserve(capacity).is_some());
-                }
             }
             drop(connection);
             if capacity > 0 {
@@ -258,7 +245,7 @@ fn direct_and_fallback_sources_preserve_snapshot_rows_across_clear_and_reuse() {
             output.finish().unwrap(),
             vec![[vec![9; BYTES], vec![7; BYTES], vec![9; BYTES]].concat()]
         );
-        if fallback {
+        if capacity > 0 {
             assert_eq!(KEY_UNPACKS.get(), 1);
         }
         let mut release = request("get_rma_release", vec![]);
@@ -366,7 +353,6 @@ fn failed_source_window_ack_closes_endpoint_before_releasing_cache_credit() {
     let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
         let _reset = ResetGate;
-        SOURCE_MAP_FAILURE.set(true);
         let (socket, _) = listener.accept().unwrap();
         let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
         let cache = Arc::new(BufferPool::new("test.pool", BYTES));
@@ -507,7 +493,6 @@ fn first_read_posts_before_second_window_registration_and_failure_drains() {
     const CREDIT: usize = 32769;
     for fail in [false, true] {
         let _reset = ResetGate;
-        OUTPUT_MAP_FAILURE.set(Some(0));
         LAZY_MAP.with(|slot| *slot.borrow_mut() = Some((fail, vec![])));
         let (endpoint, release, worker) = server(0, None, false, 1);
         let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, CREDIT).unwrap();
@@ -563,7 +548,6 @@ fn staged_reads_recycle_windows_after_success_and_late_failure() {
     const CREDIT: usize = 32768;
     for malformed in [false, true] {
         let _reset = ResetGate;
-        OUTPUT_MAP_FAILURE.set(Some(0));
         let (endpoint, release, worker) = server(0, None, malformed, 2);
         let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, CREDIT).unwrap();
         let cache = Arc::new(BufferPool::new("test.pool", CREDIT));
@@ -692,7 +676,6 @@ fn reduced_credit_still_drains_after_late_peer_failure() {
 
 #[test]
 fn late_peer_failure_joins_cpu_copy_before_unmapping_its_source() {
-    OUTPUT_MAP_FAILURE.set(Some(0));
     let (started, copying) = mpsc::channel();
     let (release, resume) = mpsc::channel();
     let (failure, failed) = mpsc::channel();
@@ -889,7 +872,15 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
         release.send(()).unwrap();
         worker.join().unwrap();
         MAPPINGS.with(|slot| {
-            assert_eq!(*slot.borrow(), vec![3 * BYTES]);
+            let expected = if credit >= 3 * BYTES {
+                vec![3 * BYTES]
+            } else {
+                [credit / 2, credit - credit / 2]
+                    .into_iter()
+                    .filter(|&n| n > 0)
+                    .collect()
+            };
+            assert_eq!(*slot.borrow(), expected);
         });
         if malformed {
             assert!(result.is_err());
@@ -911,7 +902,6 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
 fn next_wave_reads_before_output_copy_finishes_and_late_failure_drains() {
     for (fail, missing_source) in [(false, false), (true, false), (false, true)] {
         let _reset = ResetGate;
-        OUTPUT_MAP_FAILURE.set(Some(0));
         let service = Service::default();
         let keys: Vec<_> = (0..3).map(|i| format!("row-{i}")).collect();
         let request = |op: &str, keys: Vec<String>| Request {
@@ -936,7 +926,6 @@ fn next_wave_reads_before_output_copy_finishes_and_late_failure_drains() {
         let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
         let worker = thread::spawn(move || {
             let _reset = ResetGate;
-            SOURCE_MAP_FAILURE.set(true);
             let (socket, _) = listener.accept().unwrap();
             let mut connection = Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
             let cache = Arc::new(BufferPool::new("test.pool", BYTES));
@@ -1043,7 +1032,8 @@ fn partial_output_registration_falls_back_before_any_read() {
         Arc::new(BatchOutput::new(keys.clone(), vec![field(1), second], vec![(0, 1)]).unwrap());
     let grant = output.begin(0, &keys).unwrap();
     let mut targets = Targets::new(&channel, grant.registration_allocations().unwrap());
-    targets.map(73, None).unwrap();
+    targets.map(2 * BYTES, None).unwrap();
+    MAPPINGS.with(|slot| assert_eq!(*slot.borrow(), vec![BYTES, BYTES]));
     assert!(
         targets
             .columns
@@ -1056,7 +1046,7 @@ fn partial_output_registration_falls_back_before_any_read() {
             .iter()
             .map(|t| t.owner.as_ref().unwrap().len())
             .sum::<usize>(),
-        73
+        2 * BYTES
     );
     targets.unmap().unwrap();
     assert!(output.finish().is_err());

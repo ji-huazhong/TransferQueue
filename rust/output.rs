@@ -782,16 +782,6 @@ impl WriteGrant {
             .collect()
     }
 
-    #[cfg(any(feature = "ucx", test))]
-    pub(crate) fn prepare_pages(grants: &mut [&mut Self], copies: &CopyExecutor) -> Result<()> {
-        copies.prepare_pages(
-            grants
-                .iter_mut()
-                .flat_map(|grant| grant.destinations())
-                .collect(),
-        )
-    }
-
     pub fn write<B: AsRef<[u8]>>(
         mut self,
         replies: &[Reply<B>],
@@ -856,31 +846,6 @@ mod tests {
     }
     fn keys(n: usize) -> Vec<String> {
         (0..n).map(|i| format!("key-{i}")).collect()
-    }
-
-    #[test]
-    fn page_preparation_preserves_completed_sibling_rows() {
-        let copies = CopyExecutor::new(2).unwrap();
-        let out = Arc::new(
-            BatchOutput::new(
-                keys(4),
-                vec![field("x", &[7, 8197, 3, 4097])],
-                vec![(0, 2), (2, 4)],
-            )
-            .unwrap(),
-        );
-        out.begin(0, &keys(4)[..2])
-            .unwrap()
-            .write(&[reply(&out, 0, vec![0, 1])], &copies)
-            .unwrap();
-        let mut grant = out.begin(1, &keys(4)[2..]).unwrap();
-        WriteGrant::prepare_pages(&mut [&mut grant], &copies).unwrap();
-        assert!(out.finish().is_err());
-        grant.write(&[reply(&out, 1, vec![1, 0])], &copies).unwrap();
-        assert_eq!(
-            out.finish().unwrap(),
-            vec![[vec![0; 7], vec![1; 8197], vec![2; 3], vec![3; 4097]].concat()]
-        );
     }
 
     #[test]

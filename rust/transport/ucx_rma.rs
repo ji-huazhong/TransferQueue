@@ -141,8 +141,6 @@ fn export(
     columns: &[&ColumnReadLease],
     registrations: Option<&crate::read_snapshot::RegistrationRanges>,
 ) -> Result<(Export, Descriptor)> {
-    #[cfg(test)]
-    group_tests::before_source_map()?;
     let planning = trace::Span::new(
         "ucx.rma.source_plan",
         columns.iter().map(|c| c.payload_bytes as u64).sum(),
@@ -457,33 +455,41 @@ impl Targets {
     }
 
     fn map(&mut self, bytes: usize, buffers: Option<&Arc<BufferPool>>) -> Result<()> {
-        // Output ownership and in-flight Read credit have separate lifetimes.
-        // Map the existing final columns; no additional payload allocation.
-        let direct = self
+        let total = self
             .columns
             .iter()
-            .enumerate()
-            .try_for_each(|(_index, target)| {
-                #[cfg(test)]
-                group_tests::before_output_map(_index)?;
-                target.map()
-            });
-        if direct.is_ok() {
-            return Ok(());
+            .try_fold(0usize, |n, target| {
+                n.checked_add(target.owner.as_ref().unwrap().len())
+            })
+            .ok_or("output byte overflow")?;
+        // Temporary outputs larger than the transfer window would repeatedly
+        // pin and unpin their full size on every UCX memory domain.
+        if total <= bytes {
+            let direct = self
+                .columns
+                .iter()
+                .enumerate()
+                .try_for_each(|(_index, target)| {
+                    #[cfg(test)]
+                    group_tests::before_output_map(_index)?;
+                    target.map()
+                });
+            if direct.is_ok() {
+                return Ok(());
+            }
+            // No DMA has started; release partial mappings before using windows.
+            for target in &mut self.columns {
+                target.unmap()?;
+            }
+            trace::record(
+                "ucx.rma.output_fallback",
+                trace::now(),
+                0,
+                total as u64,
+                1,
+                [0; 4],
+            );
         }
-        // No DMA has started. Release partial mappings before falling back to
-        // the existing bounded windows when final-output registration fails.
-        for target in &mut self.columns {
-            target.unmap()?;
-        }
-        trace::record(
-            "ucx.rma.output_fallback",
-            trace::now(),
-            0,
-            bytes as u64,
-            1,
-            [0; 4],
-        );
         let channel = &self
             .columns
             .first()
@@ -499,12 +505,7 @@ impl Targets {
             ));
         }
         // Register the second slot only after the first native Read is posted.
-        self.windows[0].map().map_err(|error| {
-            format!(
-                "output registration failed: {}; fallback: {error}",
-                direct.unwrap_err()
-            )
-        })
+        self.windows[0].map()
     }
 
     fn unmap(&mut self) -> Result<()> {
@@ -846,7 +847,7 @@ pub(super) fn call_group(
     }
     let mut targets = Targets::new(&peers[0].channel, allocations);
     let metadata = control_receive::MetadataBudget::new();
-    let mut receiving = queued
+    let receiving = queued
         .iter_mut()
         .map(|queue| {
             queue
@@ -857,20 +858,6 @@ pub(super) fn call_group(
                 .transpose()
         })
         .collect::<Result<Vec<_>>>()?;
-    // Fault only granted output ranges on the existing CPU pool, outside UCX's
-    // registration cache lock. No DMA starts before all preparation tasks join.
-    WriteGrant::prepare_pages(
-        &mut receiving
-            .iter_mut()
-            .filter_map(|request| request.as_mut().map(|request| &mut request.grant))
-            .chain(
-                queued
-                    .iter_mut()
-                    .flat_map(|queue| queue.iter_mut().map(|request| &mut request.grant)),
-            )
-            .collect::<Vec<_>>(),
-        copies,
-    )?;
     // Remote preparation overlaps registration of the first usable target.
     targets.map(budget.bytes, buffers)?;
     let targets = Rc::new(targets);
@@ -1270,34 +1257,24 @@ impl Connection {
             .iter()
             .try_fold(0usize, |n, column| n.checked_add(column.payload_bytes))
             .ok_or("source byte overflow")?;
-        // Immutable storage leases already retain the source through ACK.
-        // Copy only if those ranges cannot be registered, before publishing
-        // any descriptor; the fallback keeps its original cache reservation.
-        let exported = export(&self.channel, request, &columns, registrations).or_else(|error| {
-            self.prepare_payload_window(total, 1)?;
-            if total == 0
-                || self
-                    .payload_window
-                    .as_ref()
-                    .is_none_or(|w| w.capacity() < total)
-            {
-                return Err(error);
-            }
-            trace::record(
-                "ucx.rma.source_fallback",
-                trace::now(),
-                0,
-                total as u64,
-                1,
-                [0; 4],
-            );
+        // Reuse one registered window within the existing cache credit. The
+        // ACK serializes exports, so a second slot cannot overlap source work.
+        self.prepare_payload_window(total, 1)?;
+        let exported = if total > 0
+            && self
+                .payload_window
+                .as_ref()
+                .is_some_and(|w| w.capacity() >= total)
+        {
             export_window(
                 &self.channel,
                 request,
                 &columns,
                 self.payload_window.take().unwrap(),
             )
-        });
+        } else {
+            export(&self.channel, request, &columns, registrations)
+        };
         let (mut lease, descriptor) = match exported {
             Ok(value) => value,
             Err(error) => return self.send_frames(&protocol::error(error)),

@@ -293,40 +293,6 @@ impl CopyExecutor {
         self.limit
     }
 
-    /// Fault only exclusively granted output ranges before registration. Each
-    /// task ends before DMA; touching a page does not publish initialized output.
-    #[cfg(any(feature = "ucx", test))]
-    pub(crate) fn prepare_pages(&self, destinations: Vec<&mut [MaybeUninit<u8>]>) -> Result<()> {
-        let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) })
-            .ok()
-            .filter(|&n| n > 0)
-            .ok_or("cannot determine host page size")?;
-        let span = trace::Span::new(
-            "output.prepare_pages",
-            destinations.iter().map(|p| p.len() as u64).sum(),
-        );
-        let context = trace::context();
-        self.run(|| {
-            destinations
-                .into_par_iter()
-                .flat_map(|part| part.par_chunks_mut(page * 256))
-                .for_each(|part| {
-                    let _context = trace::enter(context);
-                    let worker = trace::Span::new("output.prepare_worker", part.len() as u64);
-                    if let Some(first) = part.first_mut() {
-                        first.write(0);
-                        let edge = page - part.as_ptr() as usize % page;
-                        for index in (edge..part.len()).step_by(page) {
-                            part[index].write(0);
-                        }
-                    }
-                    worker.finish(0);
-                });
-        })?;
-        span.finish(0);
-        Ok(())
-    }
-
     /// Reclaim owned interior pages before the allocator releases the address.
     /// The existing pool joins every discard here; no work or memory is deferred.
     pub(crate) fn discard_pages(&self, bytes: &mut [MaybeUninit<u8>]) {
@@ -647,30 +613,6 @@ pub(crate) mod kernels {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn page_preparation_touches_only_owned_slices() {
-        let copies = CopyExecutor::new(3).unwrap();
-        let mut bytes = vec![MaybeUninit::new(91u8); 2 * 1024 * 1024 + 37];
-        copies
-            .prepare_pages(vec![&mut bytes[7..2 * 1024 * 1024 + 17]])
-            .unwrap();
-        assert!(
-            bytes[..7]
-                .iter()
-                .chain(&bytes[2 * 1024 * 1024 + 17..])
-                .all(|b| unsafe { b.assume_init() } == 91)
-        );
-        assert_eq!(unsafe { bytes[7].assume_init() }, 0);
-        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-        let edge = page - bytes.as_ptr() as usize % page;
-        assert!(
-            (edge..2 * 1024 * 1024 + 17)
-                .step_by(page)
-                .all(|index| unsafe { bytes[index].assume_init() } == 0)
-        );
-        copies.prepare_pages(vec![]).unwrap();
-    }
 
     #[test]
     fn cold_copies_preserve_unaligned_edges_and_repeated_writes() {
