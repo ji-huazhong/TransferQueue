@@ -16,7 +16,6 @@ thread_local! {
     static COPY_GATE: RefCell<Option<CopyGate>> = const { RefCell::new(None) };
     static READ_ERROR: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
     static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
-    static AFTER_WINDOWS: RefCell<Option<(usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
     static LAZY_MAP: RefCell<Option<(bool, Vec<usize>)>> = const { RefCell::new(None) };
     static KEY_UNPACKS: Cell<usize> = const { Cell::new(0) };
     static PEER_ACKS: RefCell<Option<(usize, usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
@@ -115,15 +114,6 @@ pub(super) fn completed_window() {
             notify.send(()).unwrap();
         }
     });
-    AFTER_WINDOWS.with(|slot| {
-        let mut gate = slot.borrow_mut();
-        if let Some((remaining, _)) = gate.as_mut() {
-            *remaining -= 1;
-            if *remaining == 0 {
-                gate.take().unwrap().1.send(()).unwrap();
-            }
-        }
-    });
 }
 
 struct ResetGate;
@@ -135,7 +125,6 @@ impl Drop for ResetGate {
         COPY_GATE.with(|slot| slot.borrow_mut().take());
         READ_ERROR.with(|slot| slot.borrow_mut().take());
         COPYING.with(|slot| slot.borrow_mut().take());
-        AFTER_WINDOWS.with(|slot| slot.borrow_mut().take());
         LAZY_MAP.with(|slot| slot.borrow_mut().take());
         KEY_UNPACKS.set(0);
         PEER_ACKS.with(|slot| slot.borrow_mut().take());
@@ -1002,7 +991,9 @@ fn next_wave_reads_before_output_copy_finishes_and_late_failure_drains() {
         let (started, copying) = mpsc::channel();
         let (release, resume) = mpsc::channel();
         let (next_read, read_ahead) = mpsc::channel();
-        AFTER_WINDOWS.with(|slot| *slot.borrow_mut() = Some((2, next_read)));
+        // A request may span both slots. Require two complete requests while
+        // the first copy is held, not just two windows from the same request.
+        PEER_ACKS.with(|slot| *slot.borrow_mut() = Some((0, 2, next_read)));
         let (failure, failed) = mpsc::channel();
         if missing_source {
             READ_ERROR.with(|slot| *slot.borrow_mut() = Some(failure));

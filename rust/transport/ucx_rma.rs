@@ -521,8 +521,6 @@ struct PendingWindow {
 
 struct PendingCopy {
     slot: usize,
-    result: std::sync::mpsc::Receiver<Result<()>>,
-    context: trace::Context,
     deadline: Instant,
 }
 
@@ -531,36 +529,47 @@ struct PendingCopy {
 struct CopyCompletions {
     available: Vec<usize>,
     pending: Vec<PendingCopy>,
+    notify: std::sync::mpsc::Sender<(usize, Result<()>)>,
+    ready: std::sync::mpsc::Receiver<(usize, Result<()>)>,
 }
 
 impl CopyCompletions {
+    fn complete(&mut self, (slot, result): (usize, Result<()>)) -> Result<()> {
+        result?;
+        let index = self
+            .pending
+            .iter()
+            .position(|copy| copy.slot == slot)
+            .ok_or("unexpected RMA copy completion")?;
+        self.pending.swap_remove(index);
+        self.available.push(slot);
+        Ok(())
+    }
+
     fn poll(&mut self) -> Result<()> {
-        let mut index = 0;
-        while index < self.pending.len() {
-            match self.pending[index].result.try_recv() {
-                Ok(result) => {
-                    result?;
-                    self.available.push(self.pending.swap_remove(index).slot);
-                }
-                Err(std::sync::mpsc::TryRecvError::Empty) => index += 1,
-                Err(_) => return Err("RMA output copy stopped".into()),
-            }
+        while let Ok(completion) = self.ready.try_recv() {
+            self.complete(completion)?;
         }
         Ok(())
     }
 
     fn wait(&mut self) -> Result<()> {
-        let copy = self.pending.remove(0);
-        let _context = trace::enter(copy.context);
         let span = trace::Span::new("ucx.rma.copy_wait", 0);
-        let remaining = copy
-            .deadline
+        let remaining = self
+            .pending
+            .iter()
+            .map(|copy| copy.deadline)
+            .min()
+            .ok_or("no pending RMA output copy")?
             .checked_duration_since(Instant::now())
             .ok_or("RMA output copy deadline expired")?;
-        copy.result
+        // Either slot can become reusable first. Waiting on submission order
+        // would stall the other slot behind a slow copy.
+        let completion = self
+            .ready
             .recv_timeout(remaining)
-            .map_err(|error| format!("RMA output copy failed: {error}"))??;
-        self.available.push(copy.slot);
+            .map_err(|error| format!("RMA output copy failed: {error}"))?;
+        self.complete(completion)?;
         span.finish(0);
         Ok(())
     }
@@ -603,7 +612,7 @@ impl PeerRead {
                         )
                     })
                     .collect();
-                let (done, ticket) = std::sync::mpsc::channel();
+                let done = copying.notify.clone();
                 let context = self.context;
                 #[cfg(test)]
                 let gate = group_tests::copy_gate();
@@ -619,12 +628,10 @@ impl PeerRead {
                     .unwrap_or_else(|_| Err("RMA output copy panicked".into()));
                     #[cfg(test)]
                     drop(gate);
-                    let _ = done.send(result);
+                    let _ = done.send((slot, result));
                 });
                 copying.pending.push(PendingCopy {
                     slot,
-                    result: ticket,
-                    context,
                     deadline: self.deadline,
                 });
                 self.completed_bytes = self
@@ -827,9 +834,12 @@ pub(super) fn call_group(
     // may still borrow an earlier request's scratch slot and output grant.
     let mut active = vec![];
     let mut completed = vec![];
+    let (notify, ready) = std::sync::mpsc::channel();
     let mut copying = CopyCompletions {
         available: (0..targets.windows.len()).rev().collect(),
         pending: vec![],
+        notify,
+        ready,
     };
     copies.scope(|scope| -> std::result::Result<(), ReadError> {
         read_requests(
