@@ -830,7 +830,7 @@ pub(super) fn call_group(
     }
     let mut targets = Targets::new(&peers[0].channel, allocations);
     let metadata = control_receive::MetadataBudget::new();
-    let receiving = queued
+    let mut receiving = queued
         .iter_mut()
         .map(|queue| {
             queue
@@ -841,6 +841,20 @@ pub(super) fn call_group(
                 .transpose()
         })
         .collect::<Result<Vec<_>>>()?;
+    // Fault only granted output ranges on the existing CPU pool, outside UCX's
+    // registration cache lock. No DMA starts before all preparation tasks join.
+    WriteGrant::prepare_pages(
+        &mut receiving
+            .iter_mut()
+            .filter_map(|request| request.as_mut().map(|request| &mut request.grant))
+            .chain(
+                queued
+                    .iter_mut()
+                    .flat_map(|queue| queue.iter_mut().map(|request| &mut request.grant)),
+            )
+            .collect::<Vec<_>>(),
+        copies,
+    )?;
     // Remote preparation overlaps registration of the first usable target.
     targets.map(budget.bytes, buffers)?;
     let targets = Rc::new(targets);
