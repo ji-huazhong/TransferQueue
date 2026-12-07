@@ -5980,45 +5980,93 @@
     }
   },
   "run_status": "Four API rounds completed and client trace passed. Server registration capture reached its byte limit; the task failed at the capture-integrity gate. Server raw traces were not archived. Diagnostic regression evidence only; not acceptance.",
-  "client_verbs": [
-    {
-      "round": 1,
-      "events": {
-        "ibv_reg_mr_iova2": 155
+  "client_verbs": {
+    "scope": "All observed depth-zero client verbs in the original actor timing interval, using the same host clock. Includes initialization and protocol-managed registration; not restricted to explicit maps. Send post spans include worker lock wait and UCX work. Intervals overlap and are not additive.",
+    "rounds": [
+      {
+        "round": 1,
+        "register": {
+          "calls": 155,
+          "union_seconds": 3.137237829,
+          "sum_seconds": 3.137237829,
+          "cpu_seconds": 2.813836853,
+          "minor_faults": 2049771,
+          "bytes": 64767299648,
+          "failures": 0
+        },
+        "deregister": {
+          "calls": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "minor_faults": 0,
+          "bytes": 0,
+          "failures": 0
+        }
       },
-      "registration_bytes": 64767299648,
-      "registration_cpu_seconds": 2.813836853,
-      "registration_sum_seconds": 3.137237829
-    },
-    {
-      "round": 2,
-      "events": {
-        "ibv_dereg_mr": 120,
-        "ibv_reg_mr_iova2": 120
+      {
+        "round": 2,
+        "register": {
+          "calls": 120,
+          "union_seconds": 2.662124983,
+          "sum_seconds": 2.662124983,
+          "cpu_seconds": 2.579759901,
+          "minor_faults": 1966118,
+          "bytes": 64424509440,
+          "failures": 0
+        },
+        "deregister": {
+          "calls": 120,
+          "union_seconds": 1.092625502,
+          "sum_seconds": 1.092625502,
+          "cpu_seconds": 1.081519831,
+          "minor_faults": 10,
+          "bytes": 0,
+          "failures": 0
+        }
       },
-      "registration_bytes": 64424509440,
-      "registration_cpu_seconds": 3.661279732,
-      "registration_sum_seconds": 3.754750485
-    },
-    {
-      "round": 3,
-      "events": {
-        "ibv_reg_mr_iova2": 120,
-        "ibv_dereg_mr": 120
+      {
+        "round": 3,
+        "register": {
+          "calls": 120,
+          "union_seconds": 2.676596953,
+          "sum_seconds": 2.676596953,
+          "cpu_seconds": 2.59398922,
+          "minor_faults": 1966082,
+          "bytes": 64424509440,
+          "failures": 0
+        },
+        "deregister": {
+          "calls": 120,
+          "union_seconds": 1.108519441,
+          "sum_seconds": 1.108519441,
+          "cpu_seconds": 1.098943262,
+          "minor_faults": 0,
+          "bytes": 0,
+          "failures": 0
+        }
       },
-      "registration_bytes": 64424509440,
-      "registration_cpu_seconds": 3.692932482,
-      "registration_sum_seconds": 3.785116394
-    },
-    {
-      "round": 4,
-      "events": {
-        "ibv_reg_mr_iova2": 120,
-        "ibv_dereg_mr": 120
-      },
-      "registration_bytes": 64424509440,
-      "registration_cpu_seconds": 3.728012764,
-      "registration_sum_seconds": 3.821781108
-    }
-  ]
+      {
+        "round": 4,
+        "register": {
+          "calls": 120,
+          "union_seconds": 2.681689781,
+          "sum_seconds": 2.681689781,
+          "cpu_seconds": 2.597798208,
+          "minor_faults": 1966084,
+          "bytes": 64424509440,
+          "failures": 0
+        },
+        "deregister": {
+          "calls": 120,
+          "union_seconds": 1.140091327,
+          "sum_seconds": 1.140091327,
+          "cpu_seconds": 1.130214556,
+          "minor_faults": 0,
+          "bytes": 0,
+          "failures": 0
+        }
+      }
+    ]
+  }
 }
