@@ -108,13 +108,36 @@ impl CachedWindow {
             if index > 0 {
                 let length = buffer.length;
                 let copying = trace::Span::new("ucx.receive_window_copy", length as u64);
-                // SAFETY: this receive completed exactly and drained. Its slot
-                // is exclusively held until copying to the private slab ends.
-                unsafe {
-                    crate::copy_executor::copy_cold(
-                        std::slice::from_raw_parts(buffer.data.cast::<u8>(), length),
-                        &mut bytes.spare_capacity_mut()[offset..offset + length],
-                    );
+                // A posted rendezvous still needs progress while cold pages are
+                // copied. Bound that pause without adding workers or receive slots.
+                let mut waiting = pending.is_some();
+                let mut copied = 0;
+                while copied < length {
+                    let remaining = length - copied;
+                    let amount = if waiting {
+                        remaining.min(1024 * 1024)
+                    } else {
+                        remaining
+                    };
+                    // SAFETY: this slot's receive drained; the pending receive
+                    // owns a different slot. The output remains private until both drain.
+                    unsafe {
+                        crate::copy_executor::copy_cold(
+                            std::slice::from_raw_parts(
+                                buffer.data.cast::<u8>().add(copied),
+                                amount,
+                            ),
+                            &mut bytes.spare_capacity_mut()
+                                [offset + copied..offset + copied + amount],
+                        );
+                    }
+                    copied += amount;
+                    if waiting {
+                        let progress = trace::Span::new("ucx.receive_copy_progress", 0);
+                        let result = pending.as_mut().unwrap().poll();
+                        progress.finish(i32::from(result.is_err()));
+                        waiting = !result?;
+                    }
                 }
                 offset += length;
                 copying.finish(0);

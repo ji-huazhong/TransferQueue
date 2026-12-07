@@ -1259,7 +1259,7 @@ mod tests {
 
     #[test]
     fn cached_receives_preserve_ragged_payloads_with_one_or_two_slots() {
-        let frame_bytes = 64 * 1024;
+        let frame_bytes = 2 * 1024 * 1024 + 17;
         let lengths = [3, frame_bytes, 0, 17, frame_bytes - 1, 1, frame_bytes];
         for slots in [1, 2] {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
