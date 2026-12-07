@@ -6,7 +6,7 @@
 后续实现与测试遵守 [性能复现、通用性和稳定性约束](constraints.md)。
 
 当前代码基于完整回退后的 `c626b33` 有界传输实现，后续增加连接预初始化配置、
-批量元数据共享和细分观测。固定性能测量仍使用 lazy 连接。
+批量元数据共享、接收复制期间的 progress 和细分观测。固定性能测量仍使用 lazy 连接。
 最新任务目标为普通 Medium 的 PUT、GET 各 **200 Gb/s**，四轮速率平均含首轮与完整
 结果释放。新增细分观测后的复测已经完成；[首轮分解、API 范围和回退依据](2026-12-07-cold-start.md)。
 
@@ -15,7 +15,8 @@
 | 历史基线 `c626b33` | 65.80 | 84.90 | 73.96 | [逐轮](data/2026-12-07-normal-medium-peer-pipeline.json) |
 | `43b92a2`，局部恢复，随后已完整回退 | 71.51 | 58.90 | 64.07 | [逐轮](data/2026-12-07-normal-medium-bounded-recovery.json) |
 | `9241800`，完整回退后增加启动和锁等待观测 | 69.67 | 57.92 | 62.86 | [逐轮](data/2026-12-07-normal-medium-startup-detail.json) |
-| 最新 `d2850e6`，共享批量元数据并补充页释放采样 | 67.02 | 81.95 | 73.65 | [逐轮](data/2026-12-07-normal-medium-shared-metadata.json) |
+| `d2850e6`，共享批量元数据并补充页释放采样 | 67.02 | 81.95 | 73.65 | [逐轮](data/2026-12-07-normal-medium-shared-metadata.json) |
+| 最新 `9d0e0ae`，复制间推进已提交的接收 | 74.90 | 85.59 | 79.84 | [逐轮](data/2026-12-07-normal-medium-receive-progress.json) |
 
 上述结果都未达到当前目标。均为普通 Medium、16 SU、双节点全远端；不同节点分配
 不是因果对照。[内核注册证据](2026-12-07-registration-kernel.md)保留直接注册
