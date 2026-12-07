@@ -1,0 +1,6024 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64
+  },
+  "diagnostic": true,
+  "scope": "Full original public API including result destruction, native and verbs tracing, and 5 ms kernel CPU sampling during self-copy. No excluded warmup.",
+  "comparison_scope": "New allocation in environment A; a mechanism check and observed E2E result, not a same-node causal speedup comparison.",
+  "source": "a398d9f4d30d50e0db3d1834beeb546e61b3cdcb",
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 2.1408446290297434,
+      "get_seconds": 6.791203444998246,
+      "put_gbps": 30.09303364027775,
+      "get_gbps": 9.486464359634073,
+      "e2e_gbps": 14.425473061957485
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.8341935909702443,
+      "get_seconds": 4.323463136039209,
+      "put_gbps": 77.22968641495837,
+      "get_gbps": 14.901135365992802,
+      "e2e_gbps": 24.982085024241254
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.8068793769925833,
+      "get_seconds": 4.113627687969711,
+      "put_gbps": 79.84404023328035,
+      "get_gbps": 15.661239744279543,
+      "e2e_gbps": 26.18612618148682
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.7555421420256607,
+      "get_seconds": 4.228173859009985,
+      "put_gbps": 85.26924688446024,
+      "get_gbps": 15.236958457305446,
+      "e2e_gbps": 25.85400509443644
+    }
+  ],
+  "average": {
+    "put_seconds": 1.134364934754558,
+    "get_seconds": 4.8641170320042875,
+    "put_gbps": 68.10900179324418,
+    "get_gbps": 13.821449481802967,
+    "e2e_gbps": 22.8619223405305
+  },
+  "profiling": {
+    "diagnostic": true,
+    "scope": "Original perftest with separate writer/reader actors, unchanged workload/rounds/sleeps and result lifetime. Instrumentation and trace flushing included; not acceptance timing. Stage unions overlap. Actor/API differences include instrumentation and do not independently identify a cause.",
+    "results": [
+      {
+        "round": 1,
+        "operation": "put",
+        "public_api_e2e_seconds": 2.1408446290297434,
+        "driver_span_seconds": 2.134214983,
+        "actor_seconds": 2.12593972,
+        "api_seconds": 2.125681957,
+        "outside_actor_seconds": 0.014904909029743507,
+        "actor_outside_api_seconds": 0.000257763,
+        "stages": {
+          "actor.put": {
+            "count": 1,
+            "seconds": 2.12593972,
+            "union_seconds": 2.125939719961025,
+            "bytes": 0,
+            "cpu_seconds": 0.000525032,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 145,
+            "major_faults": 0,
+            "thread_user_ns": 25000,
+            "thread_system_ns": 533000
+          },
+          "api.put": {
+            "count": 17,
+            "seconds": 17.687470572,
+            "union_seconds": 2.1256819569971412,
+            "bytes": 0,
+            "cpu_seconds": 0.138179197,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 988,
+            "major_faults": 0,
+            "thread_user_ns": 58845000,
+            "thread_system_ns": 80618000
+          },
+          "batch_put.plan": {
+            "count": 16,
+            "seconds": 0.000211138,
+            "union_seconds": 0.00021113798720762134,
+            "bytes": 0,
+            "cpu_seconds": 0.000195529,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 8,
+            "major_faults": 0,
+            "thread_user_ns": 141000,
+            "thread_system_ns": 86000
+          },
+          "batch_put.source_plan": {
+            "count": 128,
+            "seconds": 0.883415138,
+            "union_seconds": 0.35921766090905294,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.038490121,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 44,
+            "major_faults": 0,
+            "thread_user_ns": 18466000,
+            "thread_system_ns": 20126000
+          },
+          "client.admission_wait": {
+            "count": 128,
+            "seconds": 0.000825973,
+            "union_seconds": 0.0008259728201664984,
+            "bytes": 0,
+            "cpu_seconds": 0.000678886,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 8,
+            "major_faults": 0,
+            "thread_user_ns": 690000,
+            "thread_system_ns": 600000
+          },
+          "client.connect": {
+            "count": 8,
+            "seconds": 2.78368868,
+            "union_seconds": 0.3764333259896375,
+            "bytes": 0,
+            "cpu_seconds": 0.173628398,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 11128,
+            "major_faults": 1,
+            "thread_user_ns": 35723000,
+            "thread_system_ns": 137912000
+          },
+          "client.payload_buffer_pool": {
+            "count": 128,
+            "seconds": 0.000541914,
+            "union_seconds": 0.0005419141380116343,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.000427093,
+            "status_counts": {
+              "0": 99,
+              "1": 29
+            },
+            "usage_samples": 128,
+            "minor_faults": 30,
+            "major_faults": 0,
+            "thread_user_ns": 4389000,
+            "thread_system_ns": 3568000
+          },
+          "client.queue_wait": {
+            "count": 128,
+            "seconds": 0.001557738,
+            "union_seconds": 0.0015577379381284118,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 128,
+            "seconds": 14.40218829,
+            "union_seconds": 2.0736120349611156,
+            "bytes": 8053063680,
+            "cpu_seconds": 3.389784128,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 89342,
+            "major_faults": 1,
+            "thread_user_ns": 2047616000,
+            "thread_system_ns": 1343657000
+          },
+          "ffi.gil_reacquire": {
+            "count": 288,
+            "seconds": 0.494595709,
+            "union_seconds": 0.28395968448603526,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 288,
+            "seconds": 13.823831542,
+            "union_seconds": 2.0550383810768835,
+            "bytes": 0,
+            "cpu_seconds": 0.054446251,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 288,
+            "minor_faults": 39,
+            "major_faults": 0,
+            "thread_user_ns": 16853000,
+            "thread_system_ns": 39474000
+          },
+          "ffi.put_batch": {
+            "count": 16,
+            "seconds": 15.378975686,
+            "union_seconds": 2.0910288440063596,
+            "bytes": 0,
+            "cpu_seconds": 0.115662528,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 724,
+            "major_faults": 0,
+            "thread_user_ns": 48377000,
+            "thread_system_ns": 68091000
+          },
+          "ffi.request_submit": {
+            "count": 128,
+            "seconds": 1.663766885,
+            "union_seconds": 0.6268712229793891,
+            "bytes": 0,
+            "cpu_seconds": 0.059589459,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 513,
+            "major_faults": 0,
+            "thread_user_ns": 30395000,
+            "thread_system_ns": 29415000
+          },
+          "ffi.request_wait": {
+            "count": 128,
+            "seconds": 11.809939077,
+            "union_seconds": 2.024130863021128,
+            "bytes": 0,
+            "cpu_seconds": 0.007984461,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 4976000,
+            "thread_system_ns": 4674000
+          },
+          "python.gc.generation0": {
+            "count": 10,
+            "seconds": 0.000708106,
+            "union_seconds": 0.0007081061485223472,
+            "bytes": 0,
+            "cpu_seconds": 0.000688021,
+            "status_counts": {
+              "0": 10
+            },
+            "usage_samples": 10,
+            "minor_faults": 87,
+            "major_faults": 0,
+            "thread_user_ns": 2243000,
+            "thread_system_ns": 876000
+          },
+          "python.gc.generation1": {
+            "count": 1,
+            "seconds": 0.00208506,
+            "union_seconds": 0.002085059997625649,
+            "bytes": 0,
+            "cpu_seconds": 0.002070929,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 620,
+            "major_faults": 0,
+            "thread_user_ns": 2292000,
+            "thread_system_ns": 84000
+          },
+          "python.prepare": {
+            "count": 16,
+            "seconds": 0.125396786,
+            "union_seconds": 0.0538094870862551,
+            "bytes": 0,
+            "cpu_seconds": 0.016430888,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 88,
+            "major_faults": 0,
+            "thread_user_ns": 7182000,
+            "thread_system_ns": 9615000
+          },
+          "routing.snapshot": {
+            "count": 128,
+            "seconds": 0.594759942,
+            "union_seconds": 0.5947599415085278,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.014436143,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 461,
+            "major_faults": 0,
+            "thread_user_ns": 8432000,
+            "thread_system_ns": 6448000
+          },
+          "routing.snapshot_worker": {
+            "count": 1024,
+            "seconds": 2.839527798,
+            "union_seconds": 0.5772702441317961,
+            "bytes": 8053063680,
+            "cpu_seconds": 2.770335091,
+            "status_counts": {
+              "2": 1024
+            },
+            "usage_samples": 1024,
+            "minor_faults": 949440,
+            "major_faults": 0,
+            "thread_user_ns": 1305354000,
+            "thread_system_ns": 1475642000
+          },
+          "routing.split": {
+            "count": 128,
+            "seconds": 0.590958783,
+            "union_seconds": 0.5909587829373777,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.010608339,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 444,
+            "major_faults": 0,
+            "thread_user_ns": 7348000,
+            "thread_system_ns": 5545000
+          },
+          "trace.flush_wait": {
+            "count": 17,
+            "seconds": 0.008757475,
+            "union_seconds": 0.008750569890253246,
+            "bytes": 0,
+            "cpu_seconds": 0.000469436,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 205000,
+            "thread_system_ns": 317000
+          },
+          "trace.ucx_emit": {
+            "count": 768,
+            "seconds": 0.003105834,
+            "union_seconds": 0.0028083842480555177,
+            "bytes": 0,
+            "cpu_seconds": 0.002094405,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 768,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 3531000,
+            "thread_system_ns": 2855000
+          },
+          "ucx.address_exchange": {
+            "count": 8,
+            "seconds": 0.099364902,
+            "union_seconds": 0.01595517701935023,
+            "bytes": 6976,
+            "cpu_seconds": 0.000190838,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 361000,
+            "thread_system_ns": 46000
+          },
+          "ucx.context_open": {
+            "count": 1,
+            "seconds": 0.284558859,
+            "union_seconds": 0.28455885901348665,
+            "bytes": 0,
+            "cpu_seconds": 0.128617354,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 902,
+            "major_faults": 1,
+            "thread_user_ns": 13462000,
+            "thread_system_ns": 115167000
+          },
+          "ucx.endpoint_connect": {
+            "count": 8,
+            "seconds": 1.704715639,
+            "union_seconds": 0.2728860449860804,
+            "bytes": 0,
+            "cpu_seconds": 0.234736446,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 76002,
+            "major_faults": 0,
+            "thread_user_ns": 158861000,
+            "thread_system_ns": 75902000
+          },
+          "ucx.handshake": {
+            "count": 8,
+            "seconds": 1.805064486,
+            "union_seconds": 0.27513879496837035,
+            "bytes": 0,
+            "cpu_seconds": 0.235226816,
+            "status_counts": {
+              "2": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 76011,
+            "major_faults": 0,
+            "thread_user_ns": 159323000,
+            "thread_system_ns": 75967000
+          },
+          "ucx.message_plan": {
+            "count": 128,
+            "seconds": 0.000317162,
+            "union_seconds": 0.00031716213561594486,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.owner_open": {
+            "count": 8,
+            "seconds": 2.9069e-05,
+            "union_seconds": 2.906902227550745e-05,
+            "bytes": 0,
+            "cpu_seconds": 1.3153e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 106000,
+            "thread_system_ns": 8000
+          },
+          "ucx.packet_receive": {
+            "count": 128,
+            "seconds": 2.534079726,
+            "union_seconds": 0.722693010000512,
+            "bytes": 0,
+            "cpu_seconds": 0.295929741,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 128872000,
+            "thread_system_ns": 168376000
+          },
+          "ucx.packet_send": {
+            "count": 128,
+            "seconds": 5.439149683,
+            "union_seconds": 1.326429911016021,
+            "bytes": 8053769507,
+            "cpu_seconds": 0.939407932,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 2157,
+            "major_faults": 0,
+            "thread_user_ns": 371841000,
+            "thread_system_ns": 568259000
+          },
+          "ucx.progress": {
+            "count": 768,
+            "seconds": 7.968282347,
+            "union_seconds": 1.3723422240000218,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 306,
+            "seconds": 7.904890559,
+            "union_seconds": 1.3722279359353706,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 306
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 768,
+            "seconds": 7.968282347,
+            "union_seconds": 1.3723422240000218,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 768,
+            "seconds": 0.615466781,
+            "union_seconds": 0.3009723879513331,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 306,
+            "seconds": 0.398070168,
+            "union_seconds": 0.10290890338364989,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 306
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "seconds": 0.000395241,
+            "union_seconds": 0.00038973172195255756,
+            "bytes": 711210,
+            "cpu_seconds": 0.000267361,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 297000,
+            "thread_system_ns": 220000
+          },
+          "ucx.recv.metadata": {
+            "count": 384,
+            "seconds": 2.523350817,
+            "union_seconds": 0.7179061207571067,
+            "bytes": 715306,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "seconds": 1.654371088,
+            "union_seconds": 0.511538540944457,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.56218238,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 46,
+            "major_faults": 0,
+            "thread_user_ns": 1171875000,
+            "thread_system_ns": 391204000
+          },
+          "ucx.region_unmap": {
+            "count": 128,
+            "seconds": 0.18072674,
+            "union_seconds": 0.17674657597672194,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.179839456,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 178689000,
+            "thread_system_ns": 1323000
+          },
+          "ucx.send.metadata": {
+            "count": 384,
+            "seconds": 1.140915772,
+            "union_seconds": 0.30943258851766586,
+            "bytes": 733091,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.send.payload": {
+            "count": 976,
+            "seconds": 16.835690388,
+            "union_seconds": 1.0528801510226913,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 976
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.worker_open": {
+            "count": 1,
+            "seconds": 0.091762426,
+            "union_seconds": 0.09176242596004158,
+            "bytes": 0,
+            "cpu_seconds": 0.044819555,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 10225,
+            "major_faults": 0,
+            "thread_user_ns": 22089000,
+            "thread_system_ns": 22736000
+          }
+        }
+      },
+      {
+        "round": 1,
+        "operation": "get",
+        "public_api_e2e_seconds": 6.791203444998246,
+        "driver_span_seconds": 6.791091036,
+        "actor_seconds": 6.782298992,
+        "api_seconds": 6.753061428,
+        "outside_actor_seconds": 0.008904452998245382,
+        "actor_outside_api_seconds": 0.029237564,
+        "stages": {
+          "actor.get": {
+            "count": 1,
+            "seconds": 6.782298992,
+            "union_seconds": 6.782298991980497,
+            "bytes": 0,
+            "cpu_seconds": 0.003147877,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 79,
+            "major_faults": 0,
+            "thread_user_ns": 526000,
+            "thread_system_ns": 2652000
+          },
+          "api.get": {
+            "count": 1,
+            "seconds": 6.753061428,
+            "union_seconds": 6.7530614280258305,
+            "bytes": 0,
+            "cpu_seconds": 0.000138527,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 19,
+            "major_faults": 0,
+            "thread_user_ns": 152000,
+            "thread_system_ns": 36000
+          },
+          "batch_read.export_schema": {
+            "count": 1,
+            "seconds": 1.284e-05,
+            "union_seconds": 1.2840027920901775e-05,
+            "bytes": 0,
+            "cpu_seconds": 1.1519e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 2,
+            "major_faults": 0,
+            "thread_user_ns": 177000,
+            "thread_system_ns": 32000
+          },
+          "batch_read.layout": {
+            "count": 16,
+            "seconds": 6.188467587,
+            "union_seconds": 0.7750693919952027,
+            "bytes": 0,
+            "cpu_seconds": 0.004377069,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 306,
+            "major_faults": 0,
+            "thread_user_ns": 4165000,
+            "thread_system_ns": 273000
+          },
+          "batch_read.plan": {
+            "count": 16,
+            "seconds": 0.000162918,
+            "union_seconds": 0.00010796793503686786,
+            "bytes": 0,
+            "cpu_seconds": 0.000146759,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 182000,
+            "thread_system_ns": 22000
+          },
+          "batch_read.release_sources": {
+            "count": 16,
+            "seconds": 0.004416337,
+            "union_seconds": 0.004416336945723742,
+            "bytes": 0,
+            "cpu_seconds": 0.001437759,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 248,
+            "major_faults": 0,
+            "thread_user_ns": 1415000,
+            "thread_system_ns": 101000
+          },
+          "client.admission_wait": {
+            "count": 40,
+            "seconds": 0.003582151,
+            "union_seconds": 0.0020025568665005267,
+            "bytes": 0,
+            "cpu_seconds": 0.000436719,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 9,
+            "major_faults": 0,
+            "thread_user_ns": 2241000,
+            "thread_system_ns": 172000
+          },
+          "client.connect": {
+            "count": 8,
+            "seconds": 3.117163227,
+            "union_seconds": 0.3913253989885561,
+            "bytes": 0,
+            "cpu_seconds": 0.175713038,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 10982,
+            "major_faults": 1,
+            "thread_user_ns": 37667000,
+            "thread_system_ns": 138054000
+          },
+          "client.queue_wait": {
+            "count": 40,
+            "seconds": 0.003141105,
+            "union_seconds": 0.00233956181909889,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 40,
+            "seconds": 41.833308117,
+            "union_seconds": 6.7239169529639184,
+            "bytes": 0,
+            "cpu_seconds": 30.194364112,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 2058835,
+            "major_faults": 1,
+            "thread_user_ns": 19960881000,
+            "thread_system_ns": 10234003000
+          },
+          "ffi.gil_reacquire": {
+            "count": 17,
+            "seconds": 0.0020519,
+            "union_seconds": 0.0007141339592635632,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 17,
+            "seconds": 12.146576121,
+            "union_seconds": 6.73080547596328,
+            "bytes": 0,
+            "cpu_seconds": 0.026626204,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 1413,
+            "major_faults": 0,
+            "thread_user_ns": 22436000,
+            "thread_system_ns": 5190000
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "seconds": 0.028881879,
+            "union_seconds": 0.028881879115942866,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.002633061,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 299000,
+            "thread_system_ns": 2557000
+          },
+          "ffi.output_views": {
+            "count": 1,
+            "seconds": 0.000493247,
+            "union_seconds": 0.0004932470037601888,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.000491661,
+            "status_counts": {
+              "2": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 237,
+            "major_faults": 0,
+            "thread_user_ns": 5000,
+            "thread_system_ns": 596000
+          },
+          "output.allocate": {
+            "count": 1,
+            "seconds": 5.4832e-05,
+            "union_seconds": 5.483196582645178e-05,
+            "bytes": 8053063680,
+            "cpu_seconds": 5.388e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 16,
+            "major_faults": 0,
+            "thread_user_ns": 343000,
+            "thread_system_ns": 62000
+          },
+          "output.discard_pages": {
+            "count": 15,
+            "seconds": 0.026338479,
+            "union_seconds": 0.02633847889956087,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.000114191,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 24000,
+            "thread_system_ns": 106000
+          },
+          "output.discard_worker": {
+            "count": 120,
+            "seconds": 0.195842716,
+            "union_seconds": 0.02581060607917607,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.194378841,
+            "status_counts": {
+              "0": 120
+            },
+            "usage_samples": 120,
+            "minor_faults": 2,
+            "major_faults": 0,
+            "thread_user_ns": 4609000,
+            "thread_system_ns": 190827000
+          },
+          "output.validate": {
+            "count": 480,
+            "seconds": 0.002594377,
+            "union_seconds": 0.002572870289441198,
+            "bytes": 0,
+            "cpu_seconds": 0.00215191,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 153,
+            "major_faults": 0,
+            "thread_user_ns": 5708000,
+            "thread_system_ns": 2258000
+          },
+          "python.decode": {
+            "count": 1,
+            "seconds": 0.012327867,
+            "union_seconds": 0.012327866978012025,
+            "bytes": 0,
+            "cpu_seconds": 0.012270751,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 5077,
+            "major_faults": 0,
+            "thread_user_ns": 7817000,
+            "thread_system_ns": 4744000
+          },
+          "python.gc.generation0": {
+            "count": 6,
+            "seconds": 0.000534256,
+            "union_seconds": 0.000534256047103554,
+            "bytes": 0,
+            "cpu_seconds": 0.000520592,
+            "status_counts": {
+              "0": 6
+            },
+            "usage_samples": 6,
+            "minor_faults": 107,
+            "major_faults": 0,
+            "thread_user_ns": 1977000,
+            "thread_system_ns": 218000
+          },
+          "python.gc.generation1": {
+            "count": 1,
+            "seconds": 0.001147836,
+            "union_seconds": 0.0011478360393084586,
+            "bytes": 0,
+            "cpu_seconds": 0.00114096,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 1296000,
+            "thread_system_ns": 0
+          },
+          "routing.join": {
+            "count": 8,
+            "seconds": 5.882919582,
+            "union_seconds": 5.882919582014438,
+            "bytes": 0,
+            "cpu_seconds": 6.4184e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 11,
+            "major_faults": 0,
+            "thread_user_ns": 72000,
+            "thread_system_ns": 21000
+          },
+          "routing.split": {
+            "count": 16,
+            "seconds": 0.001178336,
+            "union_seconds": 0.0010987259447574615,
+            "bytes": 0,
+            "cpu_seconds": 0.001157907,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 108,
+            "major_faults": 0,
+            "thread_user_ns": 1402000,
+            "thread_system_ns": 0
+          },
+          "trace.flush_wait": {
+            "count": 1,
+            "seconds": 5.7964e-05,
+            "union_seconds": 5.796400364488363e-05,
+            "bytes": 0,
+            "cpu_seconds": 5.7089e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 43,
+            "major_faults": 0,
+            "thread_user_ns": 51000,
+            "thread_system_ns": 12000
+          },
+          "trace.ucx_emit": {
+            "count": 4032,
+            "seconds": 0.013961575,
+            "union_seconds": 0.013799444830510765,
+            "bytes": 0,
+            "cpu_seconds": 0.010034191,
+            "status_counts": {
+              "0": 4032
+            },
+            "usage_samples": 4032,
+            "minor_faults": 380,
+            "major_faults": 0,
+            "thread_user_ns": 102120000,
+            "thread_system_ns": 17532000
+          },
+          "ucx.address_exchange": {
+            "count": 8,
+            "seconds": 0.176222927,
+            "union_seconds": 0.041563723993021995,
+            "bytes": 6976,
+            "cpu_seconds": 0.000168177,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 358000,
+            "thread_system_ns": 29000
+          },
+          "ucx.context_open": {
+            "count": 1,
+            "seconds": 0.294959319,
+            "union_seconds": 0.2949593189987354,
+            "bytes": 0,
+            "cpu_seconds": 0.129768403,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 764,
+            "major_faults": 1,
+            "thread_user_ns": 16170000,
+            "thread_system_ns": 113612000
+          },
+          "ucx.endpoint_connect": {
+            "count": 8,
+            "seconds": 1.141619762,
+            "union_seconds": 0.21055863797664642,
+            "bytes": 0,
+            "cpu_seconds": 0.12983394,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 77386,
+            "major_faults": 0,
+            "thread_user_ns": 44974000,
+            "thread_system_ns": 84890000
+          },
+          "ucx.handshake": {
+            "count": 8,
+            "seconds": 1.318882976,
+            "union_seconds": 0.21210796997183934,
+            "bytes": 0,
+            "cpu_seconds": 0.130308189,
+            "status_counts": {
+              "2": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 77395,
+            "major_faults": 0,
+            "thread_user_ns": 45429000,
+            "thread_system_ns": 84938000
+          },
+          "ucx.message_plan": {
+            "count": 512,
+            "seconds": 0.000463029,
+            "union_seconds": 0.0004630283801816404,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 512
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.owner_open": {
+            "count": 8,
+            "seconds": 2.8208e-05,
+            "union_seconds": 2.8207956347614527e-05,
+            "bytes": 0,
+            "cpu_seconds": 1.19e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 104000,
+            "thread_system_ns": 6000
+          },
+          "ucx.packet_receive": {
+            "count": 32,
+            "seconds": 0.021121331,
+            "union_seconds": 0.005391054204665124,
+            "bytes": 0,
+            "cpu_seconds": 0.014711209,
+            "status_counts": {
+              "2": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 22,
+            "major_faults": 0,
+            "thread_user_ns": 4527000,
+            "thread_system_ns": 10253000
+          },
+          "ucx.packet_send": {
+            "count": 512,
+            "seconds": 1.730244464,
+            "union_seconds": 0.2857626580516808,
+            "bytes": 311120,
+            "cpu_seconds": 0.051773092,
+            "status_counts": {
+              "2": 512
+            },
+            "usage_samples": 512,
+            "minor_faults": 2497,
+            "major_faults": 0,
+            "thread_user_ns": 29942000,
+            "thread_system_ns": 23584000
+          },
+          "ucx.progress": {
+            "count": 3560,
+            "seconds": 55.23833206,
+            "union_seconds": 6.227015779877547,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 777,
+            "seconds": 40.378952344,
+            "union_seconds": 5.957029593933839,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 777
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 3560,
+            "seconds": 55.23833206,
+            "union_seconds": 6.227015779877547,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 3560,
+            "seconds": 16.948891305,
+            "union_seconds": 3.6864796056761406,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 777,
+            "seconds": 0.269618993,
+            "union_seconds": 0.19298770319437608,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 777
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 32,
+            "seconds": 6.0976e-05,
+            "union_seconds": 5.848181899636984e-05,
+            "bytes": 40682,
+            "cpu_seconds": 3.6108e-05,
+            "status_counts": {
+              "0": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 3,
+            "major_faults": 0,
+            "thread_user_ns": 44000,
+            "thread_system_ns": 49000
+          },
+          "ucx.recv.metadata": {
+            "count": 1536,
+            "seconds": 23.408970142,
+            "union_seconds": 5.708213285426609,
+            "bytes": 649386,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1536
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.acknowledge": {
+            "count": 480,
+            "seconds": 0.003627719,
+            "union_seconds": 0.003608581202570349,
+            "bytes": 0,
+            "cpu_seconds": 0.002714202,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 41,
+            "major_faults": 0,
+            "thread_user_ns": 2288000,
+            "thread_system_ns": 1192000
+          },
+          "ucx.rma.completion": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.descriptor_wait": {
+            "count": 480,
+            "seconds": 34.18558473,
+            "union_seconds": 5.943595590884797,
+            "bytes": 0,
+            "cpu_seconds": 28.533210898,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 1966638,
+            "major_faults": 0,
+            "thread_user_ns": 18683569000,
+            "thread_system_ns": 9850413000
+          },
+          "ucx.rma.group_completion": {
+            "count": 8,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_member": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_readv": {
+            "count": 8,
+            "seconds": 19.313662619,
+            "union_seconds": 5.128477738995571,
+            "bytes": 8053063680,
+            "cpu_seconds": 13.858670804,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 1337,
+            "major_faults": 0,
+            "thread_user_ns": 6617116000,
+            "thread_system_ns": 7241662000
+          },
+          "ucx.rma.key_unpack": {
+            "count": 2048,
+            "seconds": 0.009640314,
+            "union_seconds": 0.009439801040571183,
+            "bytes": 169984,
+            "cpu_seconds": 0.005313265,
+            "status_counts": {
+              "0": 2048
+            },
+            "usage_samples": 2048,
+            "minor_faults": 12,
+            "major_faults": 0,
+            "thread_user_ns": 7495000,
+            "thread_system_ns": 3017000
+          },
+          "ucx.rma.output_map": {
+            "count": 15,
+            "seconds": 15.374805339,
+            "union_seconds": 3.0520299290074036,
+            "bytes": 8053063680,
+            "cpu_seconds": 15.016032091,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1966331,
+            "major_faults": 0,
+            "thread_user_ns": 12279839000,
+            "thread_system_ns": 2736274000
+          },
+          "ucx.rma.output_unmap": {
+            "count": 15,
+            "seconds": 0.952585137,
+            "union_seconds": 0.9525851370417513,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.949945088,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 3,
+            "major_faults": 0,
+            "thread_user_ns": 949833000,
+            "thread_system_ns": 471000
+          },
+          "ucx.rma.read": {
+            "count": 61440,
+            "seconds": 7.998196737,
+            "union_seconds": 0.3407130907289684,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 61440
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.release_keys": {
+            "count": 8,
+            "seconds": 9.5071e-05,
+            "union_seconds": 9.507086360827088e-05,
+            "bytes": 0,
+            "cpu_seconds": 5.8394e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 40000,
+            "thread_system_ns": 42000
+          },
+          "ucx.send.metadata": {
+            "count": 2016,
+            "seconds": 1.724644591,
+            "union_seconds": 0.2830260053742677,
+            "bytes": 327984,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 2016
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.worker_open": {
+            "count": 1,
+            "seconds": 0.096251376,
+            "union_seconds": 0.09625137597322464,
+            "bytes": 0,
+            "cpu_seconds": 0.045755998,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 10217,
+            "major_faults": 0,
+            "thread_user_ns": 21327000,
+            "thread_system_ns": 24435000
+          }
+        }
+      },
+      {
+        "round": 2,
+        "operation": "put",
+        "public_api_e2e_seconds": 0.8341935909702443,
+        "driver_span_seconds": 0.834088283,
+        "actor_seconds": 0.832315151,
+        "api_seconds": 0.832147005,
+        "outside_actor_seconds": 0.0018784399702442833,
+        "actor_outside_api_seconds": 0.000168146,
+        "stages": {
+          "actor.put": {
+            "count": 1,
+            "seconds": 0.832315151,
+            "union_seconds": 0.8323151509976014,
+            "bytes": 0,
+            "cpu_seconds": 0.00024113,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 577000,
+            "thread_system_ns": 104000
+          },
+          "api.put": {
+            "count": 17,
+            "seconds": 6.355878811,
+            "union_seconds": 0.8321470050141215,
+            "bytes": 0,
+            "cpu_seconds": 0.086792225,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 151,
+            "major_faults": 0,
+            "thread_user_ns": 45322000,
+            "thread_system_ns": 42577000
+          },
+          "batch_put.plan": {
+            "count": 16,
+            "seconds": 0.000204949,
+            "union_seconds": 0.000204948999453336,
+            "bytes": 0,
+            "cpu_seconds": 0.000189785,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 112000,
+            "thread_system_ns": 102000
+          },
+          "batch_put.source_plan": {
+            "count": 128,
+            "seconds": 0.172851065,
+            "union_seconds": 0.1094366367906332,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.016287972,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 9906000,
+            "thread_system_ns": 6480000
+          },
+          "client.admission_wait": {
+            "count": 128,
+            "seconds": 0.000473733,
+            "union_seconds": 0.00047373276902362704,
+            "bytes": 0,
+            "cpu_seconds": 0.000357365,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 576000,
+            "thread_system_ns": 257000
+          },
+          "client.payload_buffer_pool": {
+            "count": 128,
+            "seconds": 0.000249372,
+            "union_seconds": 0.00024937227135524154,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.000138672,
+            "status_counts": {
+              "0": 124,
+              "1": 4
+            },
+            "usage_samples": 128,
+            "minor_faults": 4,
+            "major_faults": 0,
+            "thread_user_ns": 4662000,
+            "thread_system_ns": 2191000
+          },
+          "client.queue_wait": {
+            "count": 128,
+            "seconds": 0.001363013,
+            "union_seconds": 0.0013630129978992045,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 128,
+            "seconds": 5.325487961,
+            "union_seconds": 0.7932312720222399,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.646080819,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 834817000,
+            "thread_system_ns": 812458000
+          },
+          "ffi.gil_reacquire": {
+            "count": 288,
+            "seconds": 0.192869476,
+            "union_seconds": 0.14524178602732718,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 288,
+            "seconds": 4.745001337,
+            "union_seconds": 0.7950414490769617,
+            "bytes": 0,
+            "cpu_seconds": 0.027370067,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 288,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 14193000,
+            "thread_system_ns": 14992000
+          },
+          "ffi.put_batch": {
+            "count": 16,
+            "seconds": 5.352013906,
+            "union_seconds": 0.8056929589947686,
+            "bytes": 0,
+            "cpu_seconds": 0.062975027,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 136,
+            "major_faults": 0,
+            "thread_user_ns": 35571000,
+            "thread_system_ns": 28242000
+          },
+          "ffi.request_submit": {
+            "count": 128,
+            "seconds": 0.600068623,
+            "union_seconds": 0.4000680341850966,
+            "bytes": 0,
+            "cpu_seconds": 0.033363444,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 136,
+            "major_faults": 0,
+            "thread_user_ns": 21682000,
+            "thread_system_ns": 11870000
+          },
+          "ffi.request_wait": {
+            "count": 128,
+            "seconds": 3.613256103,
+            "union_seconds": 0.7766166519722901,
+            "bytes": 0,
+            "cpu_seconds": 0.007612979,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 6211000,
+            "thread_system_ns": 4180000
+          },
+          "python.gc.generation0": {
+            "count": 9,
+            "seconds": 0.000265735,
+            "union_seconds": 0.00026573502691462636,
+            "bytes": 0,
+            "cpu_seconds": 0.000253366,
+            "status_counts": {
+              "0": 9
+            },
+            "usage_samples": 9,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 2060000,
+            "thread_system_ns": 406000
+          },
+          "python.gc.generation1": {
+            "count": 1,
+            "seconds": 0.000280532,
+            "union_seconds": 0.0002805319963954389,
+            "bytes": 0,
+            "cpu_seconds": 0.000279046,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 482000,
+            "thread_system_ns": 0
+          },
+          "python.prepare": {
+            "count": 16,
+            "seconds": 0.155177903,
+            "union_seconds": 0.06769139401149005,
+            "bytes": 0,
+            "cpu_seconds": 0.01877867,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 6677000,
+            "thread_system_ns": 12359000
+          },
+          "routing.snapshot": {
+            "count": 128,
+            "seconds": 0.376950826,
+            "union_seconds": 0.3769508264376782,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.012436976,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 136,
+            "major_faults": 0,
+            "thread_user_ns": 8954000,
+            "thread_system_ns": 3909000
+          },
+          "routing.snapshot_worker": {
+            "count": 1024,
+            "seconds": 1.653697402,
+            "union_seconds": 0.359888520615641,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.637733241,
+            "status_counts": {
+              "2": 1024
+            },
+            "usage_samples": 1024,
+            "minor_faults": 165671,
+            "major_faults": 0,
+            "thread_user_ns": 1360266000,
+            "thread_system_ns": 288207000
+          },
+          "routing.split": {
+            "count": 128,
+            "seconds": 0.373508602,
+            "union_seconds": 0.37350860226433724,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.008963218,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 136,
+            "major_faults": 0,
+            "thread_user_ns": 7621000,
+            "thread_system_ns": 3378000
+          },
+          "trace.flush_wait": {
+            "count": 17,
+            "seconds": 0.010490031,
+            "union_seconds": 0.010490031098015606,
+            "bytes": 0,
+            "cpu_seconds": 0.000387381,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 396000,
+            "thread_system_ns": 53000
+          },
+          "trace.ucx_emit": {
+            "count": 768,
+            "seconds": 0.002739492,
+            "union_seconds": 0.002728455001488328,
+            "bytes": 0,
+            "cpu_seconds": 0.001892123,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 768,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 2971000,
+            "thread_system_ns": 2796000
+          },
+          "ucx.message_plan": {
+            "count": 128,
+            "seconds": 0.000255349,
+            "union_seconds": 0.0002553492086008191,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.packet_receive": {
+            "count": 128,
+            "seconds": 1.291892046,
+            "union_seconds": 0.6125734618981369,
+            "bytes": 0,
+            "cpu_seconds": 0.223557301,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 93784000,
+            "thread_system_ns": 130958000
+          },
+          "ucx.packet_send": {
+            "count": 128,
+            "seconds": 3.584351107,
+            "union_seconds": 0.7300872229970992,
+            "bytes": 8053769800,
+            "cpu_seconds": 0.990885017,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 369088000,
+            "thread_system_ns": 622386000
+          },
+          "ucx.progress": {
+            "count": 768,
+            "seconds": 4.871867418,
+            "union_seconds": 0.7383966290508397,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 280,
+            "seconds": 4.867927461,
+            "union_seconds": 0.7383904930320568,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 280
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 768,
+            "seconds": 4.871867418,
+            "union_seconds": 0.7383966290508397,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 768,
+            "seconds": 0.063545118,
+            "union_seconds": 0.04849360295338556,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 280,
+            "seconds": 0.053915294,
+            "union_seconds": 0.021990061388351023,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 280
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "seconds": 0.0004072,
+            "union_seconds": 0.0004072002484463155,
+            "bytes": 711210,
+            "cpu_seconds": 0.000265127,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 235000,
+            "thread_system_ns": 260000
+          },
+          "ucx.recv.metadata": {
+            "count": 384,
+            "seconds": 1.281904781,
+            "union_seconds": 0.6109635158791207,
+            "bytes": 715306,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "seconds": 0.434757042,
+            "union_seconds": 0.08533359918510541,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.416999723,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 359635000,
+            "thread_system_ns": 58134000
+          },
+          "ucx.region_unmap": {
+            "count": 128,
+            "seconds": 0.011917351,
+            "union_seconds": 0.004364545166026801,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.011755402,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 11591000,
+            "thread_system_ns": 319000
+          },
+          "ucx.send.metadata": {
+            "count": 384,
+            "seconds": 0.002613361,
+            "union_seconds": 0.002523672883398831,
+            "bytes": 733384,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.send.payload": {
+            "count": 976,
+            "seconds": 12.85843375,
+            "union_seconds": 0.7300615329877473,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 976
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          }
+        }
+      },
+      {
+        "round": 2,
+        "operation": "get",
+        "public_api_e2e_seconds": 4.323463136039209,
+        "driver_span_seconds": 4.323351738,
+        "actor_seconds": 4.320740142,
+        "api_seconds": 4.292125423,
+        "outside_actor_seconds": 0.002722994039208615,
+        "actor_outside_api_seconds": 0.028614719,
+        "stages": {
+          "actor.get": {
+            "count": 1,
+            "seconds": 4.320740142,
+            "union_seconds": 4.3207401420222595,
+            "bytes": 0,
+            "cpu_seconds": 0.003158783,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 30,
+            "major_faults": 0,
+            "thread_user_ns": 936000,
+            "thread_system_ns": 2409000
+          },
+          "api.get": {
+            "count": 1,
+            "seconds": 4.292125423,
+            "union_seconds": 4.292125422973186,
+            "bytes": 0,
+            "cpu_seconds": 0.000109485,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 10,
+            "major_faults": 0,
+            "thread_user_ns": 111000,
+            "thread_system_ns": 27000
+          },
+          "batch_read.export_schema": {
+            "count": 1,
+            "seconds": 1.3056e-05,
+            "union_seconds": 1.3056036550551653e-05,
+            "bytes": 0,
+            "cpu_seconds": 1.1355e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 456000,
+            "thread_system_ns": 126000
+          },
+          "batch_read.layout": {
+            "count": 16,
+            "seconds": 0.040611849,
+            "union_seconds": 0.0056596960057504475,
+            "bytes": 0,
+            "cpu_seconds": 0.003691012,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 83,
+            "major_faults": 0,
+            "thread_user_ns": 3062000,
+            "thread_system_ns": 683000
+          },
+          "batch_read.plan": {
+            "count": 16,
+            "seconds": 0.000167197,
+            "union_seconds": 0.00016719725681468844,
+            "bytes": 0,
+            "cpu_seconds": 0.000151682,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 3,
+            "major_faults": 0,
+            "thread_user_ns": 158000,
+            "thread_system_ns": 44000
+          },
+          "batch_read.release_sources": {
+            "count": 16,
+            "seconds": 0.004682659,
+            "union_seconds": 0.00468265893869102,
+            "bytes": 0,
+            "cpu_seconds": 0.001362018,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 247,
+            "major_faults": 0,
+            "thread_user_ns": 1433000,
+            "thread_system_ns": 0
+          },
+          "client.admission_wait": {
+            "count": 40,
+            "seconds": 0.000149969,
+            "union_seconds": 0.0001499691279605031,
+            "bytes": 0,
+            "cpu_seconds": 0.000113218,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 5567000,
+            "thread_system_ns": 131000
+          },
+          "client.queue_wait": {
+            "count": 40,
+            "seconds": 0.000458684,
+            "union_seconds": 0.0004586839349940419,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 40,
+            "seconds": 29.166028709,
+            "union_seconds": 4.2742299668025225,
+            "bytes": 0,
+            "cpu_seconds": 28.808135756,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 1968938,
+            "major_faults": 0,
+            "thread_user_ns": 24752934000,
+            "thread_system_ns": 4055659000
+          },
+          "ffi.gil_reacquire": {
+            "count": 17,
+            "seconds": 0.000148145,
+            "union_seconds": 0.00014814495807513595,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 17,
+            "seconds": 4.316060677,
+            "union_seconds": 4.280602290062234,
+            "bytes": 0,
+            "cpu_seconds": 0.023864703,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 1191,
+            "major_faults": 0,
+            "thread_user_ns": 22619000,
+            "thread_system_ns": 2177000
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "seconds": 0.028255053,
+            "union_seconds": 0.02825505315558985,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.002698099,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 659000,
+            "thread_system_ns": 2301000
+          },
+          "ffi.output_views": {
+            "count": 1,
+            "seconds": 3.5208e-05,
+            "union_seconds": 3.520800964906812e-05,
+            "bytes": 8053063680,
+            "cpu_seconds": 3.4209e-05,
+            "status_counts": {
+              "2": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 16,
+            "major_faults": 0,
+            "thread_user_ns": 132000,
+            "thread_system_ns": 0
+          },
+          "output.allocate": {
+            "count": 1,
+            "seconds": 6.3968e-05,
+            "union_seconds": 6.396800745278597e-05,
+            "bytes": 8053063680,
+            "cpu_seconds": 6.298e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 15,
+            "major_faults": 0,
+            "thread_user_ns": 267000,
+            "thread_system_ns": 74000
+          },
+          "output.discard_pages": {
+            "count": 15,
+            "seconds": 0.025646413,
+            "union_seconds": 0.025646413036156446,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.000106511,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 38000,
+            "thread_system_ns": 86000
+          },
+          "output.discard_worker": {
+            "count": 120,
+            "seconds": 0.192051242,
+            "union_seconds": 0.025153768132440746,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.190408905,
+            "status_counts": {
+              "0": 120
+            },
+            "usage_samples": 120,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 930000,
+            "thread_system_ns": 190586000
+          },
+          "output.validate": {
+            "count": 480,
+            "seconds": 0.002253019,
+            "union_seconds": 0.0022504308726638556,
+            "bytes": 0,
+            "cpu_seconds": 0.001828588,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 201,
+            "major_faults": 0,
+            "thread_user_ns": 5300000,
+            "thread_system_ns": 900000
+          },
+          "python.decode": {
+            "count": 1,
+            "seconds": 0.003517223,
+            "union_seconds": 0.003517222998198122,
+            "bytes": 0,
+            "cpu_seconds": 0.003500268,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 793,
+            "major_faults": 0,
+            "thread_user_ns": 3682000,
+            "thread_system_ns": 25000
+          },
+          "python.gc.generation0": {
+            "count": 6,
+            "seconds": 0.00015916,
+            "union_seconds": 0.00015915994299575686,
+            "bytes": 0,
+            "cpu_seconds": 0.000152006,
+            "status_counts": {
+              "0": 6
+            },
+            "usage_samples": 6,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 1246000,
+            "thread_system_ns": 154000
+          },
+          "routing.join": {
+            "count": 8,
+            "seconds": 4.251902906,
+            "union_seconds": 4.251902906049509,
+            "bytes": 0,
+            "cpu_seconds": 9.9208e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 8,
+            "major_faults": 0,
+            "thread_user_ns": 144000,
+            "thread_system_ns": 0
+          },
+          "routing.split": {
+            "count": 16,
+            "seconds": 0.001160495,
+            "union_seconds": 0.0010637540835887194,
+            "bytes": 0,
+            "cpu_seconds": 0.00113708,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 47,
+            "major_faults": 0,
+            "thread_user_ns": 1135000,
+            "thread_system_ns": 227000
+          },
+          "trace.flush_wait": {
+            "count": 1,
+            "seconds": 4.2829e-05,
+            "union_seconds": 4.2828964069485664e-05,
+            "bytes": 0,
+            "cpu_seconds": 1.4186e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 16000,
+            "thread_system_ns": 4000
+          },
+          "trace.ucx_emit": {
+            "count": 4032,
+            "seconds": 0.015755256,
+            "union_seconds": 0.015649368811864406,
+            "bytes": 0,
+            "cpu_seconds": 0.012027381,
+            "status_counts": {
+              "0": 4032
+            },
+            "usage_samples": 4032,
+            "minor_faults": 923,
+            "major_faults": 0,
+            "thread_user_ns": 257253000,
+            "thread_system_ns": 16118000
+          },
+          "ucx.message_plan": {
+            "count": 512,
+            "seconds": 0.00029647,
+            "union_seconds": 0.00029647123301401734,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 512
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.packet_receive": {
+            "count": 32,
+            "seconds": 0.038353998,
+            "union_seconds": 0.007986542012076825,
+            "bytes": 0,
+            "cpu_seconds": 0.017251266,
+            "status_counts": {
+              "2": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 54,
+            "major_faults": 0,
+            "thread_user_ns": 10014000,
+            "thread_system_ns": 7319000
+          },
+          "ucx.packet_send": {
+            "count": 512,
+            "seconds": 0.006904956,
+            "union_seconds": 0.006834570434875786,
+            "bytes": 311434,
+            "cpu_seconds": 0.006155119,
+            "status_counts": {
+              "2": 512
+            },
+            "usage_samples": 512,
+            "minor_faults": 479,
+            "major_faults": 0,
+            "thread_user_ns": 6192000,
+            "thread_system_ns": 1539000
+          },
+          "ucx.progress": {
+            "count": 3560,
+            "seconds": 28.009455425,
+            "union_seconds": 4.27327702450566,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 1175,
+            "seconds": 6.990744614,
+            "union_seconds": 3.669608549680561,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1175
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 3560,
+            "seconds": 28.009455425,
+            "union_seconds": 4.27327702450566,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 3560,
+            "seconds": 22.921762023,
+            "union_seconds": 3.7986606711056083,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 1175,
+            "seconds": 0.021581219,
+            "union_seconds": 0.020489998627454042,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1175
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 32,
+            "seconds": 8.0833e-05,
+            "union_seconds": 8.08330369181931e-05,
+            "bytes": 40682,
+            "cpu_seconds": 5.5529e-05,
+            "status_counts": {
+              "0": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 6,
+            "major_faults": 0,
+            "thread_user_ns": 68000,
+            "thread_system_ns": 42000
+          },
+          "ucx.recv.metadata": {
+            "count": 1536,
+            "seconds": 16.682837098,
+            "union_seconds": 3.5577497344929725,
+            "bytes": 649386,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1536
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.acknowledge": {
+            "count": 480,
+            "seconds": 0.002855827,
+            "union_seconds": 0.0028513898723758757,
+            "bytes": 0,
+            "cpu_seconds": 0.002421503,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 145,
+            "major_faults": 0,
+            "thread_user_ns": 2631000,
+            "thread_system_ns": 439000
+          },
+          "ucx.rma.completion": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.descriptor_wait": {
+            "count": 480,
+            "seconds": 25.265603898,
+            "union_seconds": 4.253860582888592,
+            "bytes": 0,
+            "cpu_seconds": 24.968218197,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 1966729,
+            "major_faults": 0,
+            "thread_user_ns": 20963266000,
+            "thread_system_ns": 4005733000
+          },
+          "ucx.rma.group_completion": {
+            "count": 8,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_member": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_readv": {
+            "count": 8,
+            "seconds": 2.713456264,
+            "union_seconds": 1.8885909309610724,
+            "bytes": 8053063680,
+            "cpu_seconds": 2.549614123,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 2039,
+            "major_faults": 0,
+            "thread_user_ns": 2112142000,
+            "thread_system_ns": 437669000
+          },
+          "ucx.rma.key_unpack": {
+            "count": 2048,
+            "seconds": 0.004038137,
+            "union_seconds": 0.0040162025252357125,
+            "bytes": 169984,
+            "cpu_seconds": 0.0020883,
+            "status_counts": {
+              "0": 2048
+            },
+            "usage_samples": 2048,
+            "minor_faults": 13,
+            "major_faults": 0,
+            "thread_user_ns": 5916000,
+            "thread_system_ns": 973000
+          },
+          "ucx.rma.output_map": {
+            "count": 15,
+            "seconds": 22.787205916,
+            "union_seconds": 3.7576380080427043,
+            "bytes": 8053063680,
+            "cpu_seconds": 22.629311916,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1966171,
+            "major_faults": 0,
+            "thread_user_ns": 19028293000,
+            "thread_system_ns": 3601109000
+          },
+          "ucx.rma.output_unmap": {
+            "count": 15,
+            "seconds": 3.61943781,
+            "union_seconds": 1.7050327881006524,
+            "bytes": 8053063680,
+            "cpu_seconds": 3.60495057,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 6,
+            "major_faults": 0,
+            "thread_user_ns": 3596609000,
+            "thread_system_ns": 8550000
+          },
+          "ucx.rma.read": {
+            "count": 61440,
+            "seconds": 9.392107328,
+            "union_seconds": 0.18947748973732814,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 61440
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.release_keys": {
+            "count": 8,
+            "seconds": 4.8746e-05,
+            "union_seconds": 4.874612204730511e-05,
+            "bytes": 0,
+            "cpu_seconds": 2.5386e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 37000,
+            "thread_system_ns": 12000
+          },
+          "ucx.send.metadata": {
+            "count": 2016,
+            "seconds": 0.00232825,
+            "union_seconds": 0.002302698907442391,
+            "bytes": 328298,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 2016
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          }
+        }
+      },
+      {
+        "round": 3,
+        "operation": "put",
+        "public_api_e2e_seconds": 0.8068793769925833,
+        "driver_span_seconds": 0.806773224,
+        "actor_seconds": 0.804949725,
+        "api_seconds": 0.804771083,
+        "outside_actor_seconds": 0.0019296519925833255,
+        "actor_outside_api_seconds": 0.000178642,
+        "stages": {
+          "actor.put": {
+            "count": 1,
+            "seconds": 0.804949725,
+            "union_seconds": 0.8049497250467539,
+            "bytes": 0,
+            "cpu_seconds": 0.000236085,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 501000,
+            "thread_system_ns": 155000
+          },
+          "api.put": {
+            "count": 17,
+            "seconds": 6.201240805,
+            "union_seconds": 0.8047710829996504,
+            "bytes": 0,
+            "cpu_seconds": 0.085039382,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 66,
+            "major_faults": 0,
+            "thread_user_ns": 47567000,
+            "thread_system_ns": 38741000
+          },
+          "batch_put.plan": {
+            "count": 16,
+            "seconds": 0.000212576,
+            "union_seconds": 0.00021257600747048855,
+            "bytes": 0,
+            "cpu_seconds": 0.000195555,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 129000,
+            "thread_system_ns": 97000
+          },
+          "batch_put.source_plan": {
+            "count": 128,
+            "seconds": 0.145097322,
+            "union_seconds": 0.07406363193877041,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.014968237,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 7693000,
+            "thread_system_ns": 7371000
+          },
+          "client.admission_wait": {
+            "count": 128,
+            "seconds": 0.000479436,
+            "union_seconds": 0.000479435664601624,
+            "bytes": 0,
+            "cpu_seconds": 0.000361213,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 560000,
+            "thread_system_ns": 215000
+          },
+          "client.payload_buffer_pool": {
+            "count": 128,
+            "seconds": 0.00027723,
+            "union_seconds": 0.00027723010862246156,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.000158044,
+            "status_counts": {
+              "0": 124,
+              "1": 4
+            },
+            "usage_samples": 128,
+            "minor_faults": 4,
+            "major_faults": 0,
+            "thread_user_ns": 4930000,
+            "thread_system_ns": 1709000
+          },
+          "client.queue_wait": {
+            "count": 128,
+            "seconds": 0.001356897,
+            "union_seconds": 0.001356896769721061,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 128,
+            "seconds": 5.091618904,
+            "union_seconds": 0.7678539729677141,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.777977458,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 935568000,
+            "thread_system_ns": 843631000
+          },
+          "ffi.gil_reacquire": {
+            "count": 288,
+            "seconds": 0.080739999,
+            "union_seconds": 0.0711712643969804,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 288,
+            "seconds": 4.831256176,
+            "union_seconds": 0.7651059480267577,
+            "bytes": 0,
+            "cpu_seconds": 0.023027052,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 288,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 14199000,
+            "thread_system_ns": 10682000
+          },
+          "ffi.put_batch": {
+            "count": 16,
+            "seconds": 5.307297278,
+            "union_seconds": 0.776949415972922,
+            "bytes": 0,
+            "cpu_seconds": 0.060366292,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 53,
+            "major_faults": 0,
+            "thread_user_ns": 36021000,
+            "thread_system_ns": 25167000
+          },
+          "ffi.request_submit": {
+            "count": 128,
+            "seconds": 0.459832712,
+            "union_seconds": 0.29840895521920174,
+            "bytes": 0,
+            "cpu_seconds": 0.031425846,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 53,
+            "major_faults": 0,
+            "thread_user_ns": 19953000,
+            "thread_system_ns": 11661000
+          },
+          "ffi.request_wait": {
+            "count": 128,
+            "seconds": 4.396213816,
+            "union_seconds": 0.7562703299336135,
+            "bytes": 0,
+            "cpu_seconds": 0.007648814,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 6039000,
+            "thread_system_ns": 1932000
+          },
+          "python.gc.generation0": {
+            "count": 10,
+            "seconds": 0.000233448,
+            "union_seconds": 0.00023344799410551786,
+            "bytes": 0,
+            "cpu_seconds": 0.00021913,
+            "status_counts": {
+              "0": 10
+            },
+            "usage_samples": 10,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 2576000,
+            "thread_system_ns": 145000
+          },
+          "python.prepare": {
+            "count": 16,
+            "seconds": 0.07038378,
+            "union_seconds": 0.02549314295174554,
+            "bytes": 0,
+            "cpu_seconds": 0.018803717,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 7819000,
+            "thread_system_ns": 11383000
+          },
+          "routing.snapshot": {
+            "count": 128,
+            "seconds": 0.27972995,
+            "union_seconds": 0.27972994989249855,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.01250257,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 53,
+            "major_faults": 0,
+            "thread_user_ns": 9673000,
+            "thread_system_ns": 3269000
+          },
+          "routing.snapshot_worker": {
+            "count": 1024,
+            "seconds": 1.585469076,
+            "union_seconds": 0.2627765025245026,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.555583707,
+            "status_counts": {
+              "2": 1024
+            },
+            "usage_samples": 1024,
+            "minor_faults": 127279,
+            "major_faults": 0,
+            "thread_user_ns": 1316357000,
+            "thread_system_ns": 249108000
+          },
+          "routing.split": {
+            "count": 128,
+            "seconds": 0.276226746,
+            "union_seconds": 0.27622674591839314,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.008973834,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 53,
+            "major_faults": 0,
+            "thread_user_ns": 8272000,
+            "thread_system_ns": 2754000
+          },
+          "trace.flush_wait": {
+            "count": 17,
+            "seconds": 0.004908624,
+            "union_seconds": 0.004908623872324824,
+            "bytes": 0,
+            "cpu_seconds": 0.00031672,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 317000,
+            "thread_system_ns": 55000
+          },
+          "trace.ucx_emit": {
+            "count": 768,
+            "seconds": 0.002806266,
+            "union_seconds": 0.0027817157097160816,
+            "bytes": 0,
+            "cpu_seconds": 0.001966692,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 768,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 2949000,
+            "thread_system_ns": 2818000
+          },
+          "ucx.message_plan": {
+            "count": 128,
+            "seconds": 0.000274657,
+            "union_seconds": 0.0002746573882177472,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.packet_receive": {
+            "count": 128,
+            "seconds": 1.135580073,
+            "union_seconds": 0.5482608742895536,
+            "bytes": 0,
+            "cpu_seconds": 0.210006778,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 78278000,
+            "thread_system_ns": 133323000
+          },
+          "ucx.packet_send": {
+            "count": 128,
+            "seconds": 3.298920491,
+            "union_seconds": 0.6408587560290471,
+            "bytes": 8053769946,
+            "cpu_seconds": 0.949183159,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 341762000,
+            "thread_system_ns": 607983000
+          },
+          "ucx.progress": {
+            "count": 768,
+            "seconds": 4.430134524,
+            "union_seconds": 0.6532959300093353,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 281,
+            "seconds": 4.422458439,
+            "union_seconds": 0.6532901600003242,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 281
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 768,
+            "seconds": 4.430134524,
+            "union_seconds": 0.6532959300093353,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 768,
+            "seconds": 0.064007054,
+            "union_seconds": 0.04658264439785853,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 281,
+            "seconds": 0.038421943,
+            "union_seconds": 0.025903167144861072,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 281
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "seconds": 0.000355943,
+            "union_seconds": 0.0003559428150765598,
+            "bytes": 711210,
+            "cpu_seconds": 0.000230428,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 221000,
+            "thread_system_ns": 218000
+          },
+          "ucx.recv.metadata": {
+            "count": 384,
+            "seconds": 1.125416288,
+            "union_seconds": 0.5466282635461539,
+            "bytes": 715306,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "seconds": 0.649375103,
+            "union_seconds": 0.14715861016884446,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.610830571,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 511662000,
+            "thread_system_ns": 99967000
+          },
+          "ucx.region_unmap": {
+            "count": 128,
+            "seconds": 0.00481553,
+            "union_seconds": 0.004815529857296497,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.004680641,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 3204000,
+            "thread_system_ns": 1629000
+          },
+          "ucx.send.metadata": {
+            "count": 384,
+            "seconds": 0.00840235,
+            "union_seconds": 0.008350055199116468,
+            "bytes": 733530,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.send.payload": {
+            "count": 976,
+            "seconds": 11.709034852,
+            "union_seconds": 0.6408166239853017,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 976
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          }
+        }
+      },
+      {
+        "round": 3,
+        "operation": "get",
+        "public_api_e2e_seconds": 4.113627687969711,
+        "driver_span_seconds": 4.113514464,
+        "actor_seconds": 4.110806606,
+        "api_seconds": 4.082829809,
+        "outside_actor_seconds": 0.0028210819697109812,
+        "actor_outside_api_seconds": 0.027976797,
+        "stages": {
+          "actor.get": {
+            "count": 1,
+            "seconds": 4.110806606,
+            "union_seconds": 4.110806606011465,
+            "bytes": 0,
+            "cpu_seconds": 0.003279085,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 34,
+            "major_faults": 0,
+            "thread_user_ns": 648000,
+            "thread_system_ns": 2754000
+          },
+          "api.get": {
+            "count": 1,
+            "seconds": 4.082829809,
+            "union_seconds": 4.082829808990937,
+            "bytes": 0,
+            "cpu_seconds": 0.000116393,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 16,
+            "major_faults": 0,
+            "thread_user_ns": 111000,
+            "thread_system_ns": 27000
+          },
+          "batch_read.export_schema": {
+            "count": 1,
+            "seconds": 1.1378e-05,
+            "union_seconds": 1.1378026101738214e-05,
+            "bytes": 0,
+            "cpu_seconds": 9.657e-06,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 524000,
+            "thread_system_ns": 35000
+          },
+          "batch_read.layout": {
+            "count": 16,
+            "seconds": 0.033994826,
+            "union_seconds": 0.005898542993236333,
+            "bytes": 0,
+            "cpu_seconds": 0.003802934,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 104,
+            "major_faults": 0,
+            "thread_user_ns": 2765000,
+            "thread_system_ns": 1094000
+          },
+          "batch_read.plan": {
+            "count": 16,
+            "seconds": 0.000168023,
+            "union_seconds": 0.00015906407497823238,
+            "bytes": 0,
+            "cpu_seconds": 0.000151227,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 144000,
+            "thread_system_ns": 51000
+          },
+          "batch_read.release_sources": {
+            "count": 16,
+            "seconds": 0.004097568,
+            "union_seconds": 0.004097568045835942,
+            "bytes": 0,
+            "cpu_seconds": 0.001318921,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 20,
+            "major_faults": 0,
+            "thread_user_ns": 1128000,
+            "thread_system_ns": 247000
+          },
+          "client.admission_wait": {
+            "count": 40,
+            "seconds": 0.000146905,
+            "union_seconds": 0.0001469047856517136,
+            "bytes": 0,
+            "cpu_seconds": 0.000102958,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 4849000,
+            "thread_system_ns": 321000
+          },
+          "client.queue_wait": {
+            "count": 40,
+            "seconds": 0.000515295,
+            "union_seconds": 0.0005152950179763138,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 40,
+            "seconds": 28.544942448,
+            "union_seconds": 4.065905129129533,
+            "bytes": 0,
+            "cpu_seconds": 28.213685423,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 1967615,
+            "major_faults": 0,
+            "thread_user_ns": 24266692000,
+            "thread_system_ns": 3947520000
+          },
+          "ffi.gil_reacquire": {
+            "count": 17,
+            "seconds": 0.000559226,
+            "union_seconds": 0.0004376221913844347,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 17,
+            "seconds": 4.101181215,
+            "union_seconds": 4.07214577292325,
+            "bytes": 0,
+            "cpu_seconds": 0.023841695,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 959,
+            "major_faults": 0,
+            "thread_user_ns": 21829000,
+            "thread_system_ns": 2912000
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "seconds": 0.027626766,
+            "union_seconds": 0.0276267658919096,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.002815895,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 417000,
+            "thread_system_ns": 2661000
+          },
+          "ffi.output_views": {
+            "count": 1,
+            "seconds": 2.0314e-05,
+            "union_seconds": 2.0314007997512817e-05,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.9267e-05,
+            "status_counts": {
+              "2": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 5,
+            "major_faults": 0,
+            "thread_user_ns": 99000,
+            "thread_system_ns": 0
+          },
+          "output.allocate": {
+            "count": 1,
+            "seconds": 7.0286e-05,
+            "union_seconds": 7.028604159131646e-05,
+            "bytes": 8053063680,
+            "cpu_seconds": 6.9307e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 15,
+            "major_faults": 0,
+            "thread_user_ns": 308000,
+            "thread_system_ns": 67000
+          },
+          "output.discard_pages": {
+            "count": 15,
+            "seconds": 0.024908868,
+            "union_seconds": 0.024908868072088808,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.000119872,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 36000,
+            "thread_system_ns": 101000
+          },
+          "output.discard_worker": {
+            "count": 120,
+            "seconds": 0.18206746,
+            "union_seconds": 0.024363791977521032,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.180281789,
+            "status_counts": {
+              "0": 120
+            },
+            "usage_samples": 120,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 1001000,
+            "thread_system_ns": 180397000
+          },
+          "output.validate": {
+            "count": 480,
+            "seconds": 0.002022257,
+            "union_seconds": 0.0020143165020272136,
+            "bytes": 0,
+            "cpu_seconds": 0.001575615,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 4981000,
+            "thread_system_ns": 871000
+          },
+          "python.decode": {
+            "count": 1,
+            "seconds": 0.003287703,
+            "union_seconds": 0.0032877030316740274,
+            "bytes": 0,
+            "cpu_seconds": 0.003265172,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 546,
+            "major_faults": 0,
+            "thread_user_ns": 3416000,
+            "thread_system_ns": 0
+          },
+          "python.gc.generation0": {
+            "count": 6,
+            "seconds": 0.000162857,
+            "union_seconds": 0.00016285688616335392,
+            "bytes": 0,
+            "cpu_seconds": 0.000155385,
+            "status_counts": {
+              "0": 6
+            },
+            "usage_samples": 6,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 1054000,
+            "thread_system_ns": 178000
+          },
+          "routing.join": {
+            "count": 8,
+            "seconds": 4.043889475,
+            "union_seconds": 4.043889474938624,
+            "bytes": 0,
+            "cpu_seconds": 6.6541e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 107000,
+            "thread_system_ns": 0
+          },
+          "routing.split": {
+            "count": 16,
+            "seconds": 0.001206361,
+            "union_seconds": 0.0011345789534971118,
+            "bytes": 0,
+            "cpu_seconds": 0.00118553,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 44,
+            "major_faults": 0,
+            "thread_user_ns": 1044000,
+            "thread_system_ns": 384000
+          },
+          "trace.flush_wait": {
+            "count": 1,
+            "seconds": 4.3787e-05,
+            "union_seconds": 4.3787003960460424e-05,
+            "bytes": 0,
+            "cpu_seconds": 2.0266e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 21000,
+            "thread_system_ns": 5000
+          },
+          "trace.ucx_emit": {
+            "count": 4032,
+            "seconds": 0.016515669,
+            "union_seconds": 0.016377886990085244,
+            "bytes": 0,
+            "cpu_seconds": 0.01262493,
+            "status_counts": {
+              "0": 4032
+            },
+            "usage_samples": 4032,
+            "minor_faults": 934,
+            "major_faults": 0,
+            "thread_user_ns": 267437000,
+            "thread_system_ns": 16560000
+          },
+          "ucx.message_plan": {
+            "count": 512,
+            "seconds": 0.000198275,
+            "union_seconds": 0.00019827508367598057,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 512
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.packet_receive": {
+            "count": 32,
+            "seconds": 0.030949271,
+            "union_seconds": 0.007692744955420494,
+            "bytes": 0,
+            "cpu_seconds": 0.018053155,
+            "status_counts": {
+              "2": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 51,
+            "major_faults": 0,
+            "thread_user_ns": 11307000,
+            "thread_system_ns": 6828000
+          },
+          "ucx.packet_send": {
+            "count": 512,
+            "seconds": 0.007546866,
+            "union_seconds": 0.007532428833656013,
+            "bytes": 311434,
+            "cpu_seconds": 0.006714621,
+            "status_counts": {
+              "2": 512
+            },
+            "usage_samples": 512,
+            "minor_faults": 375,
+            "major_faults": 0,
+            "thread_user_ns": 6608000,
+            "thread_system_ns": 1501000
+          },
+          "ucx.progress": {
+            "count": 3560,
+            "seconds": 26.718731247,
+            "union_seconds": 4.064989656035323,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 1230,
+            "seconds": 6.058754882,
+            "union_seconds": 3.532779930101242,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1230
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 3560,
+            "seconds": 26.718731247,
+            "union_seconds": 4.064989656035323,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 3560,
+            "seconds": 22.562125549,
+            "union_seconds": 3.805976166506298,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 1230,
+            "seconds": 0.022660813,
+            "union_seconds": 0.021904751716647297,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1230
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 32,
+            "seconds": 8.7536e-05,
+            "union_seconds": 8.554710075259209e-05,
+            "bytes": 40682,
+            "cpu_seconds": 6.0081e-05,
+            "status_counts": {
+              "0": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 5,
+            "major_faults": 0,
+            "thread_user_ns": 109000,
+            "thread_system_ns": 19000
+          },
+          "ucx.recv.metadata": {
+            "count": 1536,
+            "seconds": 16.480274261,
+            "union_seconds": 3.397293454676401,
+            "bytes": 649386,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1536
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.acknowledge": {
+            "count": 480,
+            "seconds": 0.002645847,
+            "union_seconds": 0.0026452347519807518,
+            "bytes": 0,
+            "cpu_seconds": 0.002115585,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 137,
+            "major_faults": 0,
+            "thread_user_ns": 2379000,
+            "thread_system_ns": 516000
+          },
+          "ucx.rma.completion": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.descriptor_wait": {
+            "count": 480,
+            "seconds": 24.459727638,
+            "union_seconds": 4.031971823074855,
+            "bytes": 0,
+            "cpu_seconds": 24.178771221,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 1966568,
+            "major_faults": 0,
+            "thread_user_ns": 20276684000,
+            "thread_system_ns": 3902831000
+          },
+          "ucx.rma.group_completion": {
+            "count": 8,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_member": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_readv": {
+            "count": 8,
+            "seconds": 2.235948233,
+            "union_seconds": 1.7113588859792799,
+            "bytes": 8053063680,
+            "cpu_seconds": 2.091110913,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 1321,
+            "major_faults": 0,
+            "thread_user_ns": 1809791000,
+            "thread_system_ns": 281457000
+          },
+          "ucx.rma.key_unpack": {
+            "count": 2048,
+            "seconds": 0.004026396,
+            "union_seconds": 0.004002804402261972,
+            "bytes": 169984,
+            "cpu_seconds": 0.002087527,
+            "status_counts": {
+              "0": 2048
+            },
+            "usage_samples": 2048,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 5367000,
+            "thread_system_ns": 1097000
+          },
+          "ucx.rma.output_map": {
+            "count": 15,
+            "seconds": 22.46900066,
+            "union_seconds": 3.7880935589782894,
+            "bytes": 8053063680,
+            "cpu_seconds": 22.309738997,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1966095,
+            "major_faults": 0,
+            "thread_user_ns": 18652053000,
+            "thread_system_ns": 3657788000
+          },
+          "ucx.rma.output_unmap": {
+            "count": 15,
+            "seconds": 3.80269222,
+            "union_seconds": 1.6875008119968697,
+            "bytes": 8053063680,
+            "cpu_seconds": 3.788866499,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 3788243000,
+            "thread_system_ns": 862000
+          },
+          "ucx.rma.read": {
+            "count": 61440,
+            "seconds": 11.214981894,
+            "union_seconds": 0.19689964019926265,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 61440
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.release_keys": {
+            "count": 8,
+            "seconds": 2.1247e-05,
+            "union_seconds": 2.1247018594294786e-05,
+            "bytes": 0,
+            "cpu_seconds": 1.4817e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 37000,
+            "thread_system_ns": 9000
+          },
+          "ucx.send.metadata": {
+            "count": 2016,
+            "seconds": 0.002596348,
+            "union_seconds": 0.0025957804755307734,
+            "bytes": 328298,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 2016
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          }
+        }
+      },
+      {
+        "round": 4,
+        "operation": "put",
+        "public_api_e2e_seconds": 0.7555421420256607,
+        "driver_span_seconds": 0.755443271,
+        "actor_seconds": 0.75308225,
+        "api_seconds": 0.752893961,
+        "outside_actor_seconds": 0.0024598920256607704,
+        "actor_outside_api_seconds": 0.000188289,
+        "stages": {
+          "actor.put": {
+            "count": 1,
+            "seconds": 0.75308225,
+            "union_seconds": 0.7530822500120848,
+            "bytes": 0,
+            "cpu_seconds": 0.000279677,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 826000,
+            "thread_system_ns": 256000
+          },
+          "api.put": {
+            "count": 17,
+            "seconds": 5.779377996,
+            "union_seconds": 0.7528939609765075,
+            "bytes": 0,
+            "cpu_seconds": 0.091400209,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 34,
+            "major_faults": 0,
+            "thread_user_ns": 48603000,
+            "thread_system_ns": 44000000
+          },
+          "batch_put.plan": {
+            "count": 16,
+            "seconds": 0.000207375,
+            "union_seconds": 0.00020737480372190475,
+            "bytes": 0,
+            "cpu_seconds": 0.000191267,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 167000,
+            "thread_system_ns": 58000
+          },
+          "batch_put.source_plan": {
+            "count": 128,
+            "seconds": 0.135425734,
+            "union_seconds": 0.0823597342823632,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.01554344,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 8584000,
+            "thread_system_ns": 7063000
+          },
+          "client.admission_wait": {
+            "count": 128,
+            "seconds": 0.000484432,
+            "union_seconds": 0.00048443168634548783,
+            "bytes": 0,
+            "cpu_seconds": 0.000363439,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 542000,
+            "thread_system_ns": 278000
+          },
+          "client.payload_buffer_pool": {
+            "count": 128,
+            "seconds": 0.000293847,
+            "union_seconds": 0.0002938469988293946,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.000170209,
+            "status_counts": {
+              "0": 124,
+              "1": 4
+            },
+            "usage_samples": 128,
+            "minor_faults": 4,
+            "major_faults": 0,
+            "thread_user_ns": 4821000,
+            "thread_system_ns": 2116000
+          },
+          "client.queue_wait": {
+            "count": 128,
+            "seconds": 0.001275659,
+            "union_seconds": 0.0012756588985212147,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 128,
+            "seconds": 4.807413816,
+            "union_seconds": 0.7136644629645161,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.301101034,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 511061000,
+            "thread_system_ns": 791224000
+          },
+          "ffi.gil_reacquire": {
+            "count": 288,
+            "seconds": 0.10218374,
+            "union_seconds": 0.0945797935128212,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 288,
+            "seconds": 4.30093392,
+            "union_seconds": 0.7124630160978995,
+            "bytes": 0,
+            "cpu_seconds": 0.025083025,
+            "status_counts": {
+              "0": 288
+            },
+            "usage_samples": 288,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 13230000,
+            "thread_system_ns": 13694000
+          },
+          "ffi.put_batch": {
+            "count": 16,
+            "seconds": 4.891189964,
+            "union_seconds": 0.7244497439824045,
+            "bytes": 0,
+            "cpu_seconds": 0.063501107,
+            "status_counts": {
+              "2": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 23,
+            "major_faults": 0,
+            "thread_user_ns": 34004000,
+            "thread_system_ns": 30329000
+          },
+          "ffi.request_submit": {
+            "count": 128,
+            "seconds": 0.502912337,
+            "union_seconds": 0.36816453211940825,
+            "bytes": 0,
+            "cpu_seconds": 0.032694115,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 23,
+            "major_faults": 0,
+            "thread_user_ns": 20250000,
+            "thread_system_ns": 12629000
+          },
+          "ffi.request_wait": {
+            "count": 128,
+            "seconds": 3.395854927,
+            "union_seconds": 0.6949951980495825,
+            "bytes": 0,
+            "cpu_seconds": 0.00751104,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 5606000,
+            "thread_system_ns": 3475000
+          },
+          "python.gc.generation0": {
+            "count": 9,
+            "seconds": 0.000226445,
+            "union_seconds": 0.0002264449722133577,
+            "bytes": 0,
+            "cpu_seconds": 0.000213343,
+            "status_counts": {
+              "0": 9
+            },
+            "usage_samples": 9,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 3092000,
+            "thread_system_ns": 0
+          },
+          "python.gc.generation1": {
+            "count": 1,
+            "seconds": 8.9485e-05,
+            "union_seconds": 8.94850236363709e-05,
+            "bytes": 0,
+            "cpu_seconds": 8.8231e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 232000,
+            "thread_system_ns": 0
+          },
+          "python.prepare": {
+            "count": 16,
+            "seconds": 0.103514582,
+            "union_seconds": 0.04698157211532816,
+            "bytes": 0,
+            "cpu_seconds": 0.02214345,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 10495000,
+            "thread_system_ns": 12060000
+          },
+          "routing.snapshot": {
+            "count": 128,
+            "seconds": 0.345390571,
+            "union_seconds": 0.34539057087386027,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.012670157,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 23,
+            "major_faults": 0,
+            "thread_user_ns": 9100000,
+            "thread_system_ns": 4004000
+          },
+          "routing.snapshot_worker": {
+            "count": 1024,
+            "seconds": 1.569143933,
+            "union_seconds": 0.32755140418885276,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.557516117,
+            "status_counts": {
+              "2": 1024
+            },
+            "usage_samples": 1024,
+            "minor_faults": 213874,
+            "major_faults": 0,
+            "thread_user_ns": 1305894000,
+            "thread_system_ns": 260907000
+          },
+          "routing.split": {
+            "count": 128,
+            "seconds": 0.341825971,
+            "union_seconds": 0.3418259709724225,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.009082076,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 23,
+            "major_faults": 0,
+            "thread_user_ns": 7792000,
+            "thread_system_ns": 3374000
+          },
+          "trace.flush_wait": {
+            "count": 17,
+            "seconds": 0.010337396,
+            "union_seconds": 0.010337395884562284,
+            "bytes": 0,
+            "cpu_seconds": 0.000394398,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 325000,
+            "thread_system_ns": 124000
+          },
+          "trace.ucx_emit": {
+            "count": 768,
+            "seconds": 0.002924868,
+            "union_seconds": 0.002914699667599052,
+            "bytes": 0,
+            "cpu_seconds": 0.002106402,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 768,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 2897000,
+            "thread_system_ns": 3033000
+          },
+          "ucx.message_plan": {
+            "count": 128,
+            "seconds": 0.000285478,
+            "union_seconds": 0.0002854776685126126,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.packet_receive": {
+            "count": 128,
+            "seconds": 1.204319604,
+            "union_seconds": 0.5720715709612705,
+            "bytes": 0,
+            "cpu_seconds": 0.218217063,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 89040000,
+            "thread_system_ns": 130505000
+          },
+          "ucx.packet_send": {
+            "count": 128,
+            "seconds": 3.472400242,
+            "union_seconds": 0.6837359640048817,
+            "bytes": 8053769946,
+            "cpu_seconds": 0.965914636,
+            "status_counts": {
+              "2": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 343327000,
+            "thread_system_ns": 623184000
+          },
+          "ucx.progress": {
+            "count": 768,
+            "seconds": 4.67218509,
+            "union_seconds": 0.6920355960610323,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 271,
+            "seconds": 4.645517224,
+            "union_seconds": 0.6920171250822023,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 271
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 768,
+            "seconds": 4.67218509,
+            "union_seconds": 0.6920355960610323,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 768,
+            "seconds": 0.114321157,
+            "union_seconds": 0.055202885589096695,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 768
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 271,
+            "seconds": 0.073853576,
+            "union_seconds": 0.037069921323563904,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 271
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 128,
+            "seconds": 0.000340579,
+            "union_seconds": 0.000340578961186111,
+            "bytes": 711210,
+            "cpu_seconds": 0.000224393,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 211000,
+            "thread_system_ns": 230000
+          },
+          "ucx.recv.metadata": {
+            "count": 384,
+            "seconds": 1.194006929,
+            "union_seconds": 0.5702519286423922,
+            "bytes": 715306,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.region_map": {
+            "count": 128,
+            "seconds": 0.125878312,
+            "union_seconds": 0.05044619884574786,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.111929211,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 76096000,
+            "thread_system_ns": 36698000
+          },
+          "ucx.region_unmap": {
+            "count": 128,
+            "seconds": 0.002057659,
+            "union_seconds": 0.001182187465019524,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.001933456,
+            "status_counts": {
+              "0": 128
+            },
+            "usage_samples": 128,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 1942000,
+            "thread_system_ns": 153000
+          },
+          "ucx.send.metadata": {
+            "count": 384,
+            "seconds": 0.029854845,
+            "union_seconds": 0.023900475760456175,
+            "bytes": 733530,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 384
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.send.payload": {
+            "count": 976,
+            "seconds": 12.223204538,
+            "union_seconds": 0.6836976780323312,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 976
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          }
+        }
+      },
+      {
+        "round": 4,
+        "operation": "get",
+        "public_api_e2e_seconds": 4.228173859009985,
+        "driver_span_seconds": 4.228035133,
+        "actor_seconds": 4.225343167,
+        "api_seconds": 4.197085346,
+        "outside_actor_seconds": 0.002830692009984759,
+        "actor_outside_api_seconds": 0.028257821,
+        "stages": {
+          "actor.get": {
+            "count": 1,
+            "seconds": 4.225343167,
+            "union_seconds": 4.22534316702513,
+            "bytes": 0,
+            "cpu_seconds": 0.00345162,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 1979000,
+            "thread_system_ns": 1487000
+          },
+          "api.get": {
+            "count": 1,
+            "seconds": 4.197085346,
+            "union_seconds": 4.197085345978849,
+            "bytes": 0,
+            "cpu_seconds": 0.00010104,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 97000,
+            "thread_system_ns": 24000
+          },
+          "batch_read.export_schema": {
+            "count": 1,
+            "seconds": 1.1811e-05,
+            "union_seconds": 1.1811032891273499e-05,
+            "bytes": 0,
+            "cpu_seconds": 9.942e-06,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 750000,
+            "thread_system_ns": 0
+          },
+          "batch_read.layout": {
+            "count": 16,
+            "seconds": 0.03042109,
+            "union_seconds": 0.005070268001873046,
+            "bytes": 0,
+            "cpu_seconds": 0.00363686,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 9,
+            "major_faults": 0,
+            "thread_user_ns": 2714000,
+            "thread_system_ns": 967000
+          },
+          "batch_read.plan": {
+            "count": 16,
+            "seconds": 0.000169494,
+            "union_seconds": 0.00015816895756870508,
+            "bytes": 0,
+            "cpu_seconds": 0.000149015,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 166000,
+            "thread_system_ns": 44000
+          },
+          "batch_read.release_sources": {
+            "count": 16,
+            "seconds": 0.004035013,
+            "union_seconds": 0.004035012854728848,
+            "bytes": 0,
+            "cpu_seconds": 0.001238631,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 1296000,
+            "thread_system_ns": 0
+          },
+          "client.admission_wait": {
+            "count": 40,
+            "seconds": 0.000163419,
+            "union_seconds": 0.00016341893933713436,
+            "bytes": 0,
+            "cpu_seconds": 0.00012448,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 5879000,
+            "thread_system_ns": 264000
+          },
+          "client.queue_wait": {
+            "count": 40,
+            "seconds": 0.000445479,
+            "union_seconds": 0.0004454788286238909,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "client.rpc": {
+            "count": 40,
+            "seconds": 28.801858636,
+            "union_seconds": 4.180549556098413,
+            "bytes": 0,
+            "cpu_seconds": 28.350515028,
+            "status_counts": {
+              "0": 40
+            },
+            "usage_samples": 40,
+            "minor_faults": 1967389,
+            "major_faults": 0,
+            "thread_user_ns": 24288492000,
+            "thread_system_ns": 4062514000
+          },
+          "ffi.gil_reacquire": {
+            "count": 17,
+            "seconds": 0.000431018,
+            "union_seconds": 0.00033356703352183104,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ffi.gil_released": {
+            "count": 17,
+            "seconds": 4.213036618,
+            "union_seconds": 4.186878388049081,
+            "bytes": 0,
+            "cpu_seconds": 0.024131423,
+            "status_counts": {
+              "0": 17
+            },
+            "usage_samples": 17,
+            "minor_faults": 831,
+            "major_faults": 0,
+            "thread_user_ns": 22884000,
+            "thread_system_ns": 2230000
+          },
+          "ffi.output_release": {
+            "count": 15,
+            "seconds": 0.027892592,
+            "union_seconds": 0.027892591955605894,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.002982076,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 1830000,
+            "thread_system_ns": 1451000
+          },
+          "ffi.output_views": {
+            "count": 1,
+            "seconds": 1.6727e-05,
+            "union_seconds": 1.672696089372039e-05,
+            "bytes": 8053063680,
+            "cpu_seconds": 1.5751e-05,
+            "status_counts": {
+              "2": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 71000
+          },
+          "output.allocate": {
+            "count": 1,
+            "seconds": 6.7944e-05,
+            "union_seconds": 6.794399814680219e-05,
+            "bytes": 8053063680,
+            "cpu_seconds": 6.3617e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 15,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 298000
+          },
+          "output.discard_pages": {
+            "count": 15,
+            "seconds": 0.02503446,
+            "union_seconds": 0.025034460006281734,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.00013478,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 88000,
+            "thread_system_ns": 63000
+          },
+          "output.discard_worker": {
+            "count": 120,
+            "seconds": 0.182207706,
+            "union_seconds": 0.024543410982005298,
+            "bytes": 8053002240,
+            "cpu_seconds": 0.180567557,
+            "status_counts": {
+              "0": 120
+            },
+            "usage_samples": 120,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 22000,
+            "thread_system_ns": 181615000
+          },
+          "output.validate": {
+            "count": 480,
+            "seconds": 0.002038604,
+            "union_seconds": 0.0020386045216582716,
+            "bytes": 0,
+            "cpu_seconds": 0.00158368,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 4972000,
+            "thread_system_ns": 845000
+          },
+          "python.decode": {
+            "count": 1,
+            "seconds": 0.002913138,
+            "union_seconds": 0.0029131380142644048,
+            "bytes": 0,
+            "cpu_seconds": 0.002891684,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 101,
+            "major_faults": 0,
+            "thread_user_ns": 2529000,
+            "thread_system_ns": 495000
+          },
+          "python.gc.generation0": {
+            "count": 5,
+            "seconds": 0.000165317,
+            "union_seconds": 0.00016531703295186162,
+            "bytes": 0,
+            "cpu_seconds": 0.000155928,
+            "status_counts": {
+              "0": 5
+            },
+            "usage_samples": 5,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 897000,
+            "thread_system_ns": 107000
+          },
+          "python.gc.generation1": {
+            "count": 1,
+            "seconds": 0.000114992,
+            "union_seconds": 0.0001149919698946178,
+            "bytes": 0,
+            "cpu_seconds": 0.000113744,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 221000,
+            "thread_system_ns": 40000
+          },
+          "routing.join": {
+            "count": 8,
+            "seconds": 4.158973967,
+            "union_seconds": 4.158973967016209,
+            "bytes": 0,
+            "cpu_seconds": 6.4397e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 97000,
+            "thread_system_ns": 0
+          },
+          "routing.split": {
+            "count": 16,
+            "seconds": 0.001141986,
+            "union_seconds": 0.0010446679079905152,
+            "bytes": 0,
+            "cpu_seconds": 0.001116126,
+            "status_counts": {
+              "0": 16
+            },
+            "usage_samples": 16,
+            "minor_faults": 1,
+            "major_faults": 0,
+            "thread_user_ns": 929000,
+            "thread_system_ns": 406000
+          },
+          "trace.flush_wait": {
+            "count": 1,
+            "seconds": 3.015e-05,
+            "union_seconds": 3.0149996746331453e-05,
+            "bytes": 0,
+            "cpu_seconds": 1.1504e-05,
+            "status_counts": {
+              "0": 1
+            },
+            "usage_samples": 1,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 13000,
+            "thread_system_ns": 3000
+          },
+          "trace.ucx_emit": {
+            "count": 4032,
+            "seconds": 0.016055869,
+            "union_seconds": 0.015955637500155717,
+            "bytes": 0,
+            "cpu_seconds": 0.012097429,
+            "status_counts": {
+              "0": 4032
+            },
+            "usage_samples": 4032,
+            "minor_faults": 807,
+            "major_faults": 0,
+            "thread_user_ns": 233964000,
+            "thread_system_ns": 10701000
+          },
+          "ucx.message_plan": {
+            "count": 512,
+            "seconds": 0.000205018,
+            "union_seconds": 0.00020501756807789207,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 512
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.packet_receive": {
+            "count": 32,
+            "seconds": 0.027925164,
+            "union_seconds": 0.0069204389583319426,
+            "bytes": 0,
+            "cpu_seconds": 0.016944278,
+            "status_counts": {
+              "2": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 36,
+            "major_faults": 0,
+            "thread_user_ns": 13725000,
+            "thread_system_ns": 3293000
+          },
+          "ucx.packet_send": {
+            "count": 512,
+            "seconds": 0.007105058,
+            "union_seconds": 0.007075795321725309,
+            "bytes": 311434,
+            "cpu_seconds": 0.006419874,
+            "status_counts": {
+              "2": 512
+            },
+            "usage_samples": 512,
+            "minor_faults": 340,
+            "major_faults": 0,
+            "thread_user_ns": 6508000,
+            "thread_system_ns": 1554000
+          },
+          "ucx.progress": {
+            "count": 3560,
+            "seconds": 27.995408493,
+            "union_seconds": 4.179672762867995,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_calls": {
+            "count": 1179,
+            "seconds": 5.967484163,
+            "union_seconds": 3.309673366951756,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1179
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_gaps": {
+            "count": 3560,
+            "seconds": 27.995408493,
+            "union_seconds": 4.179672762867995,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_longest_outside": {
+            "count": 3560,
+            "seconds": 23.768479504,
+            "union_seconds": 3.8399666344048455,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 3560
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.progress_slowest_call": {
+            "count": 1179,
+            "seconds": 0.025386439,
+            "union_seconds": 0.025285451905801892,
+            "bytes": 0,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1179
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.receive_alloc_init": {
+            "count": 32,
+            "seconds": 7.1237e-05,
+            "union_seconds": 7.06670107319951e-05,
+            "bytes": 40682,
+            "cpu_seconds": 4.474e-05,
+            "status_counts": {
+              "0": 32
+            },
+            "usage_samples": 32,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 87000,
+            "thread_system_ns": 23000
+          },
+          "ucx.recv.metadata": {
+            "count": 1536,
+            "seconds": 15.362206711,
+            "union_seconds": 3.2040711606969126,
+            "bytes": 649386,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 1536
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.acknowledge": {
+            "count": 480,
+            "seconds": 0.002609615,
+            "union_seconds": 0.0026096144574694335,
+            "bytes": 0,
+            "cpu_seconds": 0.00212355,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 125,
+            "major_faults": 0,
+            "thread_user_ns": 2194000,
+            "thread_system_ns": 596000
+          },
+          "ucx.rma.completion": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.descriptor_wait": {
+            "count": 480,
+            "seconds": 25.696492669,
+            "union_seconds": 4.1582230309722945,
+            "bytes": 0,
+            "cpu_seconds": 25.295301039,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 480,
+            "minor_faults": 1966532,
+            "major_faults": 0,
+            "thread_user_ns": 21287759000,
+            "thread_system_ns": 4008267000
+          },
+          "ucx.rma.group_completion": {
+            "count": 8,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_member": {
+            "count": 480,
+            "seconds": 0.0,
+            "union_seconds": 0.0,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 480
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.group_readv": {
+            "count": 8,
+            "seconds": 2.279178028,
+            "union_seconds": 1.643365319003351,
+            "bytes": 8053063680,
+            "cpu_seconds": 2.021698013,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 1164,
+            "major_faults": 0,
+            "thread_user_ns": 1664715000,
+            "thread_system_ns": 357101000
+          },
+          "ucx.rma.key_unpack": {
+            "count": 2048,
+            "seconds": 0.003986521,
+            "union_seconds": 0.003978166845627129,
+            "bytes": 169984,
+            "cpu_seconds": 0.002094817,
+            "status_counts": {
+              "0": 2048
+            },
+            "usage_samples": 2048,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 5911000,
+            "thread_system_ns": 1016000
+          },
+          "ucx.rma.output_map": {
+            "count": 15,
+            "seconds": 23.682502676,
+            "union_seconds": 3.8248590379953384,
+            "bytes": 8053063680,
+            "cpu_seconds": 23.509898332,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 1966088,
+            "major_faults": 0,
+            "thread_user_ns": 19808325000,
+            "thread_system_ns": 3701666000
+          },
+          "ucx.rma.output_unmap": {
+            "count": 15,
+            "seconds": 2.806185188,
+            "union_seconds": 1.4583889420609921,
+            "bytes": 8053063680,
+            "cpu_seconds": 2.796246313,
+            "status_counts": {
+              "0": 15
+            },
+            "usage_samples": 15,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 2796387000,
+            "thread_system_ns": 101000
+          },
+          "ucx.rma.read": {
+            "count": 61440,
+            "seconds": 10.611448932,
+            "union_seconds": 0.22215056844288483,
+            "bytes": 8053063680,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 61440
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          },
+          "ucx.rma.release_keys": {
+            "count": 8,
+            "seconds": 3.1633e-05,
+            "union_seconds": 3.16331279464066e-05,
+            "bytes": 0,
+            "cpu_seconds": 2.075e-05,
+            "status_counts": {
+              "0": 8
+            },
+            "usage_samples": 8,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 44000,
+            "thread_system_ns": 9000
+          },
+          "ucx.send.metadata": {
+            "count": 2016,
+            "seconds": 0.002360818,
+            "union_seconds": 0.0023608176852576435,
+            "bytes": 328298,
+            "cpu_seconds": 0.0,
+            "status_counts": {
+              "0": 2016
+            },
+            "usage_samples": 0,
+            "minor_faults": 0,
+            "major_faults": 0,
+            "thread_user_ns": 0,
+            "thread_system_ns": 0
+          }
+        }
+      }
+    ]
+  },
+  "direct_path": [
+    {
+      "round": 1,
+      "operation": "put",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_unmap": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.key_unpack": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.group_readv": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "routing.snapshot_worker": {
+          "count": 1024,
+          "bytes": 8053063680,
+          "union_seconds": 0.577270244,
+          "sum_seconds": 2.839527798,
+          "cpu_seconds": 2.770335091,
+          "status_counts": {
+            "2": 1024
+          }
+        },
+        "ffi.output_release": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        }
+      },
+      "server": null
+    },
+    {
+      "round": 2,
+      "operation": "put",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_unmap": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.key_unpack": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.group_readv": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "routing.snapshot_worker": {
+          "count": 1024,
+          "bytes": 8053063680,
+          "union_seconds": 0.359888521,
+          "sum_seconds": 1.653697402,
+          "cpu_seconds": 1.637733241,
+          "status_counts": {
+            "2": 1024
+          }
+        },
+        "ffi.output_release": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        }
+      },
+      "server": null
+    },
+    {
+      "round": 3,
+      "operation": "put",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_unmap": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.key_unpack": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.group_readv": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "routing.snapshot_worker": {
+          "count": 1024,
+          "bytes": 8053063680,
+          "union_seconds": 0.262776503,
+          "sum_seconds": 1.585469076,
+          "cpu_seconds": 1.555583707,
+          "status_counts": {
+            "2": 1024
+          }
+        },
+        "ffi.output_release": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        }
+      },
+      "server": null
+    },
+    {
+      "round": 4,
+      "operation": "put",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_unmap": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.key_unpack": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.group_readv": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "routing.snapshot_worker": {
+          "count": 1024,
+          "bytes": 8053063680,
+          "union_seconds": 0.327551404,
+          "sum_seconds": 1.569143933,
+          "cpu_seconds": 1.557516117,
+          "status_counts": {
+            "2": 1024
+          }
+        },
+        "ffi.output_release": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        }
+      },
+      "server": null
+    },
+    {
+      "round": 1,
+      "operation": "get",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 3.052029929,
+          "sum_seconds": 15.374805339,
+          "cpu_seconds": 15.016032091,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_unmap": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.952585137,
+          "sum_seconds": 0.952585137,
+          "cpu_seconds": 0.949945088,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 480,
+          "bytes": 8053063680,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {
+            "0": 480
+          }
+        },
+        "ucx.rma.key_unpack": {
+          "count": 2048,
+          "bytes": 169984,
+          "union_seconds": 0.0094398,
+          "sum_seconds": 0.009640314,
+          "cpu_seconds": 0.005313265,
+          "status_counts": {
+            "0": 2048
+          }
+        },
+        "ucx.rma.group_readv": {
+          "count": 8,
+          "bytes": 8053063680,
+          "union_seconds": 5.128477739,
+          "sum_seconds": 19.313662619,
+          "cpu_seconds": 13.858670804,
+          "status_counts": {
+            "0": 8
+          }
+        },
+        "routing.snapshot_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.028881879,
+          "sum_seconds": 0.028881879,
+          "cpu_seconds": 0.002633061,
+          "status_counts": {
+            "0": 15
+          }
+        }
+      },
+      "server": null
+    },
+    {
+      "round": 2,
+      "operation": "get",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 3.757638008,
+          "sum_seconds": 22.787205916,
+          "cpu_seconds": 22.629311916,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_unmap": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 1.705032788,
+          "sum_seconds": 3.61943781,
+          "cpu_seconds": 3.60495057,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 480,
+          "bytes": 8053063680,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {
+            "0": 480
+          }
+        },
+        "ucx.rma.key_unpack": {
+          "count": 2048,
+          "bytes": 169984,
+          "union_seconds": 0.004016201,
+          "sum_seconds": 0.004038137,
+          "cpu_seconds": 0.0020883,
+          "status_counts": {
+            "0": 2048
+          }
+        },
+        "ucx.rma.group_readv": {
+          "count": 8,
+          "bytes": 8053063680,
+          "union_seconds": 1.888590931,
+          "sum_seconds": 2.713456264,
+          "cpu_seconds": 2.549614123,
+          "status_counts": {
+            "0": 8
+          }
+        },
+        "routing.snapshot_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.028255053,
+          "sum_seconds": 0.028255053,
+          "cpu_seconds": 0.002698099,
+          "status_counts": {
+            "0": 15
+          }
+        }
+      },
+      "server": null
+    },
+    {
+      "round": 3,
+      "operation": "get",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 3.788093559,
+          "sum_seconds": 22.46900066,
+          "cpu_seconds": 22.309738997,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_unmap": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 1.687500812,
+          "sum_seconds": 3.80269222,
+          "cpu_seconds": 3.788866499,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 480,
+          "bytes": 8053063680,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {
+            "0": 480
+          }
+        },
+        "ucx.rma.key_unpack": {
+          "count": 2048,
+          "bytes": 169984,
+          "union_seconds": 0.004002804,
+          "sum_seconds": 0.004026396,
+          "cpu_seconds": 0.002087527,
+          "status_counts": {
+            "0": 2048
+          }
+        },
+        "ucx.rma.group_readv": {
+          "count": 8,
+          "bytes": 8053063680,
+          "union_seconds": 1.711358886,
+          "sum_seconds": 2.235948233,
+          "cpu_seconds": 2.091110913,
+          "status_counts": {
+            "0": 8
+          }
+        },
+        "routing.snapshot_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.027626766,
+          "sum_seconds": 0.027626766,
+          "cpu_seconds": 0.002815895,
+          "status_counts": {
+            "0": 15
+          }
+        }
+      },
+      "server": null
+    },
+    {
+      "round": 4,
+      "operation": "get",
+      "client": {
+        "ucx.rma.output_map": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 3.824859038,
+          "sum_seconds": 23.682502676,
+          "cpu_seconds": 23.509898332,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_unmap": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 1.458388942,
+          "sum_seconds": 2.806185188,
+          "cpu_seconds": 2.796246313,
+          "status_counts": {
+            "0": 15
+          }
+        },
+        "ucx.rma.output_fallback": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "output.copy_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ucx.rma.completion": {
+          "count": 480,
+          "bytes": 8053063680,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {
+            "0": 480
+          }
+        },
+        "ucx.rma.key_unpack": {
+          "count": 2048,
+          "bytes": 169984,
+          "union_seconds": 0.003978167,
+          "sum_seconds": 0.003986521,
+          "cpu_seconds": 0.002094817,
+          "status_counts": {
+            "0": 2048
+          }
+        },
+        "ucx.rma.group_readv": {
+          "count": 8,
+          "bytes": 8053063680,
+          "union_seconds": 1.643365319,
+          "sum_seconds": 2.279178028,
+          "cpu_seconds": 2.021698013,
+          "status_counts": {
+            "0": 8
+          }
+        },
+        "routing.snapshot_worker": {
+          "count": 0,
+          "bytes": 0,
+          "union_seconds": 0.0,
+          "sum_seconds": 0.0,
+          "cpu_seconds": 0.0,
+          "status_counts": {}
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "bytes": 8053063680,
+          "union_seconds": 0.027892592,
+          "sum_seconds": 0.027892592,
+          "cpu_seconds": 0.002982076,
+          "status_counts": {
+            "0": 15
+          }
+        }
+      },
+      "server": null
+    }
+  ],
+  "registration_policy": {
+    "read_credit_bytes": 268435456,
+    "final_output_bytes": 8053063680,
+    "strategy": "Try final-column and immutable-source registration; retain bounded staging on pre-transfer registration failure.",
+    "accounting": "Logical map spans and native handles do not bound resident pinned bytes: the UCX registration cache and multiple memory domains must be accounted separately."
+  },
+  "verification": {
+    "extension_sha256": "dc34802d0a334e2de795729431dd8b36d22aa056d8526e4e21c7b667a5a04ac3",
+    "both_archive_sha256_verified": true,
+    "per_node_regressions": [
+      {
+        "native": [
+          [
+            "12",
+            "0"
+          ],
+          [
+            "32",
+            "4"
+          ],
+          [
+            "8",
+            "0"
+          ],
+          [
+            "3",
+            "0"
+          ],
+          [
+            "13",
+            "0"
+          ],
+          [
+            "3",
+            "0"
+          ],
+          [
+            "5",
+            "0"
+          ]
+        ],
+        "python": [
+          "14"
+        ]
+      },
+      {
+        "native": [
+          [
+            "12",
+            "0"
+          ],
+          [
+            "32",
+            "4"
+          ],
+          [
+            "8",
+            "0"
+          ],
+          [
+            "3",
+            "0"
+          ],
+          [
+            "13",
+            "0"
+          ],
+          [
+            "3",
+            "0"
+          ],
+          [
+            "5",
+            "0"
+          ]
+        ],
+        "python": [
+          "14"
+        ]
+      }
+    ],
+    "python_regression": {
+      "passed": 1052,
+      "skipped": 26,
+      "warnings": 4,
+      "seconds": 884.72
+    },
+    "default_native_regression": {
+      "passed": 163,
+      "ignored": 4
+    }
+  },
+  "run_status": "Four API rounds completed and client trace passed. Server registration capture reached its byte limit; the task failed at the capture-integrity gate. Server raw traces were not archived. Diagnostic regression evidence only; not acceptance.",
+  "client_verbs": [
+    {
+      "round": 1,
+      "events": {
+        "ibv_reg_mr_iova2": 155
+      },
+      "registration_bytes": 64767299648,
+      "registration_cpu_seconds": 2.813836853,
+      "registration_sum_seconds": 3.137237829
+    },
+    {
+      "round": 2,
+      "events": {
+        "ibv_dereg_mr": 120,
+        "ibv_reg_mr_iova2": 120
+      },
+      "registration_bytes": 64424509440,
+      "registration_cpu_seconds": 3.661279732,
+      "registration_sum_seconds": 3.754750485
+    },
+    {
+      "round": 3,
+      "events": {
+        "ibv_reg_mr_iova2": 120,
+        "ibv_dereg_mr": 120
+      },
+      "registration_bytes": 64424509440,
+      "registration_cpu_seconds": 3.692932482,
+      "registration_sum_seconds": 3.785116394
+    },
+    {
+      "round": 4,
+      "events": {
+        "ibv_reg_mr_iova2": 120,
+        "ibv_dereg_mr": 120
+      },
+      "registration_bytes": 64424509440,
+      "registration_cpu_seconds": 3.728012764,
+      "registration_sum_seconds": 3.821781108
+    }
+  ]
+}
