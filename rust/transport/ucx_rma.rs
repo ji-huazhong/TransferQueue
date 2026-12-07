@@ -518,13 +518,6 @@ struct PendingDescriptor {
     receiver: control_receive::ResponseReceive,
 }
 
-struct SentRequest {
-    endpoint: usize,
-    grant: WriteGrant,
-    context: trace::Context,
-    deadline: Instant,
-}
-
 struct PeerRead {
     endpoint: usize,
     context: trace::Context,
@@ -816,36 +809,45 @@ pub(super) fn call_group(
         queued[request.endpoint].push_back(request);
     }
     let mut targets = Targets::new(&peers[0].channel, allocations, budget.bytes, buffers)?;
-    let mut pending = send_wave(peers, &mut queued, buffers.map(Arc::as_ref))?;
+    let metadata = control_receive::MetadataBudget::new();
+    let receiving = queued
+        .iter_mut()
+        .map(|queue| {
+            queue
+                .pop_front()
+                .map(|request| {
+                    request_descriptor(peers, request, buffers.map(Arc::as_ref), &metadata)
+                })
+                .transpose()
+        })
+        .collect::<Result<Vec<_>>>()?;
     // Remote preparation overlaps registration of the first usable target.
     targets.map()?;
     let targets = Rc::new(targets);
     // These leases outlive the scope on success, failure and unwind. Copies
-    // may still borrow a previous wave's scratch slot and output grant.
+    // may still borrow an earlier request's scratch slot and output grant.
     let mut active = vec![];
     let mut completed = vec![];
-    let mut remote_keys = vec![vec![]; peers.len()];
     let mut copying = CopyCompletions {
         available: (0..targets.windows.len()).rev().collect(),
         pending: vec![],
     };
     copies.scope(|scope| -> std::result::Result<(), ReadError> {
-        while !pending.is_empty() {
-            read_wave(
-                peers,
-                pending,
-                owner_id,
-                &targets,
-                budget,
-                &mut active,
-                &mut copying,
-                &mut remote_keys,
-                copies,
-                scope,
-            )?;
-            completed.append(&mut active);
-            pending = send_wave(peers, &mut queued, buffers.map(Arc::as_ref))?;
-        }
+        read_requests(
+            peers,
+            receiving,
+            &mut queued,
+            buffers.map(Arc::as_ref),
+            &metadata,
+            owner_id,
+            &targets,
+            budget,
+            &mut active,
+            &mut completed,
+            &mut copying,
+            copies,
+            scope,
+        )?;
         copying.poll()?;
         while !copying.pending.is_empty() {
             copying.wait()?;
@@ -882,8 +884,8 @@ pub(super) fn call_group(
             0,
             [output.reads as u64, output.reads as u64, 0, 0],
         );
-        // Every wave is acknowledged and drained, and all registrations are
-        // released. A later-wave error instead drops all grants as failed.
+        // Every request is acknowledged and drained, and registrations are
+        // released. A later request error instead drops all grants as failed.
         unsafe { output.write.complete() };
     }
     Ok(())
@@ -896,42 +898,45 @@ struct CompletedOutput {
     reads: usize,
 }
 
-fn send_wave(
+fn request_descriptor(
     peers: &mut [&mut Connection],
-    queued: &mut [VecDeque<crate::transport::OutputRequest>],
+    request: crate::transport::OutputRequest,
     buffers: Option<&BufferPool>,
-) -> Result<Vec<SentRequest>> {
-    let mut pending = vec![];
-    for request in queued.iter_mut().filter_map(VecDeque::pop_front) {
-        let peer = &mut peers[request.endpoint];
-        let _rpc = trace::enter(request.context);
-        let _exchange = peer.exchange_context();
-        peer.send_request(request.packet, buffers)?;
-        pending.push(SentRequest {
-            endpoint: request.endpoint,
-            grant: request.grant,
-            context: trace::context(),
-            deadline: Instant::now()
-                .checked_add(peer.timeout)
-                .ok_or("RMA descriptor deadline overflow")?,
-        });
-    }
-    Ok(pending)
+    metadata: &Rc<control_receive::MetadataBudget>,
+) -> Result<PendingDescriptor> {
+    let peer = &mut peers[request.endpoint];
+    let _rpc = trace::enter(request.context);
+    let _exchange = peer.exchange_context();
+    peer.send_request(request.packet, buffers)?;
+    Ok(PendingDescriptor {
+        endpoint: request.endpoint,
+        grant: request.grant,
+        context: trace::context(),
+        wait: trace::Span::new("ucx.rma.descriptor_wait", 0),
+        receiver: control_receive::ResponseReceive::new(
+            Arc::clone(&peer.channel),
+            Rc::clone(metadata),
+            peer.timeout,
+        )?,
+    })
 }
 
-fn read_wave<'scope>(
+fn read_requests<'scope>(
     peers: &mut [&mut Connection],
-    pending: Vec<SentRequest>,
+    mut receiving: Vec<Option<PendingDescriptor>>,
+    queued: &mut [VecDeque<crate::transport::OutputRequest>],
+    buffers: Option<&BufferPool>,
+    metadata: &Rc<control_receive::MetadataBudget>,
     owner_id: u64,
     targets: &Rc<Targets>,
     budget: Budget,
     active: &mut Vec<PeerRead>,
+    completed: &mut Vec<PeerRead>,
     copying: &mut CopyCompletions,
-    remote_keys: &mut [Vec<Rc<RemoteKey>>],
     copies: &'scope CopyExecutor,
     scope: &rayon::Scope<'scope>,
 ) -> std::result::Result<(), ReadError> {
-    let count = pending.len();
+    let count = receiving.iter().filter(|peer| peer.is_some()).count();
     let batches = count
         .checked_mul(PEER_WINDOWS)
         .ok_or("Read batch capacity overflow".to_string())?;
@@ -944,28 +949,7 @@ fn read_wave<'scope>(
     owner_context.0[6] = owner_id;
     owner_context.0[7] = trace::id();
     let _owner = trace::enter(owner_context);
-    let metadata = control_receive::MetadataBudget::new();
-    let mut receiving = pending
-        .into_iter()
-        .map(|pending| {
-            let remaining = pending
-                .deadline
-                .checked_duration_since(Instant::now())
-                .ok_or("RMA descriptor deadline expired".to_string())?;
-            let _context = trace::enter(pending.context);
-            Ok(Some(PendingDescriptor {
-                endpoint: pending.endpoint,
-                grant: pending.grant,
-                context: pending.context,
-                wait: trace::Span::new("ucx.rma.descriptor_wait", 0),
-                receiver: control_receive::ResponseReceive::new(
-                    Arc::clone(&peers[pending.endpoint].channel),
-                    Rc::clone(&metadata),
-                    remaining,
-                )?,
-            }))
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let mut remote_keys: Vec<Vec<Rc<RemoteKey>>> = vec![vec![]; peers.len()];
     let mut first_peer = 0;
     let mut engine = ReadEngine::new(Arc::clone(&peers[0].channel), budget, batches, capacity)?;
     let mut total = 0usize;
@@ -1062,29 +1046,38 @@ fn read_wave<'scope>(
                     completed_reads: 0,
                 });
             }
-            if active.len() == count && active.iter().all(PeerRead::reads_complete) {
-                // Remote sources are no longer borrowed once all Reads
-                // drain. Local copies keep their scratch and output leases;
-                // the next source can prepare without another receive slot.
-                let release_keys = trace::Span::new("ucx.rma.release_keys", 0);
-                for peer in active.iter_mut() {
-                    if peer.completed_bytes != peer.bytes || peer.completed_reads != peer.ordinal {
-                        return Err("RMA peer completion ledger does not cover output"
-                            .to_string()
-                            .into());
-                    }
-                    Rc::get_mut(&mut peer.lease)
-                        .ok_or("RMA window still retains write authority".to_string())?
-                        .keys
-                        .clear();
+            let mut index = 0;
+            while index < active.len() {
+                if !active[index].reads_complete() {
+                    index += 1;
+                    continue;
                 }
-                release_keys.finish(0);
+                // Only this peer's DMA must drain before ACK. Its CPU copies
+                // retain their own slots; other peers keep the shared Read budget.
+                let peer = &mut active[index];
+                if peer.completed_bytes != peer.bytes || peer.completed_reads != peer.ordinal {
+                    return Err("RMA peer completion ledger does not cover output"
+                        .to_string()
+                        .into());
+                }
+                let _context = trace::enter(peer.context);
+                Rc::get_mut(&mut peer.lease)
+                    .ok_or("RMA window still retains write authority".to_string())?
+                    .keys
+                    .clear();
                 let acknowledge = trace::Span::new("ucx.rma.acknowledge", 0);
-                for peer in active.iter() {
-                    let _context = trace::enter(peer.context);
-                    peers[peer.endpoint].send_bytes(&[0xd3])?;
-                }
+                peers[peer.endpoint].send_bytes(&[0xd3])?;
                 acknowledge.finish(0);
+                #[cfg(test)]
+                group_tests::acknowledged_peer(peer.endpoint);
+                let endpoint = peer.endpoint;
+                completed.push(active.remove(index));
+                if let Some(request) = queued[endpoint].pop_front() {
+                    receiving[endpoint] =
+                        Some(request_descriptor(peers, request, buffers, metadata)?);
+                }
+            }
+            if active.is_empty() && receiving.iter().all(Option::is_none) {
                 break;
             }
             // No native request can progress while every slot is copying.
@@ -1099,7 +1092,7 @@ fn read_wave<'scope>(
         }
         let stats = engine.stats()?;
         let mut reads = 0usize;
-        for peer in active.iter() {
+        for peer in completed.iter() {
             reads = reads
                 .checked_add(peer.ordinal)
                 .ok_or("Read count overflow".to_string())?;
@@ -1124,9 +1117,12 @@ fn read_wave<'scope>(
     // This precedes any target, key or grant release, also on a late peer error.
     drop(engine);
     let stats = result?;
+    let release_keys = trace::Span::new("ucx.rma.release_keys", 0);
+    drop(remote_keys);
+    release_keys.finish(0);
     #[cfg(test)]
     group_tests::record_completion(budget.bytes, stats.peak_bytes, stats.bytes);
-    for peer in active.iter() {
+    for peer in completed.iter() {
         let _context = trace::enter(peer.context);
         trace::record(
             "ucx.rma.group_member",

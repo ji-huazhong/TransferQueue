@@ -19,6 +19,21 @@ thread_local! {
     static AFTER_WINDOWS: RefCell<Option<(usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
     static LAZY_MAP: RefCell<Option<(bool, Vec<usize>)>> = const { RefCell::new(None) };
     static KEY_UNPACKS: Cell<usize> = const { Cell::new(0) };
+    static PEER_ACKS: RefCell<Option<(usize, usize, mpsc::Sender<()>)>> = const { RefCell::new(None) };
+}
+
+pub(super) fn acknowledged_peer(endpoint: usize) {
+    PEER_ACKS.with(|slot| {
+        let mut gate = slot.borrow_mut();
+        if let Some((peer, remaining, _)) = gate.as_mut()
+            && *peer == endpoint
+        {
+            *remaining -= 1;
+            if *remaining == 0 {
+                gate.take().unwrap().2.send(()).unwrap();
+            }
+        }
+    });
 }
 
 pub(super) fn unpacked_key() {
@@ -123,6 +138,7 @@ impl Drop for ResetGate {
         AFTER_WINDOWS.with(|slot| slot.borrow_mut().take());
         LAZY_MAP.with(|slot| slot.borrow_mut().take());
         KEY_UNPACKS.set(0);
+        PEER_ACKS.with(|slot| slot.borrow_mut().take());
     }
 }
 
@@ -631,6 +647,57 @@ fn late_peer_failure_joins_cpu_copy_before_unmapping_its_source() {
     });
     delayed_peer(true, Some(37));
     witness.join().unwrap();
+}
+
+#[test]
+fn fast_peer_advances_requests_while_another_descriptor_is_pending() {
+    for (malformed, credit) in [(false, 73), (true, 73), (false, 3 * BYTES)] {
+        let _reset = ResetGate;
+        let keys: Vec<_> = (0..3).map(|i| format!("row-{i}")).collect();
+        let output = Arc::new(
+            BatchOutput::new(keys.clone(), vec![field(3)], vec![(0, 1), (1, 2), (2, 3)]).unwrap(),
+        );
+        let (completed, gate) = mpsc::channel();
+        PEER_ACKS.with(|slot| *slot.borrow_mut() = Some((0, 2, completed)));
+        let servers = [
+            server(0, None, false, 2),
+            server(2, Some(gate), malformed, 1),
+        ];
+        let endpoints: Vec<_> = servers.iter().map(|s| s.0.clone()).collect();
+        let mut group = PeerGroup::connect(&endpoints, TIMEOUT, credit).unwrap();
+        let requests = (0..3)
+            .map(|row| OutputRequest {
+                endpoint: usize::from(row == 2),
+                packet: vec![Frame::Owned(b"request".to_vec())],
+                grant: output.begin(row, &keys[row..row + 1]).unwrap(),
+                context: trace::context(),
+                read_bytes: None,
+            })
+            .collect();
+        let result = group.call_into(requests, None, &CopyExecutor::new(2).unwrap());
+        drop(group);
+        for (_, release, _) in &servers {
+            let _ = release.send(());
+        }
+        for (_, _, worker) in servers {
+            worker.join().unwrap();
+        }
+        assert!(PEER_ACKS.with(|slot| slot.borrow().is_none()));
+        if malformed {
+            assert!(result.is_err());
+            assert!(output.finish().is_err());
+        } else {
+            result.unwrap();
+            assert_eq!(
+                output.finish().unwrap(),
+                vec![[vec![7; BYTES], vec![8; BYTES], vec![9; BYTES]].concat()]
+            );
+            let (limit, peak, bytes) = COMPLETION.with(|slot| slot.borrow().unwrap());
+            assert_eq!(limit, credit);
+            assert!(peak <= credit);
+            assert_eq!(bytes, 3 * BYTES);
+        }
+    }
 }
 
 #[test]
