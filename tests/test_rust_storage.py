@@ -384,7 +384,7 @@ def test_native_service_supports_admin_writer_and_reader(transport):
         pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
     ],
 )
-@pytest.mark.parametrize("units", [1, 3, 8])
+@pytest.mark.parametrize("units", [1, 3, 8, 16])
 @pytest.mark.asyncio
 async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output_ownership(units, transport):
     first = NativeStorageData(4, {"transport": transport})
@@ -436,5 +436,64 @@ async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output
     finally:
         if transfer is not None:
             transfer.shutdown()
+        for store in reversed(stores):
+            store.close()
+
+
+@pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")
+def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monkeypatch):
+    import msgpack
+
+    from transfer_queue import _rust
+    from transfer_queue.rust.client import _decode
+
+    monkeypatch.setenv("TQ_UCX_READ_BYTES", str(1024**2))
+    first = NativeStorageData(64, {"transport": "ucx"})
+    stores = [first]
+    client = None
+    try:
+        for index in range(1, 3):
+            stores.append(
+                NativeStorageData(
+                    64,
+                    {
+                        "transport": "ucx",
+                        "_native_endpoint": first.server.endpoint,
+                        "_native_partition": f"snapshot-{index}",
+                        "_native_client": first.client,
+                    },
+                )
+            )
+        values = [torch.arange(32 * 4096).reshape(32, 4096) + i * 1_000_000 for i in range(3)]
+        for store, value in zip(stores, values, strict=True):
+            store.put_data({"x": value}, list(range(32)))
+        client = Client(
+            first.server.endpoint,
+            backend="ucx",
+            concurrency=2,
+            chunk_bytes=256 * 1024,
+            pipeline_depth=2,
+            inflight_bytes=512 * 1024,
+        )
+        rows = list(range(32)) + [7]
+        plans = [
+            client._native.prepare_get([str(i) for i in rows], store.partition, ["x"], client._chunk_bytes)
+            for store in stores
+        ]
+        output, schema = _rust.BatchOutput.from_batches(
+            plans, [[row * 3 + unit for row in range(33)] for unit in range(3)]
+        )
+        for store, value in zip(stores, values, strict=True):
+            store.put_data({"x": value + 17}, list(range(32)))
+            store.clear(list(range(32)))
+        output.execute_batches(plans, client._chunk_budget._native)
+        actual = _decode(msgpack.unpackb(schema, raw=False), output.finish(), 99)["x"]
+        torch.testing.assert_close(actual, torch.stack([values[unit][row] for row in rows for unit in range(3)]))
+        actual[7 * 3].fill_(-1)
+        torch.testing.assert_close(actual[32 * 3], values[0][7])
+        assert first.client._storage_stats()[0]["active_read_snapshots"] == 0
+    finally:
+        if client is not None:
+            client.close()
         for store in reversed(stores):
             store.close()

@@ -220,6 +220,15 @@ impl Field {
     }
 }
 
+/// Rows from an immutable source snapshot and their positions in one reply.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct ReadSource {
+    pub partition: String,
+    pub token: String,
+    pub rows: Vec<usize>,
+    pub positions: Vec<usize>,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct Request {
     pub version: u32,
@@ -246,6 +255,8 @@ pub struct Request {
     // Snapshot positions disambiguate repeated keys without reading a newer version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_rows: Option<std::ops::Range<usize>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub read_sources: Vec<ReadSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace: Option<crate::trace::Context>,
 }

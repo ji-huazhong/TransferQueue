@@ -37,6 +37,103 @@ pub struct ColumnReadLease {
 }
 
 impl ColumnReadLease {
+    /// Reorder immutable source views without packing payload. Row boundaries
+    /// may cross frames; adjacent pieces merge only within the same allocation.
+    pub(crate) fn compose(columns: &[&Self], rows: &[(usize, usize)]) -> Result<Self> {
+        let first = columns.first().ok_or("missing source columns")?;
+        if rows.is_empty()
+            || columns.iter().any(|column| {
+                column.field.name != first.field.name
+                    || column.field.kind != first.field.kind
+                    || column.field.dtype != first.field.dtype
+            })
+        {
+            return Err("incompatible source columns".into());
+        }
+        let mut row_offsets = vec![];
+        let mut frame_ends = vec![];
+        for column in columns {
+            let total = column.field.validate_rows(column.field.sizes.len())?;
+            let mut offsets = vec![0usize];
+            for &size in column.field.sizes.iter() {
+                offsets.push(offsets.last().unwrap() + size);
+            }
+            let mut end = 0usize;
+            let mut ends = vec![];
+            for frame in &column.ranges {
+                if !matches!(frame, Frame::Shared { .. }) {
+                    return Err("snapshot must retain its original slab".into());
+                }
+                end = end.checked_add(frame.len()).ok_or("source size overflow")?;
+                ends.push(end);
+            }
+            if end != total || total != column.payload_bytes {
+                return Err("source column byte length mismatch".into());
+            }
+            row_offsets.push(offsets);
+            frame_ends.push(ends);
+        }
+        if rows.iter().any(|&(source, row)| {
+            columns
+                .get(source)
+                .is_none_or(|c| row >= c.field.sizes.len())
+        }) {
+            return Err("source row outside snapshot".into());
+        }
+        let mut field = first.field.clone();
+        field.sizes = crate::row_values::RowValues::from_refs(
+            rows.iter()
+                .map(|&(source, row)| &columns[source].field.sizes[row]),
+        );
+        field.shapes = crate::row_values::RowValues::from_refs(
+            rows.iter()
+                .map(|&(source, row)| &columns[source].field.shapes[row]),
+        );
+        let payload_bytes = field.validate_rows(rows.len())?;
+        let mut ranges = vec![];
+        for &(source, row) in rows {
+            let (mut start, stop) = (row_offsets[source][row], row_offsets[source][row + 1]);
+            let mut index = frame_ends[source].partition_point(|&end| end <= start);
+            while start < stop {
+                if frame_ends[source][index] == start {
+                    index += 1;
+                    continue;
+                }
+                let Frame::Shared { owner, range } = &columns[source].ranges[index] else {
+                    unreachable!("source frames were validated");
+                };
+                let base = if index == 0 {
+                    0
+                } else {
+                    frame_ends[source][index - 1]
+                };
+                let end = stop.min(frame_ends[source][index]);
+                let piece = range.start + start - base..range.start + end - base;
+                if let Some(Frame::Shared {
+                    owner: previous,
+                    range,
+                }) = ranges.last_mut()
+                    && Arc::ptr_eq(previous, owner)
+                    && range.end == piece.start
+                {
+                    range.end = piece.end;
+                } else {
+                    ranges.push(Frame::Shared {
+                        owner: Arc::clone(owner),
+                        range: piece,
+                    });
+                }
+                start = end;
+                index += 1;
+            }
+        }
+        Ok(Self {
+            field,
+            ranges,
+            payload_bytes,
+        })
+    }
+
     /// Slice positions within an immutable snapshot, including duplicate keys
     /// and empty rows. Only metadata is copied; the original slabs stay alive.
     #[cfg(any(feature = "ucx", test))]

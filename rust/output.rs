@@ -246,13 +246,59 @@ impl BatchOutput {
         Ok(WriteGrant {
             chunk: Arc::new(ChunkCompletion {
                 output: Arc::clone(self),
-                index,
+                indexes: index..index + 1,
             }),
             rows,
             columns,
             destinations,
             completed: false,
         })
+    }
+
+    /// Claim a complete merged result in final row order. All original chunks
+    /// remain unpublished until every child has drained, including on failure.
+    pub(crate) fn begin_merged(
+        self: &Arc<Self>,
+        keys: &[&[String]],
+    ) -> Result<(WriteGrant, Vec<Vec<usize>>)> {
+        self.check_process()?;
+        if keys.len() != self.ranges.len()
+            || keys.iter().zip(&self.ranges).any(|(keys, range)| {
+                keys.len() != range.len()
+                    || keys
+                        .iter()
+                        .zip(&self.order[range.clone()])
+                        .any(|(key, &row)| key != &self.keys[row])
+            })
+        {
+            return Err("unexpected keys for merged output".into());
+        }
+        let positions = self
+            .ranges
+            .iter()
+            .map(|r| self.order[r.clone()].to_vec())
+            .collect();
+        let rows: Vec<_> = (0..self.keys.len()).collect();
+        let destinations = output_ranges(&rows);
+        let columns = (0..self.fields.len()).collect();
+        let mut state = self.state.lock().map_err(|_| "output state poisoned")?;
+        if state.published || state.chunks.iter().any(|p| *p != Phase::Pending) {
+            return Err("output has already started".into());
+        }
+        state.chunks.fill(Phase::Writing);
+        Ok((
+            WriteGrant {
+                chunk: Arc::new(ChunkCompletion {
+                    output: Arc::clone(self),
+                    indexes: 0..state.chunks.len(),
+                }),
+                rows,
+                columns,
+                destinations,
+                completed: false,
+            },
+            positions,
+        ))
     }
 
     pub fn check_finished(&self) -> Result<()> {
@@ -318,7 +364,7 @@ impl BatchOutput {
 
 struct ChunkCompletion {
     output: Arc<BatchOutput>,
-    index: usize,
+    indexes: Range<usize>,
 }
 
 // The last grant decides completion. Any failed grant marks the chunk Failed
@@ -329,16 +375,18 @@ impl Drop for ChunkCompletion {
         if self.output.pid != std::process::id() {
             return;
         }
-        if let Ok(mut state) = self.output.state.lock()
-            && state.chunks[self.index] == Phase::Writing
-        {
-            state.chunks[self.index] = Phase::Complete;
+        if let Ok(mut state) = self.output.state.lock() {
+            for index in self.indexes.clone() {
+                if state.chunks[index] == Phase::Writing {
+                    state.chunks[index] = Phase::Complete;
+                }
+            }
         }
     }
 }
 
-/// Unique authority for some rows of one chunk. It can move into a worker queue
-/// or split into disjoint children, but cannot be cloned.
+/// Unique authority for some output rows and columns. It can move into a worker
+/// queue or split into disjoint children, but cannot be cloned.
 pub struct WriteGrant {
     chunk: Arc<ChunkCompletion>,
     // Global output row for each request position in this grant.
@@ -824,7 +872,7 @@ impl Drop for WriteGrant {
             return;
         }
         if let Ok(mut state) = self.chunk.output.state.lock() {
-            state.chunks[self.chunk.index] = Phase::Failed;
+            state.chunks[self.chunk.indexes.clone()].fill(Phase::Failed);
         }
     }
 }
@@ -834,6 +882,73 @@ mod tests {
     use super::*;
     use crate::protocol::Response;
     use std::sync::Arc;
+
+    #[test]
+    fn merged_output_claims_all_chunks_and_cannot_publish_after_child_failure() {
+        for fail in [false, true] {
+            let keys = vec!["a".into(), "b".into()];
+            let fields = vec![field("x", &[1, 1]), field("y", &[1, 1])];
+            let output = Arc::new(
+                BatchOutput::mapped(
+                    keys.clone(),
+                    fields.clone(),
+                    vec![(0, 1), (1, 2)],
+                    Some(vec![1, 0]),
+                )
+                .unwrap(),
+            );
+            assert!(
+                output
+                    .begin_merged(&[&["a".into()], &["b".into()]])
+                    .is_err()
+            );
+            let (grant, positions) = output
+                .begin_merged(&[&["b".into()], &["a".into()]])
+                .unwrap();
+            assert_eq!(positions, vec![vec![1], vec![0]]);
+            assert!(output.begin(0, &["b".into()]).is_err());
+            let copies = CopyExecutor::new(2).unwrap();
+            let mut grants = grant
+                .split_by(&[vec![0, 1]], &[vec![0], vec![1]])
+                .unwrap()
+                .into_iter();
+            for (index, grant) in grants.by_ref().enumerate() {
+                if index == 1 && fail {
+                    drop(grant);
+                    break;
+                }
+                let response = Response {
+                    keys: keys.clone(),
+                    fields: vec![fields[index].clone()],
+                    ..Default::default()
+                };
+                grant
+                    .write_packet(
+                        crate::protocol::reply(
+                            response,
+                            vec![crate::buffers::Frame::Owned(vec![3, 7])],
+                        ),
+                        &copies,
+                    )
+                    .unwrap();
+                if index == 0 {
+                    assert!(output.finish().is_err());
+                }
+            }
+            drop(grants);
+            if fail {
+                assert!(output.finish().is_err());
+            } else {
+                assert!(
+                    output
+                        .finish()
+                        .unwrap()
+                        .iter()
+                        .all(|column| column[..] == [3, 7])
+                );
+            }
+        }
+    }
 
     fn field(name: &str, sizes: &[usize]) -> Field {
         Field {

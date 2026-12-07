@@ -126,8 +126,8 @@ struct PendingChunk {
 }
 
 impl ReadBatch {
-    /// Partition the final columns across existing I/O owners. Requests for
-    /// several partitions share each column's registration without a copy.
+    /// Partition final columns across existing I/O owners, composing immutable
+    /// source rows per physical peer without changing routing or Read credit.
     pub fn execute_merged(
         batches: &[&Self],
         output: &Arc<BatchOutput>,
@@ -159,17 +159,25 @@ impl ReadBatch {
         }
         let groups = column_groups(&sizes, client.read_parallelism())?;
         let columns: Vec<Vec<usize>> = groups.iter().map(|g| g.clone().collect()).collect();
-        let mut grants = Vec::with_capacity(batches.len());
-        for (index, batch) in batches.iter().enumerate() {
-            grants.push(
-                output
-                    .begin(index, &batch.keys)?
-                    .split_by(&[(0..batch.keys.len()).collect()], &columns)?
-                    .into_iter()
-                    .map(Some)
-                    .collect::<Vec<_>>(),
-            );
-        }
+        let keys: Vec<_> = batches.iter().map(|batch| batch.keys.as_slice()).collect();
+        let (grant, positions) = output.begin_merged(&keys)?;
+        let count = keys.iter().map(|keys| keys.len()).sum();
+        let mut grants = grant
+            .split_by(&[(0..count).collect()], &columns)?
+            .into_iter();
+        let sources = batches
+            .iter()
+            .zip(&positions)
+            .map(|(batch, positions)| {
+                Ok((
+                    batch
+                        .lease
+                        .as_ref()
+                        .ok_or("merged read requires source snapshots".to_string())?,
+                    positions.as_slice(),
+                ))
+            })
+            .collect::<std::result::Result<Vec<_>, ReadError>>()?;
         let limit = batches.iter().map(|b| b.limit).min().unwrap();
         let limit = client
             .read_window_bytes()
@@ -182,31 +190,14 @@ impl ReadBatch {
                 let Some(permit) = budget.reserve(weight, pending.is_empty())? else {
                     break;
                 };
-                let mut requests = vec![];
-                for (batch, grants) in batches.iter().zip(&mut grants) {
-                    let mut request = batch.request.clone();
-                    request.keys = batch.keys.clone();
-                    request.select_fields = Some(
-                        fields[group.clone()]
-                            .iter()
-                            .map(|f| f.name.clone())
-                            .collect(),
-                    );
-                    requests.extend(
-                        client
-                            .prepare_read(
-                                &request,
-                                grants[next].take().unwrap(),
-                                batch.lease.as_ref(),
-                            )?
-                            .with_read_bytes(std::num::NonZeroUsize::new(weight).unwrap())
-                            .0,
-                    );
-                }
-                pending.push_back((
-                    client.submit_read(crate::routing::PreparedRead(requests))?,
-                    permit,
-                ));
+                let selected = fields[group.clone()]
+                    .iter()
+                    .map(|f| f.name.clone())
+                    .collect();
+                let requests = client
+                    .prepare_merged_read(&sources, selected, grants.next().unwrap())?
+                    .with_read_bytes(std::num::NonZeroUsize::new(weight).unwrap());
+                pending.push_back((client.submit_read(requests)?, permit));
                 next += 1;
             }
             // Tickets drain before their admission credit is returned, also

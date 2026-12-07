@@ -63,6 +63,77 @@ pub(crate) struct Registry {
 }
 
 impl Registry {
+    /// Each source keeps its partition, row identity and immutable version.
+    /// Combining views changes wire order, never the storage index or payload.
+    pub(crate) fn compose(&self, request: &Request) -> Result<Vec<ColumnReadLease>> {
+        let _compose = crate::trace::Span::new("snapshot.compose", 0);
+        if request.read_sources.is_empty()
+            || request.keys.is_empty()
+            || request.read_rows.is_some()
+            || request.read_lease.is_some()
+        {
+            return Err("invalid composed snapshot request".into());
+        }
+        let names = request
+            .select_fields
+            .as_ref()
+            .ok_or("missing snapshot fields")?;
+        let mut distinct = std::collections::BTreeSet::new();
+        if names.is_empty() || names.iter().any(|name| !distinct.insert(name)) {
+            return Err("snapshot fields must be nonempty and distinct".into());
+        }
+        let snapshots = {
+            let active = self.active.lock().map_err(|_| "read snapshots poisoned")?;
+            request
+                .read_sources
+                .iter()
+                .map(|source| {
+                    active
+                        .get(&source.token)
+                        .cloned()
+                        .ok_or_else(|| "read snapshot expired or released".to_string())
+                })
+                .collect::<Result<Vec<_>>>()?
+        };
+        let mut order = vec![None; request.keys.len()];
+        for (index, (source, snapshot)) in request.read_sources.iter().zip(&snapshots).enumerate() {
+            if source.partition != snapshot.request.partition
+                || source.rows.is_empty()
+                || source.rows.len() != source.positions.len()
+            {
+                return Err("read snapshot partition or row mapping mismatch".into());
+            }
+            for (&row, &position) in source.rows.iter().zip(&source.positions) {
+                if position >= order.len()
+                    || snapshot.request.keys.get(row) != request.keys.get(position)
+                    || order[position].replace((index, row)).is_some()
+                {
+                    return Err("read snapshot key or output position mismatch".into());
+                }
+            }
+        }
+        let order = order
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or("snapshot omitted output rows")?;
+        names
+            .iter()
+            .map(|name| {
+                let columns = snapshots
+                    .iter()
+                    .map(|snapshot| {
+                        snapshot
+                            .columns
+                            .iter()
+                            .find(|c| c.field.name == *name)
+                            .ok_or_else(|| "field is absent from read snapshot".to_string())
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                ColumnReadLease::compose(&columns, &order)
+            })
+            .collect()
+    }
+
     pub(crate) fn get(&self, request: &Request) -> Result<Arc<Snapshot>> {
         let token = request
             .read_lease

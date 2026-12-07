@@ -210,6 +210,13 @@ impl Service {
                     snapshot,
                 });
             }
+            if request.op == "get_rma_batch" {
+                let columns = self.read_snapshots.compose(&request)?;
+                return Ok(PreparedReply::Read {
+                    request: Box::new(request),
+                    columns,
+                });
+            }
             if request.op == "get_rma_release" {
                 self.read_snapshots.release(&request)?;
                 return Ok(protocol::reply(Response::default(), vec![]).into());
@@ -869,6 +876,67 @@ mod tests {
         let header = rmp_serde::to_vec_named(&begin).unwrap();
         assert!(service.prepare_frames(vec![header.into()]).is_err());
         assert_eq!(service.read_snapshots.count().unwrap(), 0);
+    }
+
+    #[test]
+    fn composed_snapshot_rejects_invalid_mappings_and_retains_original_values() {
+        let service = Service::default();
+        put(&service, 7);
+        let PreparedReply::Read {
+            request: begin,
+            columns,
+        } = service
+            .dispatch(request("get_rma_begin", &["x", "y", "x"]), vec![])
+            .unwrap()
+        else {
+            panic!("expected snapshot")
+        };
+        let mut session = crate::read_snapshot::Session::new(Arc::clone(&service.read_snapshots));
+        let reply = session.begin(begin, columns).unwrap();
+        let response: Response = rmp_serde::from_slice(&reply[0]).unwrap();
+        let mut read = request("get_rma_batch", &["x", "x", "y"]);
+        read.select_fields = Some(vec!["b".into(), "a".into()]);
+        read.read_sources = vec![crate::protocol::ReadSource {
+            token: response.data.as_str().unwrap().into(),
+            partition: "p".into(),
+            rows: vec![2, 0, 1],
+            positions: vec![0, 1, 2],
+        }];
+        put(&service, 9);
+        service
+            .dispatch(request("clear", &["x", "y"]), vec![])
+            .unwrap();
+        let retained = service.read_snapshots.compose(&read).unwrap();
+        assert_eq!(retained[0].field.name, "b");
+        for case in 0..9 {
+            let mut bad = read.clone();
+            match case {
+                0 => bad.read_sources[0].partition = "other".into(),
+                1 => bad.read_sources[0].rows[0] = 3,
+                2 => bad.read_sources[0].positions[0] = 3,
+                3 => bad.read_sources[0].positions[0] = 1,
+                4 => {
+                    bad.read_sources[0].positions.pop();
+                }
+                5 => bad.keys[0] = "wrong".into(),
+                6 => bad.select_fields = Some(vec!["a".into(), "a".into()]),
+                7 => bad.select_fields = Some(vec!["missing".into()]),
+                _ => bad.read_sources[0].token = "released".into(),
+            }
+            assert!(service.read_snapshots.compose(&bad).is_err(), "case {case}");
+        }
+        drop(session);
+        assert!(service.read_snapshots.compose(&read).is_err());
+        for column in retained {
+            assert_eq!(column.payload_bytes, 6);
+            assert!(
+                column
+                    .ranges
+                    .iter()
+                    .flat_map(|frame| frame.iter())
+                    .all(|&byte| byte == 7)
+            );
+        }
     }
 
     #[test]

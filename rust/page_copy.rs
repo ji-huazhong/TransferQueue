@@ -2,7 +2,7 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! A private receive allocation is prepared once and released before publication.
+//! An exclusive destination manages only its interior pages until publication.
 use std::mem::MaybeUninit;
 
 pub(crate) struct ColdOutput<'a> {
@@ -97,7 +97,7 @@ mod linux {
 
         pub(super) fn copy(&self, source: &[u8], target: &mut [MaybeUninit<u8>]) -> bool {
             let mut span = trace::Span::new("copy.page_fill", 0);
-            // SAFETY: ColdOutput exclusively borrows the complete allocation.
+            // SAFETY: ColdOutput exclusively borrows the destination range.
             // The source cannot alias it; only owned interior pages are managed.
             let status = unsafe {
                 tq_page_fill_copy(

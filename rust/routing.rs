@@ -889,6 +889,137 @@ impl Client {
         self.submit_read_notified(prepared, None)
     }
 
+    /// Group source snapshots by physical endpoint, then partition the final
+    /// row order using the existing Read credit. No payload is materialized.
+    pub(crate) fn prepare_merged_read(
+        &self,
+        parts: &[(&ReadLease, &[usize])],
+        fields: Vec<String>,
+        grant: crate::output::WriteGrant,
+    ) -> std::result::Result<PreparedRead, crate::output::ReadError> {
+        self.check_process()?;
+        grant.reclaim_with(&self.copies);
+        let count = parts.iter().map(|(_, rows)| rows.len()).sum();
+        let mut keys = vec![String::new(); count];
+        let mut sources = vec![vec![]; self.pools.len()];
+        for &(lease, order) in parts {
+            let request = &lease.request;
+            if request.keys.len() != order.len()
+                || lease.released.load(Ordering::Acquire)
+                || !std::ptr::eq(self, lease.client.as_ref())
+            {
+                return Err("invalid merged read source".to_string().into());
+            }
+            for (&position, key) in order.iter().zip(&request.keys) {
+                let slot = keys
+                    .get_mut(position)
+                    .ok_or("invalid merged read position".to_string())?;
+                if !slot.is_empty() {
+                    return Err("duplicate merged read position".to_string().into());
+                }
+                *slot = key.clone();
+            }
+            for (endpoint, rows) in self.read_groups(request) {
+                sources[endpoint].push(protocol::ReadSource {
+                    partition: request.partition.clone(),
+                    token: lease
+                        .tokens
+                        .get(&endpoint)
+                        .ok_or("missing endpoint snapshot".to_string())?
+                        .clone(),
+                    rows: (0..rows.len()).collect(),
+                    positions: rows.into_iter().map(|row| order[row]).collect(),
+                });
+            }
+        }
+        let mut groups = vec![];
+        let mut headers = vec![];
+        for (endpoint, sources) in sources.into_iter().enumerate() {
+            let mut rows: Vec<_> = sources
+                .iter()
+                .enumerate()
+                .flat_map(|(source, part)| {
+                    part.positions
+                        .iter()
+                        .copied()
+                        .enumerate()
+                        .map(move |(row, position)| (position, source, row))
+                })
+                .collect();
+            rows.sort_unstable_by_key(|&(position, _, _)| position);
+            if rows.is_empty() {
+                continue;
+            }
+            let positions: Vec<_> = rows.iter().map(|&(position, _, _)| position).collect();
+            let windows = if let Some(bytes) = self.read_bytes {
+                grant.row_windows(&positions, (bytes.get() / 2).max(1))?
+            } else {
+                vec![0..rows.len()]
+            };
+            for window in windows {
+                let selected = &rows[window.clone()];
+                let mut read_sources = vec![];
+                for (source, part) in sources.iter().enumerate() {
+                    let selected_rows: Vec<_> = selected
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, (_, index, _))| *index == source)
+                        .collect();
+                    if selected_rows.is_empty() {
+                        continue;
+                    }
+                    read_sources.push(protocol::ReadSource {
+                        partition: part.partition.clone(),
+                        token: part.token.clone(),
+                        rows: selected_rows.iter().map(|(_, (_, _, row))| *row).collect(),
+                        positions: selected_rows
+                            .iter()
+                            .map(|(position, _)| *position)
+                            .collect(),
+                    });
+                }
+                let mut context = crate::trace::namespaced_context();
+                context.0[4] = crate::trace::id();
+                context.0[5] = endpoint as u64;
+                let request = Request {
+                    version: protocol::VERSION,
+                    op: "get_rma_batch".into(),
+                    keys: selected
+                        .iter()
+                        .map(|&(position, _, _)| keys[position].clone())
+                        .collect(),
+                    select_fields: Some(fields.clone()),
+                    compact_fields: true,
+                    read_sources,
+                    trace: crate::trace::enabled().then_some(context),
+                    ..Default::default()
+                };
+                groups.push(positions[window].to_vec());
+                headers.push((
+                    endpoint,
+                    context,
+                    rmp_serde::to_vec_named(&request).map_err(|e| e.to_string())?,
+                ));
+            }
+        }
+        let grants = grant.split(&groups)?;
+        Ok(PreparedRead(
+            headers
+                .into_iter()
+                .zip(grants)
+                .map(
+                    |((endpoint, context, header), grant)| crate::transport::OutputRequest {
+                        endpoint,
+                        packet: vec![Frame::Owned(header)],
+                        grant,
+                        context,
+                        read_bytes: None,
+                    },
+                )
+                .collect(),
+        ))
+    }
+
     pub(crate) fn submit_read_notified(
         &self,
         prepared: PreparedRead,
@@ -1376,6 +1507,173 @@ fn merge_map(entries: &mut BTreeMap<String, Value>, value: &Value) -> Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn composed_reads_preserve_partitions_versions_ragged_rows_and_bounded_windows() {
+        for units in [1, 3, 8, 16] {
+            for peers in [1, 2] {
+                let mut client = Client::new(
+                    "ucx".into(),
+                    (0..peers)
+                        .map(|n| format!("ucx://127.0.0.1:{}", n + 1))
+                        .collect(),
+                    2,
+                    Duration::from_secs(1),
+                    2,
+                    2,
+                    0,
+                )
+                .unwrap();
+                client.read_bytes = std::num::NonZeroUsize::new(8);
+                let client = Arc::new(client);
+                let services: Vec<_> = (0..peers)
+                    .map(|_| crate::server::Service::default())
+                    .collect();
+                let mut sessions: Vec<_> = services
+                    .iter()
+                    .map(|service| {
+                        crate::read_snapshot::Session::new(Arc::clone(&service.read_snapshots))
+                    })
+                    .collect();
+                let mut leases = vec![];
+                let mut positions = vec![];
+                let mut keys = vec![String::new(); units * 3];
+                let mut sizes = vec![0; units * 3];
+                let mut expected = vec![vec![]; units * 3];
+                for unit in 0..units {
+                    let request = Request {
+                        version: protocol::VERSION,
+                        op: "get".into(),
+                        partition: format!("part-{unit}"),
+                        keys: vec!["x".into(), "y".into(), "x".into()],
+                        select_fields: Some(vec!["value".into()]),
+                        ..Default::default()
+                    };
+                    let order: Vec<_> = (0..3).map(|row| (2 - row) * units + unit).collect();
+                    for (row, &position) in order.iter().enumerate() {
+                        keys[position] = request.keys[row].clone();
+                        sizes[position] = if row == 1 { 0 } else { 2 };
+                        expected[position] = vec![unit as u8 + 1; sizes[position]];
+                    }
+                    let mut tokens = BTreeMap::new();
+                    for (endpoint, rows) in client.read_groups(&request) {
+                        let mut begin = request.clone();
+                        begin.keys = rows.iter().map(|&row| request.keys[row].clone()).collect();
+                        let lengths: Vec<_> = rows.iter().map(|&row| sizes[order[row]]).collect();
+                        let payload_bytes = lengths.iter().sum();
+                        let owner = Arc::new(vec![unit as u8 + 1; payload_bytes]);
+                        let column = crate::simple_storage::ColumnReadLease {
+                            field: Field {
+                                name: "value".into(),
+                                kind: "tensor".into(),
+                                dtype: "uint8".into(),
+                                shapes: lengths.iter().map(|&n| vec![n]).collect(),
+                                sizes: lengths.into(),
+                            },
+                            ranges: (0..payload_bytes)
+                                .map(|n| Frame::Shared {
+                                    owner: Arc::clone(&owner),
+                                    range: n..n + 1,
+                                })
+                                .collect(),
+                            payload_bytes,
+                        };
+                        let packet = sessions[endpoint]
+                            .begin(Box::new(begin), vec![column])
+                            .unwrap();
+                        let response: Response = rmp_serde::from_slice(&packet[0]).unwrap();
+                        tokens.insert(endpoint, response.data.as_str().unwrap().to_owned());
+                    }
+                    leases.push(ReadLease {
+                        client: Arc::clone(&client),
+                        request,
+                        tokens,
+                        released: AtomicBool::new(false),
+                    });
+                    positions.push(order);
+                }
+                let field = Field {
+                    name: "value".into(),
+                    kind: "tensor".into(),
+                    dtype: "uint8".into(),
+                    shapes: sizes.iter().map(|&n| vec![n]).collect(),
+                    sizes: sizes.into(),
+                };
+                let output = Arc::new(
+                    crate::output::BatchOutput::mapped(
+                        keys,
+                        vec![field],
+                        (0..units).map(|n| (n * 3, n * 3 + 3)).collect(),
+                        Some(positions.iter().flatten().copied().collect()),
+                    )
+                    .unwrap(),
+                );
+                let (grant, mapping) = output
+                    .begin_merged(
+                        &leases
+                            .iter()
+                            .map(|l| l.request.keys.as_slice())
+                            .collect::<Vec<_>>(),
+                    )
+                    .unwrap();
+                assert_eq!(mapping, positions);
+                let parts: Vec<_> = leases
+                    .iter()
+                    .zip(&positions)
+                    .map(|(l, p)| (l, p.as_slice()))
+                    .collect();
+                let prepared = client
+                    .prepare_merged_read(&parts, vec!["value".into()], grant)
+                    .unwrap();
+                let count = prepared.0.len();
+                for (index, request) in prepared.0.into_iter().enumerate() {
+                    let crate::server::PreparedReply::Read {
+                        request: header,
+                        columns,
+                    } = services[request.endpoint]
+                        .prepare_transport_frames(request.packet, true)
+                        .unwrap()
+                    else {
+                        panic!("expected composed views")
+                    };
+                    assert!(columns.iter().map(|c| c.payload_bytes).sum::<usize>() <= 4);
+                    let mut response = Response {
+                        keys: header.keys,
+                        ..Default::default()
+                    };
+                    let mut payload = vec![];
+                    for column in columns {
+                        let (field, data) = column.into_frame(None);
+                        response.fields.push(field);
+                        payload.push(data);
+                    }
+                    response.compact();
+                    request
+                        .grant
+                        .write_packet(protocol::reply(response, payload), client.copy_executor())
+                        .unwrap();
+                    if index + 1 < count {
+                        assert!(output.finish().is_err());
+                    }
+                }
+                let columns = output.finish().unwrap();
+                assert_eq!(
+                    columns[0].as_ref(),
+                    expected.into_iter().flatten().collect::<Vec<_>>()
+                );
+                for lease in &leases {
+                    lease.released.store(true, Ordering::Release);
+                }
+                drop(sessions);
+                assert!(
+                    services
+                        .iter()
+                        .all(|s| s.read_snapshots.count().unwrap() == 0)
+                );
+                client.close();
+            }
+        }
+    }
 
     #[test]
     fn retained_snapshots_recycle_after_completion_without_reclaiming_live_aliases() {

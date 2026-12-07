@@ -104,6 +104,16 @@ fn copy_cold_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
 }
 
 fn copy_cold_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)]) {
+    #[cfg(any(feature = "ucx", test))]
+    if let [(target, start, plan)] = ranges {
+        let source = plan.first_piece(*start, target.len());
+        if source.len() == target.len() && target.len() >= 64 * 1024 {
+            // Only interior pages of this exclusive contiguous destination are
+            // managed. Fragmented output retains the vectorized copy below.
+            page_copy::ColdOutput::new(target).copy(0, source);
+            return;
+        }
+    }
     let mut parts = Vec::new();
     let limit = copy_iov_limit();
     for (destination, start, plan) in ranges {

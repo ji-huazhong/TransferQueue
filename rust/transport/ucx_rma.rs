@@ -1175,7 +1175,7 @@ impl Connection {
                 session.begin(request, columns).map(PreparedReply::Packet)
             }
             Ok(PreparedReply::Read { request, columns })
-                if self.channel.1 && request.op == "get_rma" =>
+                if self.channel.1 && matches!(request.op.as_str(), "get_rma" | "get_rma_batch") =>
             {
                 let result = self.send_export(&request, &columns.iter().collect::<Vec<_>>());
                 request_metrics.finish(&result);
