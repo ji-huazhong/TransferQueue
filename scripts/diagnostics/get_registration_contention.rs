@@ -156,7 +156,7 @@ fn prepare_owner(
             }
             Input::Source { request, columns } => {
                 if active {
-                    let (lease, descriptor) = export(&channel, &request, &columns.iter().collect::<Vec<_>>())?;
+                    let (lease, descriptor) = export(&channel, &request, &columns.iter().collect::<Vec<_>>(), None)?;
                     source_shape = json!({"regions":descriptor.regions.len(),
                         "registered_bytes":descriptor.regions.iter().map(|r| r.length).sum::<usize>(),
                         "payload_bytes":columns.iter().map(|c| c.payload_bytes).sum::<usize>(),
