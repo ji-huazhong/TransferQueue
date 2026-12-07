@@ -156,6 +156,41 @@ fn task_width(total: usize, workers: usize, active: usize) -> usize {
     total.div_ceil(tasks).max(1)
 }
 
+fn page_table_span() -> Option<usize> {
+    #[cfg(target_os = "linux")]
+    {
+        static SPAN: OnceLock<Option<usize>> = OnceLock::new();
+        *SPAN.get_or_init(|| {
+            // This is a task boundary hint, independent of whether huge pages
+            // are enabled. The kernel reports the range covered below a PMD.
+            let size =
+                std::fs::read_to_string("/sys/kernel/mm/transparent_hugepage/hpage_pmd_size")
+                    .ok()?
+                    .trim()
+                    .parse::<usize>()
+                    .ok()?;
+            (size > 1 && size.is_power_of_two()).then_some(size)
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
+fn copy_fragment(address: usize, length: usize, budget: usize, alignment: Option<usize>) -> usize {
+    let count = length.min(budget);
+    let Some(alignment) = alignment.filter(|_| count < length) else {
+        return count;
+    };
+    let boundary = (address + count) & !(alignment - 1);
+    if boundary > address {
+        boundary - address
+    } else {
+        // Finish this page-table span even if an earlier short range consumed
+        // most of the task's scheduling quota. Payload admission is unchanged.
+        length.min(alignment - address % alignment)
+    }
+}
+
 /// A logical byte stream assembled from borrowed, already validated row slices.
 /// Tasks may cross row boundaries; no source borrow outlives the pool call.
 pub struct CopyPlan<'a> {
@@ -429,6 +464,12 @@ impl CopyExecutor {
         let width = task_width(total, self.limit(), active);
         #[cfg(test)]
         let (width, _probe_activity) = self.probe.plan(width, total, self.limit());
+        let alignment = destinations
+            .iter()
+            .any(|(_, _, plan)| plan.cold_output)
+            .then(page_table_span)
+            .flatten()
+            .filter(|&span| span <= width);
         let observing = copy_observation::enabled();
         let planning = observing.then(|| trace::Span::new("copy.plan", total as u64));
         let ranges = destinations.len();
@@ -442,13 +483,18 @@ impl CopyExecutor {
         for (destination, mut start, plan) in destinations {
             let mut destination = destination;
             while !destination.is_empty() {
-                let length = (width - used).min(destination.len());
+                let length = copy_fragment(
+                    destination.as_ptr() as usize,
+                    destination.len(),
+                    width - used,
+                    alignment.filter(|_| plan.cold_output),
+                );
                 let (part, rest) = destination.split_at_mut(length);
                 batch.push((part, start, plan));
                 start += length;
                 used += length;
                 destination = rest;
-                if used == width {
+                if used >= width || !destination.is_empty() {
                     tasks.push((std::mem::take(&mut batch), used));
                     used = 0;
                 }
@@ -466,6 +512,14 @@ impl CopyExecutor {
                 total as u64,
                 0,
                 [tasks.len() as u64, ranges as u64, pieces, width as u64],
+            );
+            trace::record(
+                "copy.plan_alignment",
+                trace::now(),
+                0,
+                0,
+                0,
+                [alignment.unwrap_or(0) as u64, 0, 0, 0],
             );
         }
         let sampled_task = self.sampling.task(tasks.len());
@@ -764,6 +818,38 @@ mod tests {
     }
 
     #[test]
+    fn cold_fragments_keep_boundaries_and_cover_unaligned_ranges() {
+        for alignment in [64, 4096, 2 * 1024 * 1024] {
+            for address in [0, 1, alignment - 1, alignment + 17] {
+                for length in [1, alignment - 1, alignment, 3 * alignment + 7] {
+                    for budget in [1, alignment / 2, alignment, alignment + 19] {
+                        let mut offset = 0;
+                        while offset < length {
+                            let count = copy_fragment(
+                                address + offset,
+                                length - offset,
+                                budget,
+                                Some(alignment),
+                            );
+                            assert!(count > 0 && count <= length - offset);
+                            assert!(count < budget + alignment);
+                            offset += count;
+                            if offset < length {
+                                assert_eq!((address + offset) % alignment, 0);
+                            }
+                        }
+                        assert_eq!(offset, length);
+                        assert_eq!(
+                            copy_fragment(address, length, budget, None),
+                            length.min(budget)
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn activity_is_released_during_unwind_without_reserving_workers() {
         let executor = CopyExecutor::new(2).unwrap();
         let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -818,8 +904,11 @@ mod tests {
 
     #[test]
     fn scatters_windows_across_unaligned_rows_inside_existing_pool() {
-        let source: Vec<u8> = (0..1009).map(|i| (i % 251) as u8).collect();
-        for workers in [1, 2, 3, 8] {
+        for (length, workers) in [1009, 16 * 1024 * 1024 + 1009]
+            .into_iter()
+            .flat_map(|length| [1, 2, 3, 8].map(|workers| (length, workers)))
+        {
+            let source: Vec<u8> = (0..length).map(|i| (i % 251) as u8).collect();
             let executor = CopyExecutor::new(workers).unwrap();
             let mut output = vec![MaybeUninit::new(0); source.len()];
             executor
@@ -838,8 +927,8 @@ mod tests {
                 .into_iter()
                 .map(|v| unsafe { v.assume_init() })
                 .collect();
-            assert_eq!(&actual[129..], &source[..880]);
-            assert_eq!(&actual[..129], &source[880..]);
+            assert_eq!(&actual[129..], &source[..length - 129]);
+            assert_eq!(&actual[..129], &source[length - 129..]);
             executor
                 .scatter(&[], vec![&mut []], None, "test.scatter")
                 .unwrap();
