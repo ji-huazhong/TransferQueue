@@ -30,6 +30,10 @@ PUT / GET / E2E 均值为 79.44 / 36.70 / 49.95 Gb/s，GET 回退，任务最终
 剩余成本之一。后续单次回收候选 `c51d863` 均值为 80.63 / 60.75 / 69.09 Gb/s；
 累计回收 CPU 降低，但完整 GET 没有改善，跨内核收益未证实，现恢复原并行回收。
 最新撤回候选及保留实现的数据分别标注，PUT、GET 各 200 Gb/s 的目标仍未达到。
+恢复后的 `76c2e3c` 已完成[Read 协议诊断复测](2026-12-07-read-registration-selection.md)，
+均值为 85.28 / 90.12 / 87.53 Gb/s。热轮 GET 为 104–106 Gb/s；实际内核构建不同，
+页回收未再采到此前写锁慢路径，不能将变化归为代码优化。UCX 查询确认多通道
+zero-copy Read，但内部描述截断，不能据显示设备数判断完整通道数或实际链路利用率。
 
 | 测量 | PUT Gb/s | GET Gb/s | E2E Gb/s | 完整数据 |
 | --- | ---: | ---: | ---: | --- |
@@ -41,7 +45,10 @@ PUT / GET / E2E 均值为 79.44 / 36.70 / 49.95 Gb/s，GET 回退，任务最终
 | 保留实现 `8fe3897`，按接收包复用页填充准备 | 78.78 | 82.46 | 80.54 | [逐轮](data/2026-12-07-normal-medium-packet-page-fill.json) |
 | `e3c3e1d`，完整列页填充，已撤回 | 77.69 | 74.03 | 75.77 | [逐轮](data/2026-12-07-normal-medium-column-page-fill.json) |
 | `9fe4672`，恢复向量 GET 并补齐 PUT 内核采样 | 81.42 | 87.78 | 84.40 | [逐轮](data/2026-12-07-normal-medium-page-fill-profiling.json) |
-| 最新 `8df594d`，增加私有目标范围观测，生产路径未改 | 81.09 | 77.82 | 79.39 | [逐轮](data/2026-12-07-normal-medium-copy-range-overlap.json) |
+| `8df594d`，增加私有目标范围观测，生产路径未改 | 81.09 | 77.82 | 79.39 | [逐轮](data/2026-12-07-normal-medium-copy-range-overlap.json) |
+| `b9ffc2f`，保留完整列页管理生命周期 | 87.05 | 65.29 | 74.29 | [逐轮](data/2026-12-07-normal-medium-column-lifecycle.json) |
+| `c51d863`，单次回收候选，已撤回 | 80.63 | 60.75 | 69.09 | [逐轮](data/2026-12-07-normal-medium-single-discard.json) |
+| 最新 `76c2e3c`，恢复并行回收并补充 Read 协议观测 | 85.28 | 90.12 | 87.53 | [逐轮](data/2026-12-07-normal-medium-read-protocol.json) |
 
 上述结果都未达到当前目标。均为普通 Medium、16 SU、双节点全远端；不同节点分配
 不是因果对照。[内核注册证据](2026-12-07-registration-kernel.md)保留直接注册

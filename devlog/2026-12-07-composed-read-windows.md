@@ -176,6 +176,7 @@ GET 的各阶段区间有重叠，以下并集不能相加：
 
 两份候选的完整 Python 回归均为 1055 passed、28 skipped、4 warnings。
 恢复回收路径后默认 Rust 173 passed、4 ignored，Clippy、compileall 和格式检查
-通过；恢复的是 `b9ffc2f` 已通过实际 Linux 门禁的回收代码。恢复后的提交尚无
-新的吞吐测量；保留实现的已测数据引用 `b9ffc2f`，不能用撤回候选的数据替代。
+通过；恢复的是 `b9ffc2f` 已通过实际 Linux 门禁的回收代码。恢复后的 `76c2e3c`
+已完成[追加 Read 协议观测的复测](2026-12-07-read-registration-selection.md)，
+其数据单独记录，不能用撤回候选的数据替代。
 PUT、GET 各 200 Gb/s 的目标仍未达到。

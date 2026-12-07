@@ -1,0 +1,382 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "source": "76c2e3cdc20368c356570beca27d504cbcd0e3f9",
+  "diagnostic": true,
+  "performance_target_met": false,
+  "run_completed_successfully": true,
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 1.5509032290428877,
+      "get_seconds": 1.4460144080221653,
+      "put_gbps": 41.53999310437856,
+      "get_gbps": 44.553158725519744,
+      "e2e_gbps": 42.993847173652945
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.6986035071313381,
+      "get_seconds": 0.605324374511838,
+      "put_gbps": 92.21898943013484,
+      "get_gbps": 106.42972950156674,
+      "e2e_gbps": 98.81606237120094
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.5915565676987171,
+      "get_seconds": 0.613215871155262,
+      "put_gbps": 108.90676049904283,
+      "get_gbps": 105.06008156414491,
+      "e2e_gbps": 106.94884338702636
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.6544919852167368,
+      "get_seconds": 0.6167869940400124,
+      "put_gbps": 98.43437489714354,
+      "get_gbps": 104.45179626440151,
+      "e2e_gbps": 101.35384992783514
+    }
+  ],
+  "average": {
+    "put_seconds": 0.8738888222724199,
+    "get_seconds": 0.8203354119323194,
+    "put_gbps": 85.27502948267494,
+    "get_gbps": 90.12369151390823,
+    "e2e_gbps": 87.52815071492884
+  },
+  "verification": {
+    "source": "76c2e3cdc20368c356570beca27d504cbcd0e3f9",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "ordinary_medium_rounds": 4
+  },
+  "scope": "Frozen lazy benchmark with first round, complete output destruction, existing native profiling and bounded UCX request queries included.",
+  "comparison_scope": "Separate allocation and different kernel build; no same-node causal speedup claim.",
+  "get_stages": [
+    {
+      "round": 1,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.759411224,
+          "cpu_seconds": 0.004142391,
+          "bytes": 0
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.248833344,
+          "cpu_seconds": 0.649946444,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.270057237,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 3127,
+          "union_seconds": 0.414044824,
+          "cpu_seconds": 3.003128559,
+          "bytes": 8053063680
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.135939345,
+          "cpu_seconds": 0.002940946,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.133182824,
+          "cpu_seconds": 0.000192474,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.000310688,
+          "cpu_seconds": 0.000156492,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.005358854,
+          "cpu_seconds": 0.001111606,
+          "bytes": 8053002240
+        }
+      }
+    },
+    {
+      "round": 2,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.002883074,
+          "cpu_seconds": 0.003563001,
+          "bytes": 0
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 0.000100174,
+          "cpu_seconds": 7.5667e-05,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.278236643,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2646,
+          "union_seconds": 0.41565371,
+          "cpu_seconds": 2.903966248,
+          "bytes": 8053063680
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.131050949,
+          "cpu_seconds": 0.002782654,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.128391378,
+          "cpu_seconds": 0.000140602,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.003633017,
+          "cpu_seconds": 0.000251526,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.004407902,
+          "cpu_seconds": 0.001325502,
+          "bytes": 8053002240
+        }
+      }
+    },
+    {
+      "round": 3,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.002936669,
+          "cpu_seconds": 0.003845285,
+          "bytes": 0
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 9.26e-05,
+          "cpu_seconds": 6.7409e-05,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.261044888,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2642,
+          "union_seconds": 0.399927597,
+          "cpu_seconds": 2.83079937,
+          "bytes": 8053063680
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.147977347,
+          "cpu_seconds": 0.00487569,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.14329952,
+          "cpu_seconds": 0.000234424,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.002570395,
+          "cpu_seconds": 0.000285917,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.001701576,
+          "cpu_seconds": 0.001095482,
+          "bytes": 8053002240
+        }
+      }
+    },
+    {
+      "round": 4,
+      "stages": {
+        "batch_read.layout": {
+          "count": 16,
+          "union_seconds": 0.002796379,
+          "cpu_seconds": 0.003611291,
+          "bytes": 0
+        },
+        "ucx.rma.output_map": {
+          "count": 16,
+          "union_seconds": 9.786e-05,
+          "cpu_seconds": 7.0312e-05,
+          "bytes": 268435456
+        },
+        "ucx.rma.read": {
+          "count": 480,
+          "union_seconds": 0.125531231,
+          "cpu_seconds": 0.0,
+          "bytes": 8053063680
+        },
+        "output.copy_worker": {
+          "count": 2448,
+          "union_seconds": 0.422406125,
+          "cpu_seconds": 2.910132163,
+          "bytes": 8053063680
+        },
+        "ffi.output_release": {
+          "count": 15,
+          "union_seconds": 0.137741614,
+          "cpu_seconds": 0.002998612,
+          "bytes": 8053063680
+        },
+        "output.discard_pages": {
+          "count": 15,
+          "union_seconds": 0.134865987,
+          "cpu_seconds": 0.000133274,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_prepare": {
+          "count": 15,
+          "union_seconds": 0.003285141,
+          "cpu_seconds": 0.000276106,
+          "bytes": 8053002240
+        },
+        "copy.page_fill_release": {
+          "count": 15,
+          "union_seconds": 0.003887169,
+          "cpu_seconds": 0.001132851,
+          "bytes": 8053002240
+        }
+      }
+    }
+  ],
+  "read_protocol_queries": {
+    "scope": "Bounded asynchronous Read request queries during the original E2E. UCX's internal config string is truncated; visible devices are a lower bound, not the lane count. Selection is not measured per-device traffic.",
+    "ranks": [
+      {
+        "rank": 0,
+        "samples": 256,
+        "request_lengths": {
+          "16777216": 256
+        },
+        "visible_device_counts": {
+          "4": 256
+        },
+        "visible_weight_percent": {
+          "52": 256
+        },
+        "zero_copy_samples": 256,
+        "explicit_memh_samples": 256,
+        "query_sum_seconds": 0.001430471,
+        "query_max_seconds": 3.0495e-05
+      }
+    ]
+  },
+  "discard_kernel": {
+    "initialization_status": {
+      "0": 48
+    },
+    "lost_samples": 0,
+    "scope": "Kernel CPU samples within synchronous GET MADV_DONTNEED worker spans. 5 ms CPU clock period; inclusive symbols overlap. This is not wall-time attribution or proof that every spinlock sample represents contention.",
+    "rounds": [
+      {
+        "round": 1,
+        "calls": 120,
+        "parent_union_seconds": 0.133182824,
+        "worker_cpu_seconds": 1.040484558,
+        "samples_inside_discard": 209,
+        "mmap_write_slowpath_samples": 0
+      },
+      {
+        "round": 2,
+        "calls": 120,
+        "parent_union_seconds": 0.128391378,
+        "worker_cpu_seconds": 0.988413503,
+        "samples_inside_discard": 200,
+        "mmap_write_slowpath_samples": 0
+      },
+      {
+        "round": 3,
+        "calls": 120,
+        "parent_union_seconds": 0.14329952,
+        "worker_cpu_seconds": 1.081332265,
+        "samples_inside_discard": 219,
+        "mmap_write_slowpath_samples": 0
+      },
+      {
+        "round": 4,
+        "calls": 120,
+        "parent_union_seconds": 0.134865987,
+        "worker_cpu_seconds": 0.991392954,
+        "samples_inside_discard": 200,
+        "mmap_write_slowpath_samples": 0
+      }
+    ]
+  }
+}
