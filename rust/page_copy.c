@@ -53,8 +53,8 @@ static int prepare_edge(int fd, uintptr_t address, size_t page,
     return 0;
 }
 
-ssize_t tq_page_fill_copy(int fd, const void *source, void *target, size_t length,
-                          size_t page, uintptr_t start, uintptr_t end) {
+static ssize_t fill(int fd, const void *source, void *target, size_t length,
+                    size_t page, uintptr_t start, uintptr_t end) {
     if (!length) return 0;
     size_t prefix = (-(uintptr_t)target) & (page - 1);
     if (prefix > length) prefix = length;
@@ -81,4 +81,22 @@ ssize_t tq_page_fill_copy(int fd, const void *source, void *target, size_t lengt
         memcpy((char *)target + offset, (const char *)source + offset, length - offset);
     }
     return (ssize_t)full;
+}
+
+// Optional diagnostic hooks cover fills that bypass process_vm_writev. Both
+// hooks must exist; profiling must preserve every return value and errno.
+extern void tq_registration_profile_begin(void) __attribute__((weak));
+extern void tq_registration_profile_end(void) __attribute__((weak));
+
+ssize_t tq_page_fill_copy(int fd, const void *source, void *target, size_t length,
+                          size_t page, uintptr_t start, uintptr_t end) {
+    int profiling = tq_registration_profile_begin && tq_registration_profile_end;
+    int saved_errno = errno;
+    if (profiling) tq_registration_profile_begin();
+    errno = saved_errno;
+    ssize_t result = fill(fd, source, target, length, page, start, end);
+    saved_errno = errno;
+    if (profiling) tq_registration_profile_end();
+    errno = saved_errno;
+    return result;
 }
