@@ -1,0 +1,844 @@
+{
+  "date": "2026-12-07",
+  "environment": "A",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "kind": "normal",
+  "size": "medium",
+  "payload_bytes": 8053063680,
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "decimal Gb/s",
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "lazy",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "source": "779c4c9d036bf7528fe3a215413b904176fb4f3f",
+  "diagnostic": true,
+  "performance_target_met": false,
+  "run_completed_successfully": true,
+  "verification": {
+    "source": "779c4c9d036bf7528fe3a215413b904176fb4f3f",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "ordinary_medium_rounds": 4
+  },
+  "scope": "Frozen lazy benchmark, first round and complete output destruction, existing profiling and bounded UCX request queries included.",
+  "comparison_scope": "Different physical node allocation. Same recorded kernel build, base pages, page policy, affinity and resource limits. No same-node causal speedup claim.",
+  "rounds": [
+    {
+      "round": 1,
+      "put_seconds": 1.4761009740177542,
+      "get_seconds": 1.298625175957568,
+      "put_gbps": 43.64505584238245,
+      "get_gbps": 49.60978012188564,
+      "e2e_gbps": 46.436661463382954
+    },
+    {
+      "round": 2,
+      "put_seconds": 0.7156028050230816,
+      "get_seconds": 0.5390842970227823,
+      "put_gbps": 90.02830758596873,
+      "get_gbps": 119.50730116940757,
+      "e2e_gbps": 102.69414475521567
+    },
+    {
+      "round": 3,
+      "put_seconds": 0.6092917319620028,
+      "get_seconds": 0.6004985299659893,
+      "put_gbps": 105.73672029414261,
+      "get_gbps": 107.28504105355401,
+      "e2e_gbps": 106.50525379056921
+    },
+    {
+      "round": 4,
+      "put_seconds": 0.6126420210348442,
+      "get_seconds": 0.5315912779187784,
+      "put_gbps": 105.15848934289122,
+      "get_gbps": 121.19181054329374,
+      "e2e_gbps": 112.60729695406499
+    }
+  ],
+  "average": {
+    "put_seconds": 0.8534093830094207,
+    "get_seconds": 0.7424498202162795,
+    "put_gbps": 86.14214326634625,
+    "get_gbps": 99.39848322203524,
+    "e2e_gbps": 92.0608392408082
+  },
+  "get_stages": [
+    {
+      "round": 1,
+      "stages": {
+        "batch_read.layout": {
+          "calls": 16,
+          "union_seconds": 0.689174218,
+          "sum_seconds": 5.502252984,
+          "cpu_seconds": 0.004350596
+        },
+        "ucx.rma.output_map": {
+          "calls": 16,
+          "union_seconds": 0.146291243,
+          "sum_seconds": 0.246143123,
+          "cpu_seconds": 0.21109968
+        },
+        "ucx.rma.read": {
+          "calls": 480,
+          "union_seconds": 0.190100276,
+          "sum_seconds": 0.54455347,
+          "cpu_seconds": 0.0
+        },
+        "output.copy_worker": {
+          "calls": 3447,
+          "union_seconds": 0.349404861,
+          "sum_seconds": 2.626851963,
+          "cpu_seconds": 2.569905353
+        },
+        "ffi.output_release": {
+          "calls": 15,
+          "union_seconds": 0.125562607,
+          "sum_seconds": 0.125562607,
+          "cpu_seconds": 0.002960531
+        },
+        "output.discard_pages": {
+          "calls": 15,
+          "union_seconds": 0.122742137,
+          "sum_seconds": 0.122742137,
+          "cpu_seconds": 0.000151031
+        }
+      }
+    },
+    {
+      "round": 2,
+      "stages": {
+        "batch_read.layout": {
+          "calls": 16,
+          "union_seconds": 0.003151393,
+          "sum_seconds": 0.018008327,
+          "cpu_seconds": 0.003708389
+        },
+        "ucx.rma.output_map": {
+          "calls": 16,
+          "union_seconds": 0.000103783,
+          "sum_seconds": 0.000103783,
+          "cpu_seconds": 8.1693e-05
+        },
+        "ucx.rma.read": {
+          "calls": 480,
+          "union_seconds": 0.12821725,
+          "sum_seconds": 0.392745959,
+          "cpu_seconds": 0.0
+        },
+        "output.copy_worker": {
+          "calls": 3216,
+          "union_seconds": 0.35309919,
+          "sum_seconds": 2.630295818,
+          "cpu_seconds": 2.552299146
+        },
+        "ffi.output_release": {
+          "calls": 15,
+          "union_seconds": 0.124952847,
+          "sum_seconds": 0.124952847,
+          "cpu_seconds": 0.003160904
+        },
+        "output.discard_pages": {
+          "calls": 15,
+          "union_seconds": 0.121944665,
+          "sum_seconds": 0.121944665,
+          "cpu_seconds": 0.000168692
+        }
+      }
+    },
+    {
+      "round": 3,
+      "stages": {
+        "batch_read.layout": {
+          "calls": 16,
+          "union_seconds": 0.003109553,
+          "sum_seconds": 0.019178187,
+          "cpu_seconds": 0.003639588
+        },
+        "ucx.rma.output_map": {
+          "calls": 16,
+          "union_seconds": 8.7436e-05,
+          "sum_seconds": 8.7436e-05,
+          "cpu_seconds": 6.4219e-05
+        },
+        "ucx.rma.read": {
+          "calls": 480,
+          "union_seconds": 0.178417908,
+          "sum_seconds": 0.591682178,
+          "cpu_seconds": 0.0
+        },
+        "output.copy_worker": {
+          "calls": 3359,
+          "union_seconds": 0.3420545,
+          "sum_seconds": 2.576605651,
+          "cpu_seconds": 2.545647767
+        },
+        "ffi.output_release": {
+          "calls": 15,
+          "union_seconds": 0.122840874,
+          "sum_seconds": 0.122840874,
+          "cpu_seconds": 0.002919051
+        },
+        "output.discard_pages": {
+          "calls": 15,
+          "union_seconds": 0.120059789,
+          "sum_seconds": 0.120059789,
+          "cpu_seconds": 0.00015563
+        }
+      }
+    },
+    {
+      "round": 4,
+      "stages": {
+        "batch_read.layout": {
+          "calls": 16,
+          "union_seconds": 0.003563694,
+          "sum_seconds": 0.020045779,
+          "cpu_seconds": 0.003655079
+        },
+        "ucx.rma.output_map": {
+          "calls": 16,
+          "union_seconds": 0.00010607,
+          "sum_seconds": 0.00010607,
+          "cpu_seconds": 7.4961e-05
+        },
+        "ucx.rma.read": {
+          "calls": 480,
+          "union_seconds": 0.127009024,
+          "sum_seconds": 0.275916005,
+          "cpu_seconds": 0.0
+        },
+        "output.copy_worker": {
+          "calls": 3091,
+          "union_seconds": 0.354174897,
+          "sum_seconds": 2.607714796,
+          "cpu_seconds": 2.55995968
+        },
+        "ffi.output_release": {
+          "calls": 15,
+          "union_seconds": 0.124877732,
+          "sum_seconds": 0.124877732,
+          "cpu_seconds": 0.002788278
+        },
+        "output.discard_pages": {
+          "calls": 15,
+          "union_seconds": 0.122208292,
+          "sum_seconds": 0.122208292,
+          "cpu_seconds": 0.000148009
+        }
+      }
+    }
+  ],
+  "copy_plan_observation": {
+    "detailed_events_enabled": false,
+    "alignment_span_verified_from_event": false,
+    "note": "copy.plan_shape and copy.plan_alignment require the unchanged, disabled detailed copy observer. Worker span size distributions changed, but they are not direct alignment-span measurements.",
+    "worker_spans_per_round": [
+      3447,
+      3216,
+      3359,
+      3091
+    ]
+  },
+  "copy_kernel_samples": {
+    "role": "client",
+    "selected_stage": "output.copy_worker",
+    "symbol_addresses_available": true,
+    "files": 48,
+    "initialization_status": {
+      "0": 48
+    },
+    "lost_samples": 0,
+    "rounds": [
+      {
+        "round": 1,
+        "operation": "get",
+        "samples_inside_copy": 506,
+        "samples_with_copy_syscall": 0,
+        "samples_with_page_fill_syscall": 502,
+        "leaf_symbols": {
+          "copy_user_enhanced_fast_string": 159,
+          "_raw_spin_lock": 130,
+          "mcopy_atomic_pte": 45,
+          "_raw_spin_unlock_irqrestore": 35,
+          "rmqueue_pcplist": 34,
+          "mem_cgroup_charge": 20,
+          "page_counter_try_charge": 11,
+          "mm_alloc_pmd": 7,
+          "__mod_memcg_lruvec_state": 6,
+          "rmqueue": 6,
+          "try_charge": 6,
+          "_copy_from_user": 5,
+          "get_mem_cgroup_from_mm": 5,
+          "rcu_read_unlock_strict": 5,
+          "__alloc_pages_nodemask": 4,
+          "tr_add_hugepage": 4,
+          "alloc_pages_vma": 3,
+          "update_blocked_averages": 2,
+          "__page_set_anon_rmap": 2,
+          "release_pages": 2,
+          "lru_cache_add": 2,
+          "get_page_from_freelist": 2,
+          "free_unref_page_list": 1,
+          "do_user_addr_fault": 1,
+          "lru_cache_add_inactive_or_unevictable": 1
+        },
+        "spinlock_callers": {
+          "mcopy_atomic_pte -> mcopy_atomic -> userfaultfd_copy -> userfaultfd_ioctl": 129,
+          "__pte_alloc -> mcopy_atomic -> userfaultfd_copy -> userfaultfd_ioctl": 1
+        },
+        "spinlock_instruction_offsets": {
+          "16": 130
+        },
+        "lock_slowpath_symbols": {},
+        "inclusive_symbols": {
+          "do_syscall_64": 504,
+          "entry_SYSCALL_64_after_hwframe": 504,
+          "__x64_sys_ioctl": 504,
+          "userfaultfd_ioctl": 502,
+          "mcopy_atomic": 501,
+          "userfaultfd_copy": 501,
+          "mcopy_atomic_pte": 492,
+          "_copy_from_user": 165,
+          "copy_user_enhanced_fast_string": 159,
+          "_raw_spin_lock": 130,
+          "mem_cgroup_charge": 52,
+          "alloc_pages_vma": 50,
+          "__alloc_pages_nodemask": 47,
+          "get_page_from_freelist": 42,
+          "rmqueue": 40,
+          "lru_cache_add": 40,
+          "__pagevec_lru_add": 38,
+          "_raw_spin_unlock_irqrestore": 35,
+          "rmqueue_pcplist": 34,
+          "try_charge": 17,
+          "page_counter_try_charge": 11,
+          "page_add_new_anon_rmap": 8,
+          "mm_alloc_pmd": 7,
+          "get_mem_cgroup_from_mm": 6,
+          "__mod_memcg_lruvec_state": 6,
+          "rcu_read_unlock_strict": 5,
+          "tr_add_hugepage": 4,
+          "release_pages": 3,
+          "irq_exit_rcu": 2,
+          "asm_sysvec_apic_timer_interrupt": 2,
+          "do_softirq_own_stack": 2,
+          "run_rebalance_domains": 2,
+          "__softirqentry_text_start": 2,
+          "sysvec_apic_timer_interrupt": 2,
+          "update_blocked_averages": 2
+        }
+      },
+      {
+        "round": 2,
+        "operation": "get",
+        "samples_inside_copy": 509,
+        "samples_with_copy_syscall": 0,
+        "samples_with_page_fill_syscall": 507,
+        "leaf_symbols": {
+          "copy_user_enhanced_fast_string": 149,
+          "_raw_spin_lock": 127,
+          "mcopy_atomic_pte": 52,
+          "_raw_spin_unlock_irqrestore": 51,
+          "rmqueue_pcplist": 38,
+          "mem_cgroup_charge": 18,
+          "try_charge": 9,
+          "page_counter_try_charge": 9,
+          "_copy_from_user": 7,
+          "mm_alloc_pmd": 6,
+          "get_page_from_freelist": 6,
+          "rmqueue": 5,
+          "lru_cache_add": 3,
+          "release_pages": 3,
+          "get_mem_cgroup_from_mm": 3,
+          "__mod_memcg_lruvec_state": 3,
+          "__page_set_anon_rmap": 2,
+          "alloc_pages_vma": 2,
+          "mcopy_atomic": 2,
+          "__alloc_pages_nodemask": 2,
+          "tr_add_hugepage": 2,
+          "__mod_node_page_state": 1,
+          "down_read_trylock": 1,
+          "mmput": 1,
+          "__mod_lruvec_page_state": 1
+        },
+        "spinlock_callers": {
+          "mcopy_atomic_pte -> mcopy_atomic -> userfaultfd_copy -> userfaultfd_ioctl": 127
+        },
+        "spinlock_instruction_offsets": {
+          "16": 127
+        },
+        "lock_slowpath_symbols": {},
+        "inclusive_symbols": {
+          "userfaultfd_ioctl": 507,
+          "do_syscall_64": 507,
+          "entry_SYSCALL_64_after_hwframe": 507,
+          "__x64_sys_ioctl": 507,
+          "userfaultfd_copy": 507,
+          "mcopy_atomic": 506,
+          "mcopy_atomic_pte": 497,
+          "_copy_from_user": 156,
+          "copy_user_enhanced_fast_string": 149,
+          "_raw_spin_lock": 127,
+          "lru_cache_add": 57,
+          "__pagevec_lru_add": 54,
+          "alloc_pages_vma": 53,
+          "__alloc_pages_nodemask": 52,
+          "_raw_spin_unlock_irqrestore": 51,
+          "get_page_from_freelist": 50,
+          "rmqueue": 43,
+          "mem_cgroup_charge": 42,
+          "rmqueue_pcplist": 38,
+          "try_charge": 18,
+          "page_counter_try_charge": 9,
+          "page_add_new_anon_rmap": 8,
+          "mm_alloc_pmd": 6,
+          "__mod_memcg_lruvec_state": 4,
+          "get_mem_cgroup_from_mm": 4,
+          "release_pages": 3,
+          "__page_set_anon_rmap": 2,
+          "__mod_lruvec_state": 2,
+          "do_user_addr_fault": 2,
+          "exc_page_fault": 2,
+          "asm_exc_page_fault": 2,
+          "tr_add_hugepage": 2,
+          "__mod_node_page_state": 1,
+          "down_read_trylock": 1,
+          "mmput": 1
+        }
+      },
+      {
+        "round": 3,
+        "operation": "get",
+        "samples_inside_copy": 504,
+        "samples_with_copy_syscall": 0,
+        "samples_with_page_fill_syscall": 501,
+        "leaf_symbols": {
+          "copy_user_enhanced_fast_string": 140,
+          "_raw_spin_lock": 120,
+          "mcopy_atomic_pte": 52,
+          "_raw_spin_unlock_irqrestore": 41,
+          "rmqueue_pcplist": 40,
+          "mem_cgroup_charge": 25,
+          "mm_alloc_pmd": 15,
+          "try_charge": 14,
+          "page_counter_try_charge": 8,
+          "get_mem_cgroup_from_mm": 8,
+          "__mod_memcg_lruvec_state": 6,
+          "rmqueue": 4,
+          "__mod_memcg_state.part.0": 4,
+          "_copy_from_user": 4,
+          "rcu_read_unlock_strict": 3,
+          "get_page_from_freelist": 2,
+          "release_pages": 2,
+          "lru_cache_add": 2,
+          "mcopy_atomic": 1,
+          "__page_set_anon_rmap": 1,
+          "page_add_new_anon_rmap": 1,
+          "__alloc_pages_nodemask": 1,
+          "__next_zones_zonelist": 1,
+          "_cond_resched": 1,
+          "propagate_protected_usage": 1
+        },
+        "spinlock_callers": {
+          "mcopy_atomic_pte -> mcopy_atomic -> userfaultfd_copy -> userfaultfd_ioctl": 120
+        },
+        "spinlock_instruction_offsets": {
+          "16": 120
+        },
+        "lock_slowpath_symbols": {},
+        "inclusive_symbols": {
+          "do_syscall_64": 503,
+          "entry_SYSCALL_64_after_hwframe": 503,
+          "__x64_sys_ioctl": 503,
+          "userfaultfd_ioctl": 501,
+          "userfaultfd_copy": 501,
+          "mcopy_atomic": 501,
+          "mcopy_atomic_pte": 484,
+          "_copy_from_user": 144,
+          "copy_user_enhanced_fast_string": 140,
+          "_raw_spin_lock": 121,
+          "mem_cgroup_charge": 60,
+          "alloc_pages_vma": 48,
+          "__alloc_pages_nodemask": 48,
+          "lru_cache_add": 46,
+          "get_page_from_freelist": 46,
+          "__pagevec_lru_add": 44,
+          "rmqueue": 44,
+          "_raw_spin_unlock_irqrestore": 41,
+          "rmqueue_pcplist": 40,
+          "try_charge": 24,
+          "mm_alloc_pmd": 15,
+          "page_add_new_anon_rmap": 12,
+          "__mod_memcg_lruvec_state": 10,
+          "page_counter_try_charge": 9,
+          "get_mem_cgroup_from_mm": 8,
+          "__mod_memcg_state.part.0": 4,
+          "rcu_read_unlock_strict": 3,
+          "release_pages": 3,
+          "__fget_light": 2,
+          "__page_set_anon_rmap": 1,
+          "__next_zones_zonelist": 1,
+          "_cond_resched": 1,
+          "propagate_protected_usage": 1,
+          "rebalance_domains": 1,
+          "irq_exit_rcu": 1
+        }
+      },
+      {
+        "round": 4,
+        "operation": "get",
+        "samples_inside_copy": 510,
+        "samples_with_copy_syscall": 0,
+        "samples_with_page_fill_syscall": 509,
+        "leaf_symbols": {
+          "_raw_spin_lock": 141,
+          "copy_user_enhanced_fast_string": 138,
+          "mcopy_atomic_pte": 59,
+          "_raw_spin_unlock_irqrestore": 41,
+          "rmqueue_pcplist": 29,
+          "mem_cgroup_charge": 22,
+          "mm_alloc_pmd": 12,
+          "__mod_memcg_lruvec_state": 7,
+          "get_mem_cgroup_from_mm": 6,
+          "page_counter_try_charge": 6,
+          "try_charge": 6,
+          "get_page_from_freelist": 5,
+          "rcu_read_unlock_strict": 5,
+          "rmqueue": 4,
+          "__alloc_pages_nodemask": 4,
+          "__mod_memcg_state.part.0": 4,
+          "tr_add_hugepage": 3,
+          "_copy_from_user": 3,
+          "alloc_pages_vma": 2,
+          "release_pages": 2,
+          "lru_cache_add": 2,
+          "__mod_node_page_state": 2,
+          "mmput": 1,
+          "__next_zones_zonelist": 1,
+          "policy_node": 1
+        },
+        "spinlock_callers": {
+          "mcopy_atomic_pte -> mcopy_atomic -> userfaultfd_copy -> userfaultfd_ioctl": 140,
+          "__pte_alloc -> mcopy_atomic -> userfaultfd_copy -> userfaultfd_ioctl": 1
+        },
+        "spinlock_instruction_offsets": {
+          "16": 141
+        },
+        "lock_slowpath_symbols": {},
+        "inclusive_symbols": {
+          "userfaultfd_ioctl": 509,
+          "do_syscall_64": 509,
+          "entry_SYSCALL_64_after_hwframe": 509,
+          "__x64_sys_ioctl": 509,
+          "userfaultfd_copy": 509,
+          "mcopy_atomic": 508,
+          "mcopy_atomic_pte": 494,
+          "_copy_from_user": 141,
+          "_raw_spin_lock": 141,
+          "copy_user_enhanced_fast_string": 138,
+          "mem_cgroup_charge": 48,
+          "alloc_pages_vma": 46,
+          "lru_cache_add": 45,
+          "__alloc_pages_nodemask": 43,
+          "__pagevec_lru_add": 43,
+          "_raw_spin_unlock_irqrestore": 41,
+          "get_page_from_freelist": 38,
+          "rmqueue": 33,
+          "rmqueue_pcplist": 29,
+          "page_add_new_anon_rmap": 14,
+          "mm_alloc_pmd": 12,
+          "try_charge": 12,
+          "__mod_memcg_lruvec_state": 11,
+          "get_mem_cgroup_from_mm": 7,
+          "page_counter_try_charge": 6,
+          "rcu_read_unlock_strict": 5,
+          "__mod_memcg_state.part.0": 4,
+          "tr_add_hugepage": 3,
+          "release_pages": 2,
+          "__mod_lruvec_state": 2,
+          "__mod_node_page_state": 2,
+          "mmput": 1,
+          "__next_zones_zonelist": 1,
+          "policy_node": 1,
+          "__page_set_anon_rmap": 1
+        }
+      }
+    ]
+  },
+  "discard_kernel_samples": {
+    "source": "779c4c9d036bf7528fe3a215413b904176fb4f3f",
+    "scope": "Kernel CPU samples within synchronous GET MADV_DONTNEED worker spans. 5 ms CPU clock period; inclusive symbols overlap. This is not wall-time attribution or proof that every spinlock sample represents contention.",
+    "initialization_status": {
+      "0": 48
+    },
+    "lost_samples": 0,
+    "rounds": [
+      {
+        "round": 1,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.122742137,
+        "worker_union_seconds": 0.122179592,
+        "worker_sum_seconds": 0.964739048,
+        "worker_cpu_seconds": 0.960859221,
+        "samples_inside_discard": 193,
+        "leaf_symbols": {
+          "free_unref_page_list": 127,
+          "_raw_spin_unlock_irqrestore": 29,
+          "zap_pte_range": 13,
+          "page_remove_rmap": 8,
+          "__mod_memcg_state.part.0": 5,
+          "__mod_memcg_lruvec_state": 4,
+          "__x2apic_send_IPI_mask": 1,
+          "free_pcp_prepare": 1,
+          "uncharge_batch": 1,
+          "free_pages_and_swap_cache": 1,
+          "uncharge_page.part.0": 1,
+          "smp_call_function_many_cond": 1,
+          "__mod_lruvec_state": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 193,
+          "do_madvise.part.0": 193,
+          "entry_SYSCALL_64_after_hwframe": 193,
+          "__x64_sys_madvise": 193,
+          "do_syscall_64": 193,
+          "release_pages": 159,
+          "free_unref_page_list": 128,
+          "zap_pte_range": 125,
+          "unmap_page_range": 125,
+          "zap_pmd_range.isra.0": 125,
+          "tlb_flush_mmu": 94,
+          "tlb_finish_mmu": 68,
+          "_raw_spin_unlock_irqrestore": 29,
+          "page_remove_rmap": 18,
+          "__mod_memcg_lruvec_state": 9,
+          "__mod_memcg_state.part.0": 5,
+          "smp_call_function_many_cond": 2,
+          "flush_tlb_mm_range": 2,
+          "mem_cgroup_uncharge_list": 2,
+          "__x2apic_send_IPI_mask": 1,
+          "free_pcp_prepare": 1,
+          "uncharge_batch": 1,
+          "free_pages_and_swap_cache": 1,
+          "uncharge_page.part.0": 1,
+          "__mod_lruvec_state": 1
+        },
+        "spinlock_callers": {}
+      },
+      {
+        "round": 2,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.121944665,
+        "worker_union_seconds": 0.121377085,
+        "worker_sum_seconds": 0.957866109,
+        "worker_cpu_seconds": 0.952933235,
+        "samples_inside_discard": 193,
+        "leaf_symbols": {
+          "free_unref_page_list": 111,
+          "_raw_spin_unlock_irqrestore": 38,
+          "zap_pte_range": 16,
+          "page_remove_rmap": 8,
+          "__mod_memcg_lruvec_state": 4,
+          "free_pages_and_swap_cache": 4,
+          "mem_cgroup_uncharge_list": 2,
+          "__mod_memcg_state.part.0": 1,
+          "lock_page_memcg": 1,
+          "tr_del_hugepage": 1,
+          "dequeue_skb": 1,
+          "free_unref_page": 1,
+          "__mod_node_page_state": 1,
+          "page_counter_uncharge": 1,
+          "__tlb_remove_page_size": 1,
+          "vm_normal_page": 1,
+          "free_pcp_prepare": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 193,
+          "do_madvise.part.0": 193,
+          "entry_SYSCALL_64_after_hwframe": 193,
+          "__x64_sys_madvise": 193,
+          "do_syscall_64": 193,
+          "release_pages": 155,
+          "zap_pte_range": 127,
+          "unmap_page_range": 127,
+          "zap_pmd_range.isra.0": 127,
+          "free_unref_page_list": 112,
+          "tlb_flush_mmu": 94,
+          "tlb_finish_mmu": 66,
+          "_raw_spin_unlock_irqrestore": 39,
+          "page_remove_rmap": 15,
+          "__mod_memcg_lruvec_state": 5,
+          "mem_cgroup_uncharge_list": 4,
+          "free_pages_and_swap_cache": 4,
+          "__mod_memcg_state.part.0": 1,
+          "lock_page_memcg": 1,
+          "uncharge_page.part.0": 1,
+          "tr_del_hugepage": 1,
+          "sysvec_apic_timer_interrupt": 1,
+          "net_tx_action": 1,
+          "__softirqentry_text_start": 1,
+          "irq_exit_rcu": 1,
+          "dequeue_skb": 1,
+          "do_softirq_own_stack": 1,
+          "__qdisc_run": 1,
+          "asm_call_sysvec_on_stack": 1,
+          "asm_sysvec_apic_timer_interrupt": 1,
+          "free_unref_page": 1,
+          "__mod_lruvec_state": 1,
+          "__mod_node_page_state": 1,
+          "page_counter_uncharge": 1,
+          "uncharge_batch": 1
+        },
+        "spinlock_callers": {}
+      },
+      {
+        "round": 3,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.120059789,
+        "worker_union_seconds": 0.119459718,
+        "worker_sum_seconds": 0.942730309,
+        "worker_cpu_seconds": 0.93890351,
+        "samples_inside_discard": 190,
+        "leaf_symbols": {
+          "free_unref_page_list": 108,
+          "_raw_spin_unlock_irqrestore": 47,
+          "zap_pte_range": 19,
+          "page_remove_rmap": 10,
+          "__mod_memcg_lruvec_state": 2,
+          "free_pcp_prepare": 1,
+          "release_pages": 1,
+          "__mod_memcg_state.part.0": 1,
+          "__mod_node_page_state": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 190,
+          "do_madvise.part.0": 190,
+          "entry_SYSCALL_64_after_hwframe": 190,
+          "__x64_sys_madvise": 190,
+          "do_syscall_64": 190,
+          "release_pages": 157,
+          "zap_pte_range": 128,
+          "unmap_page_range": 128,
+          "zap_pmd_range.isra.0": 128,
+          "free_unref_page_list": 109,
+          "tlb_flush_mmu": 95,
+          "tlb_finish_mmu": 62,
+          "_raw_spin_unlock_irqrestore": 47,
+          "page_remove_rmap": 14,
+          "__mod_memcg_lruvec_state": 3,
+          "free_pcp_prepare": 1,
+          "__mod_memcg_state.part.0": 1,
+          "__mod_lruvec_state": 1,
+          "__mod_node_page_state": 1
+        },
+        "spinlock_callers": {}
+      },
+      {
+        "round": 4,
+        "calls": 120,
+        "bytes": 8053002240,
+        "parent_union_seconds": 0.122208292,
+        "worker_union_seconds": 0.121607099,
+        "worker_sum_seconds": 0.958566123,
+        "worker_cpu_seconds": 0.954369587,
+        "samples_inside_discard": 191,
+        "leaf_symbols": {
+          "free_unref_page_list": 113,
+          "_raw_spin_unlock_irqrestore": 45,
+          "zap_pte_range": 10,
+          "page_remove_rmap": 9,
+          "__mod_memcg_state.part.0": 3,
+          "__mod_node_page_state": 2,
+          "__mod_memcg_lruvec_state": 2,
+          "free_pages_and_swap_cache": 2,
+          "vm_normal_page": 1,
+          "free_pcp_prepare": 1,
+          "_raw_spin_lock": 1,
+          "uncharge_page.part.0": 1,
+          "mem_cgroup_uncharge_list": 1
+        },
+        "inclusive_symbols": {
+          "zap_page_range": 191,
+          "do_madvise.part.0": 191,
+          "entry_SYSCALL_64_after_hwframe": 191,
+          "__x64_sys_madvise": 191,
+          "do_syscall_64": 191,
+          "release_pages": 161,
+          "zap_pte_range": 126,
+          "unmap_page_range": 126,
+          "zap_pmd_range.isra.0": 126,
+          "free_unref_page_list": 114,
+          "tlb_flush_mmu": 98,
+          "tlb_finish_mmu": 65,
+          "_raw_spin_unlock_irqrestore": 45,
+          "page_remove_rmap": 16,
+          "__mod_memcg_lruvec_state": 5,
+          "__mod_memcg_state.part.0": 3,
+          "__mod_lruvec_state": 2,
+          "__mod_node_page_state": 2,
+          "free_pages_and_swap_cache": 2,
+          "mem_cgroup_uncharge_list": 2,
+          "vm_normal_page": 1,
+          "free_pcp_prepare": 1,
+          "_raw_spin_lock": 1,
+          "uncharge_page.part.0": 1
+        },
+        "spinlock_callers": {
+          "zap_pte_range -> zap_pmd_range.isra.0 -> unmap_page_range -> zap_page_range -> do_madvise.part.0": 1
+        }
+      }
+    ]
+  },
+  "validation": {
+    "default_rust_passed": 174,
+    "default_rust_ignored": 4,
+    "python_passed": 1055,
+    "python_skipped": 28,
+    "compileall_passed": true,
+    "clippy_passed_with_existing_exemption": true,
+    "linux_ucx_gates_on_both_nodes": true
+  }
+}
