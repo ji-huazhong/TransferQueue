@@ -310,17 +310,14 @@ impl CopyExecutor {
     }
 
     /// Reclaim owned interior pages before the allocator releases the address.
-    /// The existing pool joins every discard here; no work or memory is deferred.
+    /// One hint avoids competing MADV calls on the process's mapping locks.
     pub(crate) fn discard_pages(&self, bytes: &mut [MaybeUninit<u8>]) {
         #[cfg(target_os = "linux")]
         {
-            // Amortize pool handoff and VM syscalls over large allocations.
+            // Amortize the VM syscall over large allocations.
             if bytes.len() < 1024 * 1024 || self.pid != std::process::id() {
                 return;
             }
-            let Some(pool) = self.pool.get() else {
-                return;
-            };
             let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
             if page <= 0 {
                 return;
@@ -331,28 +328,21 @@ impl CopyExecutor {
             if length == 0 {
                 return;
             }
-            let width = (length / page).div_ceil(self.limit) * page;
             let span = trace::Span::new("output.discard_pages", length as u64);
-            let context = trace::context();
-            let failures: usize = pool.install(|| {
-                bytes[edge..edge + length]
-                    .par_chunks_mut(width)
-                    .map(|part| {
-                        let _context = trace::enter(context);
-                        let worker = trace::Span::new("output.discard_worker", part.len() as u64);
-                        // SAFETY: these whole pages lie inside an exclusively owned
-                        // allocation with no live DMA, registration owners or user aliases.
-                        // Edge pages may contain allocator metadata and remain untouched.
-                        let status = unsafe {
-                            libc::madvise(part.as_mut_ptr().cast(), part.len(), libc::MADV_DONTNEED)
-                        };
-                        worker.finish(status);
-                        usize::from(status != 0)
-                    })
-                    .sum()
-            });
+            let worker = trace::Span::new("output.discard_worker", length as u64);
+            // SAFETY: these whole pages lie inside an exclusively owned
+            // allocation with no live DMA, registration owners or user aliases.
+            // Edge pages may contain allocator metadata and remain untouched.
+            let status = unsafe {
+                libc::madvise(
+                    bytes[edge..].as_mut_ptr().cast(),
+                    length,
+                    libc::MADV_DONTNEED,
+                )
+            };
+            worker.finish(status);
             // A failed hint is harmless: the normal allocator release follows.
-            span.finish(i32::from(failures != 0));
+            span.finish(status);
         }
         #[cfg(not(target_os = "linux"))]
         let _ = bytes;
@@ -696,9 +686,8 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn discards_only_exclusive_interior_pages_and_joins_before_returning() {
+    fn discards_only_exclusive_interior_pages_without_starting_copy_workers() {
         let copies = CopyExecutor::new(3).unwrap();
-        copies.run(|| ()).unwrap();
         let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
         let mut bytes = vec![MaybeUninit::new(91u8); 4 * 1024 * 1024 + 2 * page];
         let first = page + 7;
@@ -717,6 +706,7 @@ mod tests {
         let mut small = [MaybeUninit::new(17u8); 64];
         copies.discard_pages(&mut small);
         assert!(small.iter().all(|byte| unsafe { byte.assume_init() } == 17));
+        assert!(copies.pool.get().is_none());
     }
 
     #[test]
