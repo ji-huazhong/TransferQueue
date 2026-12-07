@@ -6,12 +6,16 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **200 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 200 Gb/s 对应每方向 2.359296 秒，历史目标和测量保持原归属。
-最新[有界接收窗口复测](2026-12-08-bounded-receive-windows.md)已完成双端核验，
+最新[按请求调整窗口并按复制完成顺序回收](2026-12-08-scaled-receive-windows.md)
+已完成普通 Small 四轮及双端核验，源码 `567e86e`，profiling 关闭。
+PUT / GET / E2E 为 **40.81 / 46.34 / 41.73 Gb/s**；GET 四轮速率平均超过
+40 Gb/s，前两轮仍为 19.38 / 31.35 Gb/s。当前进入普通 Large 双向 200 Gb/s
+优化阶段，达标后统一重跑普通三组，再建立 complex 的 0.9 倍目标。
+
+此前[有界接收窗口复测](2026-12-08-bounded-receive-windows.md)已完成双端核验，
 源码 `876dfdd`，关闭 profiling、16 SU、ready、双节点全远端、四轮含首轮。
 普通 Small PUT / GET / E2E 为 **46.07 / 38.79 / 41.43 Gb/s**；
-普通 Medium 为 **76.97 / 119.88 / 93.66 Gb/s**。Small GET 尚未超过 40 Gb/s。
-先继续优化 Small GET，再优化 Large 双向到 200 Gb/s，之后统一重跑普通三组；
-complex 以这次新基线的同规模、同方向吞吐 × 0.9 为目标。
+普通 Medium 为 **76.97 / 119.88 / 93.66 Gb/s**。该轮 Small GET 未超过 40 Gb/s。
 
 此前[关闭 profiling 的六组测试](2026-12-07-unprofiled-six-cases.md)已完成双端核验，
 沿用 `e61cc5a`、ready、16 SU、双节点全远端，每组四轮含首轮。
