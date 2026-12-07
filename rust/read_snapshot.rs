@@ -6,17 +6,26 @@
 //! Registry lifetime is bounded by explicit release and the originating session.
 #[cfg(any(feature = "ucx", test))]
 use crate::protocol::{self, Response, ResponsePacket};
-use crate::{Result, protocol::Request, simple_storage::ColumnReadLease};
+use crate::{
+    Result,
+    buffers::{Frame, contiguous_ranges},
+    protocol::Request,
+    simple_storage::ColumnReadLease,
+};
 #[cfg(any(feature = "ucx", test))]
 use std::io::Read;
 use std::{
     collections::BTreeMap,
+    ops::Range,
     sync::{Arc, Mutex},
 };
+
+pub(crate) type RegistrationRanges = BTreeMap<usize, Vec<Range<usize>>>;
 
 pub(crate) struct Snapshot {
     request: Box<Request>,
     columns: Vec<ColumnReadLease>,
+    pub(crate) registrations: RegistrationRanges,
 }
 
 impl Snapshot {
@@ -146,6 +155,23 @@ impl Session {
         }
         let packet = protocol::reply(response, vec![]);
         protocol::validate_packet(&packet)?;
+        // Keep one stable cover for the original GET's rows and projection.
+        // Child column transfers map only covers containing their own ranges.
+        let mut registrations = RegistrationRanges::new();
+        for column in &columns {
+            for frame in &column.ranges {
+                let Frame::Shared { owner, range } = frame else {
+                    return Err("read snapshot must retain its original slab".into());
+                };
+                registrations
+                    .entry(Arc::as_ptr(owner) as usize)
+                    .or_default()
+                    .push(range.clone());
+            }
+        }
+        for ranges in registrations.values_mut() {
+            *ranges = contiguous_ranges(std::mem::take(ranges));
+        }
         let mut active = self
             .registry
             .active
@@ -160,7 +186,14 @@ impl Session {
         if active.contains_key(&token) {
             return Err("read snapshot token collision".into());
         }
-        active.insert(token.clone(), Arc::new(Snapshot { request, columns }));
+        active.insert(
+            token.clone(),
+            Arc::new(Snapshot {
+                request,
+                columns,
+                registrations,
+            }),
+        );
         self.tokens.push(token);
         Ok(packet)
     }

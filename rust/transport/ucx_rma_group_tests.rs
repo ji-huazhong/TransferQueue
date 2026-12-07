@@ -304,8 +304,13 @@ fn source_exports_merge_adjacent_fields_without_exposing_unselected_bytes() {
             "version": protocol::VERSION, "op": "get_rma", "keys": ["row"]
         }))
         .unwrap();
-        let (lease, descriptor) =
-            export(&channel, &request, &columns.iter().collect::<Vec<_>>()).unwrap();
+        let (lease, descriptor) = export(
+            &channel,
+            &request,
+            &columns.iter().collect::<Vec<_>>(),
+            None,
+        )
+        .unwrap();
         assert_eq!(descriptor.regions.len(), if canonical { 1 } else { 2 });
         assert_eq!(
             descriptor.regions.iter().map(|r| r.length).sum::<usize>(),
@@ -322,6 +327,36 @@ fn source_exports_merge_adjacent_fields_without_exposing_unselected_bytes() {
         }
         assert_eq!(lease.regions.len(), descriptor.regions.len());
         drop(lease);
+        let registry = Arc::new(crate::read_snapshot::Registry::default());
+        let mut session = crate::read_snapshot::Session::new(Arc::clone(&registry));
+        let begun = session.begin(Box::new(request.clone()), columns).unwrap();
+        let response: Response = rmp_serde::from_slice(&begun[0]).unwrap();
+        let mut read = request.clone();
+        read.read_lease = Some(response.data.as_str().unwrap().into());
+        let mut descriptors = vec![];
+        for name in ["a", "b"] {
+            read.select_fields = Some(vec![name.into()]);
+            let snapshot = registry.get(&read).unwrap();
+            let (lease, descriptor) = export(
+                &channel,
+                &read,
+                &snapshot.select(&read).unwrap(),
+                Some(&snapshot.registrations),
+            )
+            .unwrap();
+            assert_eq!(descriptor.regions.len(), 1);
+            assert_eq!(descriptor.regions[0].length, if canonical { 4 } else { 2 });
+            assert_eq!(descriptor.payload[0][0].length, 2);
+            descriptors.push(descriptor);
+            drop(lease);
+        }
+        if canonical {
+            assert_eq!(
+                descriptors[0].regions[0].address,
+                descriptors[1].regions[0].address
+            );
+            assert!(descriptors[0].regions[0].key == descriptors[1].regions[0].key);
+        }
     }
 }
 
@@ -350,6 +385,7 @@ fn failed_source_window_ack_closes_endpoint_before_releasing_cache_credit() {
                 ..Default::default()
             },
             &[&source],
+            None,
         );
         assert!(
             result

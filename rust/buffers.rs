@@ -8,6 +8,26 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub(crate) fn contiguous_ranges(
+    mut ranges: Vec<std::ops::Range<usize>>,
+) -> Vec<std::ops::Range<usize>> {
+    ranges.sort_unstable_by_key(|range| (range.start, range.end));
+    let mut merged: Vec<std::ops::Range<usize>> = vec![];
+    for range in ranges {
+        if range.is_empty() {
+            continue;
+        }
+        if let Some(last) = merged.last_mut()
+            && range.start <= last.end
+        {
+            last.end = last.end.max(range.end);
+            continue;
+        }
+        merged.push(range);
+    }
+    merged
+}
+
 /// Outbound bytes are exclusively owned or immutable snapshot/storage ranges.
 /// A view pins the original allocation through transport completion/teardown.
 pub enum Frame {

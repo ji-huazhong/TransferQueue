@@ -139,6 +139,7 @@ fn export(
     channel: &Arc<Channel>,
     request: &Request,
     columns: &[&ColumnReadLease],
+    registrations: Option<&crate::read_snapshot::RegistrationRanges>,
 ) -> Result<(Export, Descriptor)> {
     #[cfg(test)]
     group_tests::before_source_map()?;
@@ -167,7 +168,22 @@ fn export(
     let mut spans = BTreeMap::<usize, Vec<(Range<usize>, usize)>>::new();
     let mut regions = vec![];
     for (id, (owner, ranges)) in owners {
-        for range in contiguous_ranges(ranges) {
+        let ranges = if let Some(registrations) = registrations {
+            registrations
+                .get(&id)
+                .ok_or("source allocation absent from snapshot")?
+                .iter()
+                .filter(|cover| {
+                    ranges
+                        .iter()
+                        .any(|r| cover.start <= r.start && r.end <= cover.end)
+                })
+                .cloned()
+                .collect()
+        } else {
+            contiguous_ranges(ranges)
+        };
+        for range in ranges {
             let mapped = registered::RegisteredRegion::owned(
                 Arc::clone(channel),
                 Arc::clone(&owner),
@@ -1211,14 +1227,14 @@ impl Connection {
             Ok(PreparedReply::Read { request, columns })
                 if self.channel.1 && request.op == "get_rma" =>
             {
-                let result = self.send_export(&request, &columns.iter().collect::<Vec<_>>());
+                let result = self.send_export(&request, &columns.iter().collect::<Vec<_>>(), None);
                 request_metrics.finish(&result);
                 return result;
             }
             Ok(PreparedReply::Snapshot { request, snapshot }) if self.channel.1 => {
-                let result = snapshot
-                    .select(&request)
-                    .and_then(|columns| self.send_export(&request, &columns));
+                let result = snapshot.select(&request).and_then(|columns| {
+                    self.send_export(&request, &columns, Some(&snapshot.registrations))
+                });
                 request_metrics.finish(&result);
                 return result;
             }
@@ -1234,7 +1250,12 @@ impl Connection {
         result
     }
 
-    fn send_export(&mut self, request: &Request, columns: &[&ColumnReadLease]) -> Result<()> {
+    fn send_export(
+        &mut self,
+        request: &Request,
+        columns: &[&ColumnReadLease],
+        registrations: Option<&crate::read_snapshot::RegistrationRanges>,
+    ) -> Result<()> {
         let sliced;
         let columns = if let Some(rows) = &request.read_rows {
             sliced = columns
@@ -1252,7 +1273,7 @@ impl Connection {
         // Immutable storage leases already retain the source through ACK.
         // Copy only if those ranges cannot be registered, before publishing
         // any descriptor; the fallback keeps its original cache reservation.
-        let exported = export(&self.channel, request, &columns).or_else(|error| {
+        let exported = export(&self.channel, request, &columns, registrations).or_else(|error| {
             self.prepare_payload_window(total, 1)?;
             if total == 0
                 || self
