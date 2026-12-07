@@ -340,7 +340,7 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
     if (request == NULL) return UCS_OK;
     double deadline = now() + timeout;
     ucs_status_t status;
-    double spin_until = now() + 0.001;
+    const double spin_until = now() + 0.001;
     while ((status = request_status(request)) == UCS_INPROGRESS) {
         if (now() >= deadline) {
             // A stalled rendezvous send may not cancel until its peer progresses.
@@ -358,9 +358,10 @@ static ucs_status_t wait_request(tq_ucx *channel, void *request, double timeout,
         }
         unsigned made = progress(channel);
         if (channel->probe_active_poll) continue;
-        if (made) {
-            spin_until = now() + 0.001;
-        } else if (now() < spin_until) {
+        // Shared-worker progress may belong to another connection. It must
+        // not continually renew this request's initial busy-poll interval.
+        if (made) continue;
+        if (now() < spin_until) {
             if (channel->progress) ++channel->progress->yields;
             sched_yield();
         } else {

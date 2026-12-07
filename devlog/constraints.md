@@ -32,6 +32,9 @@
 ## 后续测试与结论约束
 
 当前迭代顺序：**先使普通 Medium 的 PUT、GET 达到目标，再优化 complex Medium。**
+最新验收目标为 PUT、GET 各 **100 Gb/s**，期望每方向约 0.6 秒；此前 200 Gb/s
+保留为历史目标，不能据旧目标文字否定或夸大后续验收。先完成当前 ready 环境优化，
+再定位另一环境的 UCX 连通性故障。既有历史数据不改写。
 后续直接通过双节点 E2E 采集 profiling 并优化，不再以 Notebook 的组件诊断筛选候选。
 诊断沿用原测试的独立 writer/reader actor、完整公开 API 和结果释放边界，
 报告 driver、actor、API、注册、传输、复制与释放，避免用同进程 PUT→GET 解释另一条 E2E 路径。
