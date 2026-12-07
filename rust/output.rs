@@ -482,6 +482,24 @@ impl WriteGrant {
             .collect())
     }
 
+    /// Grants never overlap; their byte counts can prove whole-column ownership
+    /// without creating a mutable slice or granting early DMA permission.
+    #[cfg(feature = "ucx")]
+    pub(crate) fn granted_bytes(&self, allocation: &OutputAllocation) -> usize {
+        let out = &self.chunk.output;
+        self.columns
+            .iter()
+            .find(|&&column| {
+                out.columns[column].pointer.as_ptr().cast::<u8>() == allocation.allocation.address()
+            })
+            .map_or(0, |&column| {
+                self.rows
+                    .iter()
+                    .map(|&row| out.offsets[column][row + 1] - out.offsets[column][row])
+                    .sum()
+            })
+    }
+
     /// Consume the parent authority and partition it by local request position.
     /// Repeated keys remain different rows. No empty, missing or duplicate
     /// position is permitted, including across recursively split children.
@@ -991,6 +1009,47 @@ mod tests {
         assert!(columns[1..].iter().all(|c| c.upgrade().is_none()));
         std::thread::spawn(move || drop(retained)).join().unwrap();
         assert!(columns[0].upgrade().is_none());
+    }
+
+    #[cfg(feature = "ucx")]
+    #[test]
+    fn grant_coverage_distinguishes_partial_and_complete_ragged_columns() {
+        let out = Arc::new(
+            BatchOutput::new(
+                keys(5),
+                vec![
+                    field("a", &[0, 9, 70_000, 5, 4_097]),
+                    field("b", &[1, 0, 3, 0, 2]),
+                ],
+                vec![(0, 5)],
+            )
+            .unwrap(),
+        );
+        let parent = out.begin(0, &out.keys).unwrap();
+        let allocations = parent.registration_allocations().unwrap();
+        let children = parent
+            .split_by(&[vec![4, 0, 3], vec![2, 1]], &[vec![1], vec![0]])
+            .unwrap();
+        for allocation in &allocations {
+            assert_eq!(
+                children
+                    .iter()
+                    .map(|g| g.granted_bytes(allocation))
+                    .sum::<usize>(),
+                allocation.len()
+            );
+            assert!(
+                children
+                    .iter()
+                    .all(|g| g.granted_bytes(allocation) < allocation.len())
+            );
+        }
+        assert_eq!(children[0].granted_bytes(&allocations[0]), 0);
+        assert_eq!(children[0].granted_bytes(&allocations[1]), 3);
+        assert_eq!(children[1].granted_bytes(&allocations[0]), 4_102);
+        assert_eq!(children[2].granted_bytes(&allocations[1]), 3);
+        drop(children);
+        assert!(out.finish().is_err());
     }
 
     #[cfg(feature = "ucx")]

@@ -184,7 +184,7 @@ impl Connection {
                         targets.len(),
                     );
                     let result = catch_unwind(AssertUnwindSafe(|| {
-                        copies.scatter(&lease[..length], targets, "output.copy_worker")
+                        copies.scatter(&lease[..length], targets, None, "output.copy_worker")
                     }))
                     .unwrap_or_else(|_| Err("stream copy panicked".into()));
                     // Read ownership is released before the slot is reusable.

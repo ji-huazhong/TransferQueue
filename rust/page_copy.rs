@@ -2,36 +2,86 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! A private receive allocation is prepared once and released before publication.
+//! Missing-page filling belongs to private allocations, not individual copies.
 use std::mem::MaybeUninit;
 
 pub(crate) struct ColdOutput<'a> {
     bytes: &'a mut [MaybeUninit<u8>],
-    #[cfg(target_os = "linux")]
-    registration: Option<linux::Registration>,
+    pages: PageFill,
 }
 
 impl<'a> ColdOutput<'a> {
     pub(crate) fn new(bytes: &'a mut [MaybeUninit<u8>]) -> Self {
-        Self {
-            #[cfg(target_os = "linux")]
-            registration: linux::Registration::new(bytes),
-            bytes,
-        }
+        // SAFETY: the exclusive borrow prevents access until page management ends.
+        let pages = unsafe { PageFill::new(&[(bytes.as_mut_ptr() as usize, bytes.len())]) };
+        Self { bytes, pages }
     }
 
     pub(crate) fn copy(&mut self, offset: usize, source: &[u8]) {
         let target = &mut self.bytes[offset..offset + source.len()];
-        #[cfg(target_os = "linux")]
-        if let Some(registration) = &self.registration {
-            if registration.copy(source, target) {
-                return;
-            }
-            // Closing removes the entire missing-page registration before the
-            // ordinary copy can touch a page that the failed fill left missing.
-            self.registration = None;
+        if !self.pages.try_copy(source, target) {
+            super::copy_cold(source, target);
         }
-        super::copy_cold(source, target);
+    }
+}
+
+pub(crate) struct PageFill {
+    #[cfg(target_os = "linux")]
+    registrations: std::sync::RwLock<Vec<linux::Registration>>,
+}
+
+impl PageFill {
+    /// # Safety
+    /// Regions are disjoint, private allocations that outlive this guard. All
+    /// writes must call try_copy first; no external reads or DMA may access them.
+    pub(crate) unsafe fn new(regions: &[(usize, usize)]) -> Self {
+        #[cfg(not(target_os = "linux"))]
+        let _ = regions;
+        Self {
+            #[cfg(target_os = "linux")]
+            registrations: std::sync::RwLock::new(
+                regions
+                    .iter()
+                    .filter_map(|&(address, length)| linux::Registration::new(address, length))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// False permits the caller's normal copy, including its existing batching.
+    /// Disjoint writers may share an edge page; their mutable slices remain exclusive.
+    pub(crate) fn try_copy(&self, source: &[u8], target: &mut [MaybeUninit<u8>]) -> bool {
+        assert_eq!(source.len(), target.len());
+        #[cfg(target_os = "linux")]
+        {
+            let filled = {
+                let registrations = self.registrations.read().unwrap_or_else(|e| e.into_inner());
+                let Some(registration) = registrations.iter().find(|r| r.covers(target)) else {
+                    return false;
+                };
+                registration.copy(source, target)
+            };
+            if filled {
+                return true;
+            }
+            // Wait for every in-progress fill before closing descriptors. No
+            // ordinary fallback can fault on a still-managed missing page.
+            self.registrations
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .clear();
+        }
+        false
+    }
+}
+
+impl Drop for PageFill {
+    fn drop(&mut self) {
+        #[cfg(target_os = "linux")]
+        self.registrations
+            .get_mut()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 }
 
@@ -57,20 +107,21 @@ mod linux {
 
     pub(super) struct Registration {
         fd: Option<OwnedFd>,
+        allocation: std::ops::Range<usize>,
         page: usize,
         start: usize,
         end: usize,
     }
 
     impl Registration {
-        pub(super) fn new(bytes: &mut [MaybeUninit<u8>]) -> Option<Self> {
+        pub(super) fn new(address: usize, length: usize) -> Option<Self> {
             let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
             if !page.is_power_of_two() {
                 return None;
             }
-            let address = bytes.as_mut_ptr() as usize;
+            let allocation = address..address.checked_add(length)?;
             let start = address.checked_add(page - 1)? & !(page - 1);
-            let end = address.checked_add(bytes.len())? & !(page - 1);
+            let end = allocation.end & !(page - 1);
             if end.saturating_sub(start) < 64 * 1024 {
                 return None;
             }
@@ -89,16 +140,24 @@ mod linux {
             }
             Some(Self {
                 fd: Some(fd),
+                allocation,
                 page,
                 start,
                 end,
             })
         }
 
+        pub(super) fn covers(&self, target: &[MaybeUninit<u8>]) -> bool {
+            let address = target.as_ptr() as usize;
+            address >= self.allocation.start
+                && address <= self.allocation.end
+                && target.len() <= self.allocation.end - address
+        }
+
         pub(super) fn copy(&self, source: &[u8], target: &mut [MaybeUninit<u8>]) -> bool {
             let mut span = trace::Span::new("copy.page_fill", 0);
-            // SAFETY: ColdOutput exclusively borrows the complete allocation.
-            // The source cannot alias it; only owned interior pages are managed.
+            // SAFETY: the owner routes every write through PageFill and retains
+            // all allocations. The exclusive destination cannot alias the source.
             let status = unsafe {
                 tq_page_fill_copy(
                     self.fd.as_ref().unwrap().as_raw_fd(),
@@ -128,6 +187,72 @@ mod linux {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parallel_scatter_keeps_shared_edge_pages_and_permuted_ranges_intact() {
+        let length = 2 * 1024 * 1024 + 41;
+        let source: Vec<_> = (0..length).map(|i| (i % 251) as u8).collect();
+        let mut storage = Vec::<u8>::with_capacity(length);
+        let target = &mut storage.spare_capacity_mut()[..length];
+        // SAFETY: the pool completes every disjoint write before this guard drops.
+        let pages = unsafe { PageFill::new(&[(target.as_mut_ptr() as usize, length)]) };
+        let split = 1_048_579;
+        let (left, right) = target.split_at_mut(split);
+        super::super::CopyExecutor::new(4)
+            .unwrap()
+            .scatter(&source, vec![right, left], Some(&pages), "test.page_fill")
+            .unwrap();
+        drop(pages);
+        let actual: Vec<_> = target.iter().map(|v| unsafe { v.assume_init() }).collect();
+        assert_eq!(&actual[..split], &source[length - split..]);
+        assert_eq!(&actual[split..], &source[..length - split]);
+    }
+
+    #[test]
+    fn concurrent_resident_page_fallback_drains_fills_before_normal_writes() {
+        let length = 4 * 262_147;
+        let mut cold = Vec::<u8>::with_capacity(length);
+        let cold = &mut cold.spare_capacity_mut()[..length];
+        let mut resident = vec![MaybeUninit::new(99); length];
+        // SAFETY: all writers use the guard, drain, then release page management.
+        let pages = unsafe {
+            PageFill::new(&[
+                (cold.as_mut_ptr() as usize, length),
+                (resident.as_mut_ptr() as usize, length),
+            ])
+        };
+        let barrier = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            for (index, part) in cold
+                .chunks_mut(262_147)
+                .chain(resident.chunks_mut(262_147))
+                .enumerate()
+            {
+                let pages = &pages;
+                let barrier = &barrier;
+                scope.spawn(move || {
+                    let source = vec![index as u8; part.len()];
+                    barrier.wait();
+                    if !pages.try_copy(&source, part) {
+                        super::super::copy_cold(&source, part);
+                    }
+                });
+            }
+        });
+        drop(pages);
+        for (index, part) in cold
+            .chunks(262_147)
+            .chain(resident.chunks(262_147))
+            .enumerate()
+        {
+            assert!(
+                part.iter()
+                    .all(|v| unsafe { v.assume_init() } == index as u8)
+            );
+        }
+        cold.fill(MaybeUninit::new(42));
+        resident.fill(MaybeUninit::new(43));
+    }
 
     #[test]
     fn fragmented_receive_preserves_edges_and_published_bytes() {
