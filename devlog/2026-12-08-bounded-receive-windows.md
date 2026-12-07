@@ -23,6 +23,8 @@ ReadEngine → CopyExecutor。删除输出注册选择、输出到 MR 的查找�
 - compileall、cargo fmt、ruff 和测试启动脚本的 bash 语法检查通过。
 - UCX 回归覆盖零字节、连续与乱序行、保留旧输出时复用窗口，以及超时、失败、
   跨 peer 接收和复制排空。当前本地环境不提供 UCX，实际执行待双节点任务核验。
+- 首次远端生产库构建通过，但测试构建发现旧 allocation 匹配方法引用及
+  RowValues 转换遗漏；已修正测试。该次没有执行性能用例，不产生吞吐结果。
 
 ## 复测范围
 

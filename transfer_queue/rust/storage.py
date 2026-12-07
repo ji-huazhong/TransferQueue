@@ -238,8 +238,8 @@ class NativePayloadTransfer(PayloadTransfer):
                     raise plan
             output, schema = _rust.BatchOutput.from_batches(plans, [positions for _, _, positions in requests])
             if clients[0]._native.direct_rma and all(client is clients[0] for client in clients):
-                # One native client can share a column registration across its
-                # partitions. Independent clients retain compact receive areas.
+                # Merge partitions within one client's existing Read budget.
+                # Independent clients retain their own bounded receive areas.
                 results = await asyncio.gather(
                     self._run(output.execute_batches, plans, clients[0]._chunk_budget._native),
                     return_exceptions=True,

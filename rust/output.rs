@@ -1311,8 +1311,10 @@ mod tests {
             unsafe {
                 grant.write_prepared(&header, &sizes, |outputs| {
                     for (output, bytes) in outputs.iter().zip(&payload) {
-                        let matching: Vec<_> =
-                            allocations.iter().filter(|a| a.covers(output)).collect();
+                        let matching: Vec<_> = allocations
+                            .iter()
+                            .filter(|a| Arc::ptr_eq(&a.allocation, &output.allocation))
+                            .collect();
                         assert_eq!(matching.len(), 1); // Also for two zero-length columns.
                         assert_eq!(matching[0].address(), output.address());
                         let mut offset = 0;

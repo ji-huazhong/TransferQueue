@@ -553,7 +553,7 @@ fn outputs_reuse_receive_windows_without_registering_final_allocations() {
         let _reset = ResetGate;
         let total = 4 * row_bytes;
         let field = |rows| Field {
-            shapes: vec![vec![row_bytes]; rows],
+            shapes: vec![vec![row_bytes]; rows].into(),
             sizes: vec![row_bytes; rows].into(),
             ..field(rows)
         };
