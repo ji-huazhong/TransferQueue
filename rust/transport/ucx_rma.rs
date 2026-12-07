@@ -256,18 +256,10 @@ fn export_window(
         let start = offset;
         for frame in &column.ranges {
             let end = offset + frame.len();
-            let output = target
+            target
                 .get_mut(offset..end)
-                .ok_or("source exceeds cached window")?;
-            // SAFETY: the exclusive send window cannot alias retained storage.
-            // The copy finishes all writes before the descriptor is published.
-            unsafe {
-                crate::copy_executor::copy_nonoverlapping(
-                    frame.as_ptr(),
-                    output.as_mut_ptr(),
-                    frame.len(),
-                )
-            };
+                .ok_or("source exceeds cached window")?
+                .copy_from_slice(frame);
             offset = end;
         }
         if offset - start != column.payload_bytes {

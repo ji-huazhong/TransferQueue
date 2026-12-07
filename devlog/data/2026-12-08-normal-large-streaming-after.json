@@ -1,0 +1,184 @@
+{
+  "transport": "ucx",
+  "implementation": "integration",
+  "storage_units": 16,
+  "physical_nodes": 2,
+  "all_payloads_remote": true,
+  "resources": {
+    "client_concurrency": 8,
+    "copy_workers": 8,
+    "pipeline_depth": 8,
+    "connection_mode": "ready",
+    "chunk_bytes": 67108864,
+    "inflight_bytes": 536870912,
+    "client_cache_bytes": 268435456,
+    "server_workers": 64,
+    "rdma_read_window_bytes": 268435456,
+    "rdma_read_operations": 256,
+    "rdma_coalesce_bytes": 8388608
+  },
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "tensordict": "0.14.3",
+    "ray": "2.61.0",
+    "ucx": "1.23.0",
+    "rustc": "1.100.0"
+  },
+  "transport_settings": {
+    "UCX_TLS": "rc,self",
+    "UCX_MAX_RMA_RAILS": "8",
+    "UCX_MAX_RNDV_RAILS": "8",
+    "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+    "UCX_REG_NONBLOCK_MEM_TYPES": ""
+  },
+  "metric_unit": "decimal Gb/s",
+  "statistic": "arithmetic mean of four per-round values, including first",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "nic_scope": "Port speed and available device count describe capacity, not measured bandwidth. Per-rail payload utilization was not verified; netdev byte counters do not account for these RDMA transfers.",
+  "date": "2026-12-08",
+  "source": "6df2d47bfdfadf324e19156568e46f4922b175bb",
+  "profiling": false,
+  "runner": "scripts/performance_test/perftest.py",
+  "hardware": [
+    {
+      "role": "client",
+      "architecture": "x86_64",
+      "base_page_bytes": 4096,
+      "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+      "gpu_model": "L20Z",
+      "gpu_count": 8,
+      "transparent_hugepage": "never",
+      "rdma": {
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible mlx5 VF functions have one sibling PCI function with vendor 0x15b3 and device 0x1021 under each recorded parent.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 VF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    },
+    {
+      "role": "storage",
+      "architecture": "x86_64",
+      "base_page_bytes": 4096,
+      "platform": "Linux-5.10.134-16.101.al8.x86_64-x86_64-with-glibc2.39",
+      "gpu_model": "L20Z",
+      "gpu_count": 8,
+      "transparent_hugepage": "never",
+      "rdma": {
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible mlx5 VF functions have one sibling PCI function with vendor 0x15b3 and device 0x1021 under each recorded parent.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 VF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    }
+  ],
+  "nic_label": "8 × 200 Gb/s mlx5 VF ports per node; ConnectX-7 hardware, RoCE v2 capable",
+  "scope": "Original public API benchmark; GET includes complete output destruction. Ready connection initialization, data creation, LIST, DELETE and sleeps are outside PUT/GET timing.",
+  "isolation": "One allocated node pair; sequential cases, separate Ray cluster and storage/client processes for every case. Four rounds per case including the first, without additional warmup.",
+  "comparison_scope": "Sequential before/after on the same physical node pair, with fresh runtime, Ray, storage and clients per source. Node roles, kernels, base pages, runtime archive, resources, workload and backend settings were verified unchanged. Run order and shared background load were not independently controlled; this is not a cross-environment or long-term stability result.",
+  "verification": {
+    "source": "6df2d47bfdfadf324e19156568e46f4922b175bb",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "cases_verified": 1,
+    "both_archive_checksums_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "profiling_disabled_on_both_nodes": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "rounds_per_case": 4
+  },
+  "cases": [
+    {
+      "case": "normal-large",
+      "parameters": {
+        "batch": 8192,
+        "fields": 18,
+        "seq": 100000
+      },
+      "payload_bytes": 58982400000,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 7.792332846671343,
+          "get_seconds": 6.453285239636898,
+          "put_gbps": 60.554292184985975,
+          "get_gbps": 73.11922260956028,
+          "e2e_gbps": 66.24622352518543
+        },
+        {
+          "round": 2,
+          "put_seconds": 4.098364220932126,
+          "get_seconds": 5.842760447412729,
+          "put_gbps": 115.13354464447306,
+          "get_gbps": 80.75963480737038,
+          "e2e_gbps": 94.93074792684641
+        },
+        {
+          "round": 3,
+          "put_seconds": 4.0724895764142275,
+          "get_seconds": 6.2314258441329,
+          "put_gbps": 115.86504793843223,
+          "get_gbps": 75.72250906977759,
+          "e2e_gbps": 91.58832943427727
+        },
+        {
+          "round": 4,
+          "put_seconds": 4.081225411966443,
+          "get_seconds": 6.3753054831177,
+          "put_gbps": 115.61703958239485,
+          "get_gbps": 74.01358276078213,
+          "e2e_gbps": 90.25157669104807
+        }
+      ],
+      "average": {
+        "put_seconds": 5.011103013996035,
+        "get_seconds": 6.225694253575057,
+        "put_gbps": 101.79248108757153,
+        "get_gbps": 75.90373731187259,
+        "e2e_gbps": 85.75421939433929
+      }
+    }
+  ],
+  "targets": {
+    "normal_large_each_direction_gbps": 200
+  },
+  "deferred_targets": {
+    "rerun_all_normal_sizes_before_complex": true,
+    "complex_fraction_of_normal_same_size_direction": 0.9
+  },
+  "comparison": {
+    "label": "after",
+    "order": [
+      "before",
+      "after"
+    ],
+    "other_source": "573e9496508964a39fe0156f944e961acf33256d",
+    "same_nodes_verified": true,
+    "same_kernel_and_page_settings": true,
+    "same_runtime_and_resource_settings": true,
+    "original_benchmark_unchanged": true
+  },
+  "native_validation": {
+    "installation": "Fresh Linux UCX build and native regression on both current nodes.",
+    "rust_build_and_tests_repeated_on_current_nodes": true,
+    "python_ucx_tests_passed_per_node": 16,
+    "both_source_and_installed_binary_hashes_verified": true,
+    "rust_ucx_and_related_tests_passed_per_node": 144,
+    "rust_diagnostics_ignored_per_node": 5,
+    "avx2_reported_on_both_nodes": true,
+    "streaming_copy_regression_passed_on_both_nodes": true
+  },
+  "decision": "Withdraw streaming-copy candidate: PUT was slower in all four rounds; GET did not improve consistently; E2E mean declined."
+}
