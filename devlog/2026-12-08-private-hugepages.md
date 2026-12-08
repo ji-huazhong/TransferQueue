@@ -1,8 +1,9 @@
 # 私有缓冲按内核策略申请透明大页
 
 状态：候选已实现，本地 Rust 178 passed、4 ignored，扩展重建、compileall、
-Clippy、格式和差异检查通过。完整 Python 回归正在运行；Linux/UCX 和双节点
-E2E 尚未验证。没有新的吞吐收益结论，不替代已有测量。
+Clippy、格式和差异检查通过。完整 Python 回归为 **1,066 passed、30 skipped、
+4 条既有 warning**，684.20 秒。Linux/UCX 和双节点 E2E 正在执行，尚未验证。
+没有新的吞吐收益结论，不替代已有测量。
 
 [最近复测](2026-12-08-read-wait-recheck.md)中，Large GET 输出复制累计 CPU
 约 20.250 秒，完整输出释放约 3.662 秒。内核样本显示大量基础页的分配、记账、
