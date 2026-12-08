@@ -10,8 +10,9 @@
 已完成普通 Small 四轮及双端核验，源码 `567e86e`，profiling 关闭。
 PUT / GET / E2E 为 **40.81 / 46.34 / 41.73 Gb/s**；GET 四轮速率平均超过
 40 Gb/s，前两轮仍为 19.38 / 31.35 Gb/s，首轮尚未达标。当前同时诊断 Small
-首轮和 Large 双向 200 Gb/s：同一节点对、同一源码上分别运行 Small 两轮、Large
-两轮，开启 profiling，组间重新初始化；其余测试条件不变。两轮诊断包含采集开销，
+首轮和 Large 双向 200 Gb/s：后续同一节点对、同一源码上分别只运行 Small
+首轮、Large 首轮 PUT/GET，开启 profiling，组间重新初始化；其余测试条件不变。
+已提交的两轮任务保留原配置，历史数据不回写。首轮诊断包含采集开销，
 正式验收仍关闭 profiling、四轮含首轮。达标后统一重跑普通三组，再建立 complex
 的 0.9 倍目标；完整规则见 [约束](constraints.md)。
 最新 [Small、Large 各两轮 profiling](2026-12-08-small-large-profile.md)已成功完成
