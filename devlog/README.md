@@ -6,7 +6,13 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **200 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 200 Gb/s 对应每方向 2.359296 秒，历史目标和测量保持原归属。
-最新[输出回收参数与首轮复测](2026-12-08-output-discard-syscalls.md)已完成核验，
+最新[复制缺页与任务长尾诊断](2026-12-08-copy-faults.md)已完成双端核验，
+源码仍为 `2e0614e`，profiling 开启。Small PUT / GET / E2E 为
+**32.02 / 9.54 / 14.70 Gb/s**，Large 为 **44.29 / 80.08 / 57.04 Gb/s**，均未达标。
+Large PUT 约 6.286 秒只有一个复制任务区间尚未完成，并捕获到源页 NUMA 迁移；
+GET 输出构造、释放及内核锁等待仍占主要时间。节点和采样覆盖均发生变化，
+不能把差异归因于代码。下一步验证内部任务拆分，收益尚未测得。
+此前[输出回收参数与首轮复测](2026-12-08-output-discard-syscalls.md)已完成核验，
 源码仍为 `2e0614e`，新增寄存器及 UCX 观测，profiling 开启。Small PUT / GET /
 E2E 为 **30.06 / 24.83 / 27.20 Gb/s**，Large 为 **100.47 / 82.49 / 90.60 Gb/s**。
 目标仍未达到。Large 的 1,964 个 madvise 样本均确认 advice 为 `MADV_DONTNEED`，
