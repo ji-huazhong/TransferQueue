@@ -9,6 +9,13 @@
 下一次完整复测在普通 Large 达标后运行：同源码、同节点对，普通与 complex 的
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
+最新[页边缘复制与完整回收](2026-12-08-private-page-edges.md) `a3ee4a1` 已完成
+双端 E2E 核验。Small 首轮 PUT / GET / E2E 为 **37.63 / 18.45 / 24.76 Gb/s**，
+Large 为 **177.59 / 190.83 / 183.97 Gb/s**，profiling 开启、完整输出释放计入。
+每节点可用 **8 × 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**。目标仍未达到，
+六组无采集复测待做。回收由 144 次降到 18 次，累计 CPU 降到 0.146 秒；
+Small 又出现约 98 ms 的 Read，测试窗口有重传和重复请求计数增加，原因仍在定位。
+运行时、负载与采集脚本相同，两端物理节点变化；不把跨轮差值全部归因于代码。
 [聚合源页读取候选](2026-12-08-source-gather-copy.md) `f167fcc` 已通过本地
 Rust 178 项、Python 1,066 项及双端 Linux/UCX 回归，双端 E2E 核验完成。
 Small 首轮 PUT / GET / E2E 为 **37.51 / 59.32 / 45.96 Gb/s**，Large 为
