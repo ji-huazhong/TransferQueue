@@ -9,7 +9,15 @@
 下一次完整复测在普通 Large 达标后运行：同源码、同节点对，普通与 complex 的
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
-最新[私有缓冲透明大页诊断](2026-12-08-private-hugepages.md) `d3b6346` 已完成
+最新[复制与回收边界诊断](2026-12-08-page-span-boundaries.md) `3c4dc02` 已完成
+双端核验，Small 首轮 PUT / GET / E2E 为 **39.65 / 17.88 / 24.65 Gb/s**，
+Large 为 **169.36 / 191.89 / 179.92 Gb/s**。profiling 开启，GET 包含完整输出释放。
+Small 本轮 GET 未达标，Read 提交后再现约 100 ms 等待；Large 仍未达到双向
+200 Gb/s，输出复制与释放分别为 2.056、0.164 秒。两端可用网卡均为
+**8 × 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**；存储节点相同、客户端节点变化，
+不将全部性能差异归因于代码。本地 Python 1,066 项、Rust 178 项及双端
+Linux/UCX 回归通过，候选暂时保留，继续诊断。六组无采集复测尚未启动。
+此前[私有缓冲透明大页诊断](2026-12-08-private-hugepages.md) `d3b6346` 已完成
 双端核验，Small 首轮 PUT / GET / E2E 为 **39.60 / 56.20 / 46.46 Gb/s**，
 Large 为 **163.97 / 180.93 / 172.03 Gb/s**。profiling 开启，GET 包含完整输出释放。
 Small 本轮 GET 超过目标，四轮验收待做；Large 双向仍未达标。两端可用网卡均为
@@ -17,9 +25,6 @@ Small 本轮 GET 超过目标，四轮验收待做；Large 双向仍未达标。
 清零和回收路径；输出释放降低到 0.180 秒，输出复制仍为 2.218 秒。物理节点改变，
 不能将全部变化归因于代码。无需新增 TQ 开关，不修改宿主页策略；本地 Rust 178 项、
 Python 1,066 项及双端 Linux/UCX 回归通过。
-后续[复制与回收边界候选](2026-12-08-page-span-boundaries.md)复用内核报告的页跨度，
-减少连续范围的同页切分，保持线程和资源额度；本地 Python 1,066 项与 Rust 178 项
-回归通过，双端 Linux/UCX 构建及回归成功，E2E 正在执行，收益待测。
 此前[Read 等待与输出回收复测](2026-12-08-read-wait-recheck.md)沿用源码
 `9a946f4`，Small PUT / GET / E2E 为 **30.61 / 15.97 / 20.99 Gb/s**，
 Large 为 **101.63 / 70.25 / 83.07 Gb/s**，首轮 profiling、完整输出释放均计入。
