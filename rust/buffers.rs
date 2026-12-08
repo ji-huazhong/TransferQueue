@@ -235,13 +235,14 @@ impl BufferPool {
         let mut discarded = vec![];
         let limit = self.max_bytes - idle.reserved;
         while idle.entries >= MAX_ENTRIES || capacity > limit - idle.bytes {
-            // Keep reusable addresses in the current size class; evict only
-            // incompatible classes when a workload changes its buffer sizes.
+            // Growing requests cannot reuse smaller cached allocations. Keep
+            // the larger returned buffer instead of repeatedly allocating it;
+            // equal-sized returns still preserve existing cached addresses.
             let Some((&smallest, _)) = idle.by_capacity.first_key_value() else {
                 break;
             };
             let largest = *idle.by_capacity.last_key_value().unwrap().0;
-            let victim = if smallest.saturating_mul(2) < capacity {
+            let victim = if smallest < capacity {
                 smallest
             } else if largest > capacity.saturating_mul(2) {
                 largest
@@ -416,6 +417,28 @@ mod tests {
         let disabled = BufferPool::new("test.pool", 0);
         disabled.recycle(Vec::with_capacity(128));
         assert_eq!(disabled.idle.lock().unwrap().bytes, 0);
+    }
+
+    #[test]
+    fn growing_requests_replace_undersized_cached_allocations() {
+        let buffers = BufferPool::new("test.pool", 128);
+        buffers.recycle(vec![0; 64]);
+        buffers.recycle(vec![0; 64]);
+        for length in [65, 73, 87, 101, 119] {
+            let mut next = buffers.take(length);
+            next.resize(length, 37);
+            let address = next.as_ptr();
+            buffers.recycle(next);
+            {
+                let idle = buffers.idle.lock().unwrap();
+                assert!(idle.bytes <= 128);
+                assert!(idle.by_capacity.range(length..).next().is_some());
+            }
+            let reused = buffers.take_initialized(length);
+            assert_eq!(reused.as_ptr(), address);
+            assert_eq!(reused, vec![37; length]);
+            buffers.recycle(reused);
+        }
     }
 
     #[test]
