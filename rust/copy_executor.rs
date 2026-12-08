@@ -46,47 +46,6 @@ fn copy_iov_limit() -> usize {
     }
 }
 
-#[cfg(target_os = "linux")]
-fn copy_source_memory(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) -> bool {
-    use std::{fs::File, os::fd::AsRawFd};
-    static MEMORY: OnceLock<Option<(u32, File)>> = OnceLock::new();
-    let Some((pid, memory)) = MEMORY.get_or_init(|| {
-        File::open("/proc/self/mem")
-            .ok()
-            .map(|file| (std::process::id(), file))
-    }) else {
-        return false;
-    };
-    // The descriptor belongs to the address space that opened it. A child
-    // must never read the parent's pages through an inherited descriptor.
-    if *pid != std::process::id() {
-        return false;
-    }
-    let span = trace::Span::new(
-        "copy.source_memory_read",
-        parts.iter().map(|(source, _)| source.len() as u64).sum(),
-    );
-    let complete = parts.iter_mut().all(|(source, target)| {
-        assert_eq!(source.len(), target.len());
-        let Ok(offset) = libc::off_t::try_from(source.as_ptr() as usize) else {
-            return false;
-        };
-        // SAFETY: this is our live source borrow and an equally sized exclusive
-        // destination. Partial writes stay private until the fallback overwrites them.
-        let copied = unsafe {
-            libc::pread(
-                memory.as_raw_fd(),
-                target.as_mut_ptr().cast(),
-                source.len(),
-                offset,
-            )
-        };
-        copied >= 0 && copied as usize == source.len()
-    });
-    span.finish(i32::from(!complete));
-    complete
-}
-
 fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])], cold_output: bool) {
     #[cfg(not(target_os = "linux"))]
     let _ = cold_output;
@@ -100,11 +59,6 @@ fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])], cold_output: bool
         {
             let bytes = parts.iter().map(|(source, _)| source.len()).sum::<usize>();
             if bytes >= 64 * 1024 {
-                // The proc reader avoids NUMA hint faults on borrowed sources,
-                // but copies through a kernel page. Amortize its per-range calls.
-                if !cold_output && bytes / parts.len() >= 64 * 1024 && copy_source_memory(parts) {
-                    continue;
-                }
                 let sources: Vec<_> = parts
                     .iter()
                     .map(|(source, _)| libc::iovec {
@@ -870,64 +824,6 @@ pub(crate) mod kernels {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn source_memory_copies_live_ranges_without_touching_neighbors() {
-        let mut source: Vec<u8> = (0..200_003).map(|i| (i % 251) as u8).collect();
-        let mut outputs: [Vec<_>; 2] =
-            std::array::from_fn(|_| vec![MaybeUninit::new(252u8); 70_003]);
-        for _ in 0..3 {
-            source
-                .iter_mut()
-                .for_each(|byte| *byte = byte.wrapping_add(1));
-            let (left, right) = outputs.split_at_mut(1);
-            let mut parts = [
-                (&source[3..70_003], &mut left[0][1..70_001]),
-                (&source[100_001..170_001], &mut right[0][2..70_002]),
-            ];
-            if !copy_source_memory(&mut parts) {
-                eprintln!("proc memory reads unavailable; checking the complete fallback");
-                copy_scatter(&mut parts, false);
-            }
-            for (expected, actual) in parts {
-                assert!(
-                    actual
-                        .iter()
-                        .zip(expected)
-                        .all(|(byte, &expected)| { (unsafe { byte.assume_init() }) == expected })
-                );
-            }
-            for (bytes, start) in outputs.iter().zip([1, 2]) {
-                assert!(
-                    bytes[..start]
-                        .iter()
-                        .chain(&bytes[start + 70_000..])
-                        .all(|byte| unsafe { byte.assume_init() } == 252)
-                );
-            }
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn source_memory_never_uses_a_parent_descriptor_after_fork() {
-        let source = [42u8];
-        let mut target = [MaybeUninit::new(0u8)];
-        // Initialize the cache before fork; the child takes only the PID guard
-        // or unavailable-reader path, then exits without allocating or tracing.
-        copy_source_memory(&mut [(&source, &mut target)]);
-        let child = unsafe { libc::fork() };
-        assert!(child >= 0);
-        if child == 0 {
-            let copied = copy_source_memory(&mut [(&source, &mut target)]);
-            unsafe { libc::_exit(i32::from(copied)) };
-        }
-        let mut status = 0;
-        assert_eq!(unsafe { libc::waitpid(child, &mut status, 0) }, child);
-        assert!(libc::WIFEXITED(status));
-        assert_eq!(libc::WEXITSTATUS(status), 0);
-    }
 
     #[test]
     fn vectored_copies_preserve_unaligned_edges_and_repeated_writes() {
