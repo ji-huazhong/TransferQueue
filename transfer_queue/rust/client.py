@@ -186,7 +186,11 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
             columns.append(_RowColumn([_tensor_view(row) for row in column]))
             continue
         if isinstance(fields, dict) and not isinstance(column, (torch.Tensor, NonTensorStack)):
-            column = _pack_tensor_values(column)
+            # Routed object rows already have their final order. Wrapping them
+            # only to unwrap them for encoding adds per-row Python objects.
+            column = (
+                _pack_tensor_values(column) if all(isinstance(row, torch.Tensor) for row in column) else list(column)
+            )
         if isinstance(column, torch.Tensor):
             if column.device.type != "cpu":
                 raise NotImplementedError("prototype accepts host tensors only")
@@ -236,10 +240,10 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                 encoded = rows
                 shapes = [list(row.shape) for row in rows]
                 sizes = [row.numel() * row.element_size() for row in rows]
-        elif isinstance(column, NonTensorStack):
+        elif isinstance(column, (NonTensorStack, list)):
             kind, dtype = "object", "msgpack"
             with tracing.stage("python.prepare.object_list"):
-                values = column.tolist()
+                values = column.tolist() if isinstance(column, NonTensorStack) else column
             with tracing.stage("python.prepare.object_pack") as scope:
                 if all(type(value) is str for value in values):
                     encoded = _rust._StringColumn(values)

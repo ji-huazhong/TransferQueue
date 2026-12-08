@@ -160,6 +160,7 @@ def test_routed_tensor_preparation_keeps_selected_views(monkeypatch):
 
 
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
+@pytest.mark.parametrize("wrapped_labels", [False, True])
 @pytest.mark.parametrize(
     "transport",
     [
@@ -167,7 +168,9 @@ def test_routed_tensor_preparation_keeps_selected_views(monkeypatch):
         pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
     ],
 )
-def test_routed_tensor_views_round_trip_without_whole_column_packing(pipeline_depth, transport, monkeypatch):
+def test_routed_tensor_views_round_trip_without_whole_column_packing(
+    pipeline_depth, wrapped_labels, transport, monkeypatch
+):
     from tensordict import NonTensorStack
 
     from transfer_queue.rust import client as native_client
@@ -176,6 +179,7 @@ def test_routed_tensor_views_round_trip_without_whole_column_packing(pipeline_de
     rows = [backing[40:49], backing[3:5], backing[17:17], backing[40:49]]
     expected = [row.clone() for row in rows]
     dense = torch.arange(32).reshape(8, 4)[::2]
+    labels = ["a", "数据", "", "é"]
     owner = NativeStorageData(8, {"transport": transport})
     client = Client(owner.server.endpoint, backend=transport, chunk_bytes=128, pipeline_depth=pipeline_depth)
 
@@ -187,14 +191,14 @@ def test_routed_tensor_views_round_trip_without_whole_column_packing(pipeline_de
         client._put_columns(
             ["a", "b", "c", "d"],
             owner.partition,
-            {"ragged": rows, "dense": dense, "label": NonTensorStack("a", "b", "c", "d")},
+            {"ragged": rows, "dense": dense, "label": NonTensorStack(*labels) if wrapped_labels else labels},
         )
         backing.fill_(-1)
         actual = client.kv_batch_get(["d", "c", "a", "b", "d"], owner.partition)
         for got, index in zip(actual.get("ragged").unbind(), [3, 2, 0, 1, 3], strict=True):
             torch.testing.assert_close(got, expected[index])
         torch.testing.assert_close(actual.get("dense"), dense[[3, 2, 0, 1, 3]])
-        assert actual.get("label").tolist() == ["d", "c", "a", "b", "d"]
+        assert actual.get("label").tolist() == [labels[i] for i in [3, 2, 0, 1, 3]]
         with pytest.raises(ValueError, match="TensorDict"):
             client.kv_batch_put(["a"], owner.partition, {"x": torch.ones(1)})
         with pytest.raises(ValueError, match="row count"):
