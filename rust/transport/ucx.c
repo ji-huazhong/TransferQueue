@@ -14,8 +14,8 @@
 #include "ucx_rma.h"
 #include "ucx_control.h"
 
-// Context calls require MULTI; worker calls are serialized explicitly, including
-// on UCX builds without MULTI workers. Owners retain failed-unmap references.
+// Explicit memory operations share the worker lock because both paths can
+// update transport MR caches. Owners retain failed-unmap references.
 typedef struct {
     ucp_context_h handle;
     ucp_worker_h worker;
@@ -203,7 +203,10 @@ int tq_ucx_region_map(tq_ucx *channel, void *address, size_t length, tq_region *
     // UCX uses on-demand registration where supported, otherwise ordinary
     // registration. Completion/drain still precedes every unmap and release.
     params.flags = UCP_MEM_MAP_NONBLOCK;
-    ucs_status_t status = ucp_mem_map(channel->owner->context->handle, &params, &mapped->memh);
+    tq_context *context = channel->owner->context;
+    pthread_mutex_lock(&context->worker_lock);
+    ucs_status_t status = ucp_mem_map(context->handle, &params, &mapped->memh);
+    pthread_mutex_unlock(&context->worker_lock);
     if (status != UCS_OK) { free(mapped); return status; }
     mapped->owner = channel->owner; mapped->address = address; mapped->length = length;
     ++channel->owner->mapped_regions;
@@ -214,7 +217,10 @@ int tq_ucx_region_map(tq_ucx *channel, void *address, size_t length, tq_region *
 
 int tq_ucx_region_unmap(tq_ucx *channel, tq_region *region) {
     if (!region || region->owner != channel->owner) return UCS_ERR_INVALID_PARAM;
-    ucs_status_t status = ucp_mem_unmap(channel->owner->context->handle, region->memh);
+    tq_context *context = channel->owner->context;
+    pthread_mutex_lock(&context->worker_lock);
+    ucs_status_t status = ucp_mem_unmap(context->handle, region->memh);
+    pthread_mutex_unlock(&context->worker_lock);
     if (status == UCS_OK) { --channel->owner->mapped_regions; free(region); }
     return status;
 }
@@ -885,7 +891,11 @@ int tq_ucx_region_pack(tq_ucx *channel, tq_region *region, void **key, size_t *l
     *key = NULL; *length = 0;
     if (!channel || !region || region->owner != channel->owner) return UCS_ERR_INVALID_PARAM;
     if (!channel->rma) return UCS_ERR_UNSUPPORTED;
-    return ucp_rkey_pack(channel->owner->context->handle, region->memh, key, length);
+    tq_context *context = channel->owner->context;
+    pthread_mutex_lock(&context->worker_lock);
+    ucs_status_t status = ucp_rkey_pack(context->handle, region->memh, key, length);
+    pthread_mutex_unlock(&context->worker_lock);
+    return status;
 }
 
 void tq_ucx_key_release(void *key) { if (key) ucp_rkey_buffer_release(key); }

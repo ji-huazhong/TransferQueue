@@ -8,6 +8,37 @@ use super::*;
 use crate::{output::BatchOutput, protocol::Field, transport::OutputRequest};
 use std::{cell::RefCell, sync::mpsc, thread};
 
+#[test]
+fn concurrent_registration_key_packing_and_close_preserve_shared_context() {
+    let factory = Arc::new(context::SharedContext::default());
+    let start = Arc::new(crate::transport::probe_gate::StartGate::new(8));
+    let owners: Vec<_> = (0..8)
+        .map(|id| {
+            let factory = Arc::clone(&factory);
+            let start = Arc::clone(&start);
+            thread::spawn(move || {
+                let channel = Arc::new(factory.open_channel().unwrap());
+                start.wait(Duration::from_secs(30)).unwrap();
+                for round in 0..64 {
+                    let length = (1 + (round + id) % 16) * 16384;
+                    let bytes = Arc::new(vec![id as u8; length]);
+                    let mut region =
+                        registered::RegisteredRegion::owned(Arc::clone(&channel), bytes, 0..length)
+                            .unwrap();
+                    let key =
+                        pack_region(&channel, region.send_buffer(0..length).unwrap()).unwrap();
+                    assert_eq!(key.length, length);
+                    region.unmap().unwrap();
+                }
+            })
+        })
+        .collect();
+    for owner in owners {
+        owner.join().unwrap();
+    }
+    factory.close();
+}
+
 type CompletionGate = (mpsc::Sender<()>, Arc<BatchOutput>);
 thread_local! {
     static FIRST_WINDOW: RefCell<Option<CompletionGate>> = const { RefCell::new(None) };
