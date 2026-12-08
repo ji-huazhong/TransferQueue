@@ -251,6 +251,41 @@ Linux wheel builds target Python 3.10–3.14 on `x86_64` and `aarch64`, with a s
    The former controller-only selectors have been removed. See
    [Rust backend](docs/rust_backend.md) for builds, transport selection and validation.
 
+### Recommended Linux memory configuration for Rust UCX
+
+We recommend enabling **Transparent Huge Pages (THP) in `madvise` mode** on both
+client and storage hosts. THP can reduce page allocation, page-table and memory
+reclamation costs when copying payloads into private buffers. Check the existing
+policy; the active value appears in brackets:
+
+```bash
+cat /sys/kernel/mm/transparent_hugepage/enabled
+```
+
+To select `madvise` on a host that supports THP, an administrator can run:
+
+```bash
+echo madvise | sudo tee /sys/kernel/mm/transparent_hugepage/enabled
+```
+
+This runtime setting does not persist across reboot; configure it through the
+host's deployment or boot configuration for persistent use. Containers generally
+share the host policy, so configure the hosts running the clients and storage
+services.
+
+TQ automatically requests huge pages for eligible private receive and output
+buffers when the system and process allow them; **no additional TQ option is
+needed**. `madvise` lets applications opt in to THP. TQ also honors an existing
+`always` policy and leaves the host's THP and defragmentation settings unchanged.
+If THP is disabled, unsupported or the hint fails, TQ retains its existing copy
+path. An accepted hint does not guarantee huge-page allocation: memory
+fragmentation and kernel policy still affect the result.
+
+This recommendation is supported by [first-round profiling and E2E measurements](devlog/2026-12-08-private-hugepages.md).
+Performance remains environment-dependent; validate first-request and sustained
+throughput on your deployment. RDMA receive windows remain bounded, and final
+output tensors are not registered for RDMA.
+
 ### Build wheel package from source code
 
 1. Clone the source code from the GitHub repository

@@ -89,6 +89,13 @@ UCX always uses the reference implementation's direct RMA path. No separate
 CLI flag or environment variable is required. The native client's
 `startup_metrics["direct_rma"]` records the selected execution path.
 
+For Linux deployments, enable transparent huge pages in `madvise` mode on both
+client and storage hosts; see the [memory configuration recommendation](../README.md#recommended-linux-memory-configuration-for-rust-ucx).
+The native copy path automatically advises eligible private buffers when the
+system and process permit THP. No new TQ switch or host-policy changes are made
+by the library. Availability and performance depend on the kernel and memory
+state; this does not register final output tensors for RDMA.
+
 Run `cargo test --locked` and `python -m pytest -q tests/test_rust_native.py`
 to check the native build. Integration acceptance additionally requires the
 queue API, sampler, checkpoint and transport tests on the selected backend.
