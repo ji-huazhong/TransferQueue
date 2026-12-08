@@ -43,5 +43,17 @@ ready 的既有 ping 增加可选 `prepare_transport` 标记。存储服务保�
 Clippy 排除原有非 UCX dead-code 和单元素 Range 向量两类提示后通过。
 首次本地 Rust 命令自动选择了缺少运行时库的 Python 解释器；显式使用项目虚拟
 环境重新执行后通过，不计首次进程加载失败为功能验证通过。
-完整 Python 回归正在运行；Linux UCX 回归与原条件双节点 Small/Large 两轮
-profiling 尚待完成。正式验收仍是关闭 profiling、四轮含首轮与完整输出释放。
+扩展重建后的完整 Python 回归为 1,066 passed、30 skipped、4 warnings。
+Linux UCX 回归与原条件双节点 Small/Large 两轮 profiling 已提交，尚在等待
+调度，不能把本地跳过的 UCX 测试视为通过。正式验收仍是关闭 profiling、
+四轮含首轮与完整输出释放。
+
+
+## Large 的继续诊断
+
+上一轮输出复制的累计 CPU 除以区间并集，得到平均约 7.3 个核，既有 copy worker
+为 8。这说明当前复制阶段的并行度已较高，不能仅靠增加切分、搬动连接准备或
+消除元数据查询来解释达到 200 Gb/s 的路径。每页处理成本仍需降低。
+现有 Large 证据是完整阶段、CPU 和缺页计数；此前内核调用栈主要属于 Medium，
+不能直接替代本轮 Large 的细分归因。后续采集需匹配 workload、轮次和原 API
+边界，区分页分配、记账、页表与复制，并保留采集完整性检查。
