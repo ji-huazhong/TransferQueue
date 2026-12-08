@@ -150,9 +150,7 @@ impl Drop for CopyActivity<'_> {
 }
 
 fn task_width(total: usize, workers: usize, active: usize) -> usize {
-    let tasks = (workers * TASKS_PER_WORKER)
-        .div_ceil(active)
-        .clamp(1, workers);
+    let tasks = (workers * TASKS_PER_WORKER).div_ceil(active).max(1);
     total.div_ceil(tasks).max(1)
 }
 
@@ -528,10 +526,8 @@ impl CopyExecutor {
         // shares these tasks across this client's fixed pool, including a large
         // single field or one endpoint. Split mutable slices prove disjointness.
         self.run(|| {
-            tasks
-                .into_par_iter()
-                .enumerate()
-                .for_each(|(index, (batch, task_bytes))| {
+            tasks.into_par_iter().with_max_len(1).enumerate().for_each(
+                |(index, (batch, task_bytes))| {
                     let _task_context = trace::enter(batch[0].2.context);
                     let id = if observing { trace::id() } else { 0 };
                     copy_observation::ready_wait(
@@ -580,7 +576,8 @@ impl CopyExecutor {
                         }
                         sample = false;
                     }
-                })
+                },
+            )
         })
     }
 
@@ -804,18 +801,15 @@ mod tests {
     #[test]
     fn adaptive_split_preserves_low_load_supply_and_bounded_work() {
         for workers in [1, 2, 3, 8, 32, 64] {
-            for total in [0, 1, 129, 8191, 8 * 1024 * 1024] {
-                for active in 1..=TASKS_PER_WORKER {
-                    assert_eq!(
-                        task_width(total, workers, active),
-                        total.div_ceil(workers).max(1)
-                    );
+            for total in [0usize, 1, 129, 8191, 8 * 1024 * 1024] {
+                if total > workers {
+                    assert!(total.div_ceil(task_width(total, workers, 1)) > workers);
                 }
                 let mut previous = 0;
                 for active in 1..=256 {
                     let width = task_width(total, workers, active);
                     assert!(width >= previous);
-                    assert!(total.div_ceil(width) <= workers);
+                    assert!(total.div_ceil(width) <= workers * TASKS_PER_WORKER);
                     previous = width;
                 }
             }
