@@ -6,6 +6,9 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **200 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 200 Gb/s 对应每方向 2.359296 秒，历史目标和测量保持原归属。
+下一次完整复测在普通 Large 达标后运行：同源码、同节点对，普通与 complex 的
+Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
+以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
 最新[私有缓冲透明大页诊断](2026-12-08-private-hugepages.md) `d3b6346` 已完成
 双端核验，Small 首轮 PUT / GET / E2E 为 **39.60 / 56.20 / 46.46 Gb/s**，
 Large 为 **163.97 / 180.93 / 172.03 Gb/s**。profiling 开启，GET 包含完整输出释放。
