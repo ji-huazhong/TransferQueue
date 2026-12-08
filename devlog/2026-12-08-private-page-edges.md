@@ -2,7 +2,8 @@
 
 状态：候选由 `57b744d` 和 `a3ee4a1` 两个独立实现提交组成。Rust 回归
 **178 passed、4 ignored**，Clippy、扩展重建、compileall、格式和差异检查通过。
-完整 Python 回归进行中，Linux/UCX 回归和 E2E 尚待验证，没有新的吞吐结论。
+完整 Python 回归为 **1,066 passed、30 skipped、4 条既有 warning**，685.53 秒。
+双端 Linux 构建和 UCX 回归通过；E2E 尚待完成归档核验，没有新的已核验吞吐结论。
 
 [上一轮完整结果](2026-12-08-source-gather-copy.md)的普通 Large PUT 为
 2.812323 秒、167.78 Gb/s，GET 为 2.387780 秒、197.61 Gb/s，profiling 开启。
