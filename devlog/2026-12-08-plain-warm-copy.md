@@ -85,7 +85,9 @@ Read 约为 99.530 / 47.982 ms，同一连接已有更早完成的 Read。
 两版双端的 Linux Rust/UCX 构建和回归均成功，每端 Python UCX **16 passed**、
 采集工具 **4 passed**。两版每端各 147 份源码哈希、原生扩展、原性能脚本、
 全部数据与 trace 归档均核验通过；父任务和两个 worker 均成功结束。
-恢复后的运行时与已核验前版完全一致；本地重建及完整回归正在复验。
+恢复后的运行时与已核验前版完全一致；本地 Rust **178 passed、4 ignored**、
+Clippy、扩展重建和 compileall 通过，加载恢复版扩展后的完整 Python 回归为
+**1,066 passed、30 skipped、4 条既有 warning**。
 
 Large 双向达到 200 Gb/s 后才运行六组四轮无采集矩阵；complex 的目标仍为
 该矩阵中同规模、同方向普通吞吐的 0.9 倍。六组矩阵尚未启动。
