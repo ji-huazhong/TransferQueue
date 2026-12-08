@@ -356,12 +356,21 @@ impl CopyExecutor {
             if length == 0 {
                 return;
             }
-            let width = (length / page).div_ceil(self.limit) * page;
+            // Preserve huge-page boundaries between workers too; splitting a
+            // live huge page during reclaim creates avoidable base-page work.
+            let alignment = page_table_span().unwrap_or(page).max(page);
+            let width = length.div_ceil(self.limit).next_multiple_of(alignment);
+            let interior = &mut bytes[edge..edge + length];
+            let first = copy_fragment(interior.as_ptr() as usize, length, width, Some(alignment));
+            let (first, rest) = interior.split_at_mut(first);
+            let parts: Vec<_> = std::iter::once(first)
+                .chain(rest.chunks_mut(width))
+                .collect();
             let span = trace::Span::new("output.discard_pages", length as u64);
             let context = trace::context();
             let failures: usize = pool.install(|| {
-                bytes[edge..edge + length]
-                    .par_chunks_mut(width)
+                parts
+                    .into_par_iter()
                     .map(|part| {
                         let _context = trace::enter(context);
                         let worker = trace::Span::new("output.discard_worker", part.len() as u64);
@@ -460,10 +469,9 @@ impl CopyExecutor {
         let width = task_width(total, self.limit(), active);
         #[cfg(test)]
         let (width, _probe_activity) = self.probe.plan(width, total, self.limit());
-        let alignment = cold_output
-            .then(page_table_span)
-            .flatten()
-            .filter(|&span| span <= width);
+        // Keep splits inside a contiguous cold range on page-span boundaries,
+        // even when its scheduling quota is smaller. Tasks remain stealable.
+        let alignment = cold_output.then(page_table_span).flatten();
         let observing = copy_observation::enabled();
         let planning = observing.then(|| trace::Span::new("copy.plan", total as u64));
         let ranges = destinations.len();
