@@ -2,7 +2,7 @@
 // Copyright 2026 The TransferQueue Team
 // SPDX-License-Identifier: Apache-2.0
 
-//! Missing-page filling belongs to private allocations, not individual copies.
+//! Page preparation belongs to private allocations, not individual copies.
 use std::mem::MaybeUninit;
 
 pub(crate) struct ColdOutput<'a> {
@@ -27,7 +27,7 @@ impl<'a> ColdOutput<'a> {
 
 pub(crate) struct PageFill {
     #[cfg(target_os = "linux")]
-    registrations: std::sync::RwLock<Vec<linux::Registration>>,
+    regions: std::sync::RwLock<Vec<linux::Region>>,
 }
 
 // Keep the explicit teardown boundary on platforms without page filling too.
@@ -45,10 +45,10 @@ impl PageFill {
         let _ = regions;
         Self {
             #[cfg(target_os = "linux")]
-            registrations: std::sync::RwLock::new(
+            regions: std::sync::RwLock::new(
                 regions
                     .iter()
-                    .filter_map(|&(address, length)| linux::Registration::new(address, length))
+                    .filter_map(|&(address, length)| linux::Region::new(address, length))
                     .collect(),
             ),
         }
@@ -61,18 +61,18 @@ impl PageFill {
         #[cfg(target_os = "linux")]
         {
             let filled = {
-                let registrations = self.registrations.read().unwrap_or_else(|e| e.into_inner());
-                let Some(registration) = registrations.iter().find(|r| r.covers(target)) else {
+                let regions = self.regions.read().unwrap_or_else(|e| e.into_inner());
+                let Some(region) = regions.iter().find(|r| r.covers(target)) else {
                     return false;
                 };
-                registration.copy(source, target)
+                region.copy(source, target)
             };
             if filled {
                 return true;
             }
             // Wait for every in-progress fill before closing descriptors. No
             // ordinary fallback can fault on a still-managed missing page.
-            self.registrations
+            self.regions
                 .write()
                 .unwrap_or_else(|e| e.into_inner())
                 .clear();
@@ -101,7 +101,35 @@ mod linux {
         ) -> libc::ssize_t;
     }
 
-    pub(super) struct Registration {
+    fn advise_hugepages(start: usize, end: usize) -> bool {
+        let Some(size) = super::super::page_table_span() else {
+            return false;
+        };
+        let Some(aligned) = start.checked_next_multiple_of(size) else {
+            return false;
+        };
+        if end.saturating_sub(aligned) < size {
+            return false;
+        }
+        let policy = std::fs::read_to_string("/sys/kernel/mm/transparent_hugepage/enabled")
+            .unwrap_or_default();
+        if !(policy.contains("[always]") || policy.contains("[madvise]"))
+            || unsafe { libc::prctl(libc::PR_GET_THP_DISABLE, 0, 0, 0, 0) } != 0
+        {
+            return false;
+        }
+        // Let ordinary faults allocate huge pages under the existing kernel
+        // policy. UFFDIO_COPY instead installs one base page at a time.
+        let span = trace::Span::new("copy.hugepage_advice", (end - start) as u64);
+        let status =
+            unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_HUGEPAGE) };
+        span.finish(status);
+        status == 0
+    }
+
+    pub(super) struct Region {
+        // Without a missing-page registration, ordinary writes follow the
+        // advised kernel policy; actual huge-page allocation is best effort.
         fd: Option<OwnedFd>,
         allocation: std::ops::Range<usize>,
         page: usize,
@@ -109,7 +137,7 @@ mod linux {
         end: usize,
     }
 
-    impl Registration {
+    impl Region {
         pub(super) fn new(address: usize, length: usize) -> Option<Self> {
             let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
             if !page.is_power_of_two() {
@@ -120,6 +148,16 @@ mod linux {
             let end = allocation.end & !(page - 1);
             if end.saturating_sub(start) < 64 * 1024 {
                 return None;
+            }
+            let mut region = Self {
+                fd: None,
+                allocation,
+                page,
+                start,
+                end,
+            };
+            if advise_hugepages(start, end) {
+                return Some(region);
             }
             let span = trace::Span::new("copy.page_fill_prepare", (end - start) as u64);
             let raw = unsafe { tq_page_fill_open() };
@@ -134,13 +172,8 @@ mod linux {
                 // Closing also removes a partially installed registration.
                 return None;
             }
-            Some(Self {
-                fd: Some(fd),
-                allocation,
-                page,
-                start,
-                end,
-            })
+            region.fd = Some(fd);
+            Some(region)
         }
 
         pub(super) fn covers(&self, target: &[MaybeUninit<u8>]) -> bool {
@@ -151,12 +184,24 @@ mod linux {
         }
 
         pub(super) fn copy(&self, source: &[u8], target: &mut [MaybeUninit<u8>]) -> bool {
+            let Some(fd) = &self.fd else {
+                // SAFETY: PageFill checked matching lengths and owned coverage;
+                // the caller retains disjoint source and exclusive target slices.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        source.as_ptr(),
+                        target.as_mut_ptr().cast(),
+                        source.len(),
+                    );
+                }
+                return true;
+            };
             let mut span = trace::Span::new("copy.page_fill", 0);
             // SAFETY: the owner routes every write through PageFill and retains
             // all allocations. The exclusive destination cannot alias the source.
             let status = unsafe {
                 tq_page_fill_copy(
-                    self.fd.as_ref().unwrap().as_raw_fd(),
+                    fd.as_raw_fd(),
                     source.as_ptr().cast(),
                     target.as_mut_ptr().cast(),
                     source.len(),
@@ -171,10 +216,13 @@ mod linux {
         }
     }
 
-    impl Drop for Registration {
+    impl Drop for Region {
         fn drop(&mut self) {
+            let Some(fd) = self.fd.take() else {
+                return;
+            };
             let span = trace::Span::new("copy.page_fill_release", (self.end - self.start) as u64);
-            drop(self.fd.take());
+            drop(fd);
             span.finish(0);
         }
     }
@@ -186,7 +234,7 @@ mod tests {
 
     #[test]
     fn parallel_scatter_keeps_shared_edge_pages_and_permuted_ranges_intact() {
-        let length = 2 * 1024 * 1024 + 41;
+        let length = 6 * 1024 * 1024 + 41;
         let source: Vec<_> = (0..length).map(|i| (i % 251) as u8).collect();
         let mut storage = Vec::<u8>::with_capacity(length);
         let target = &mut storage.spare_capacity_mut()[..length];
@@ -252,7 +300,7 @@ mod tests {
 
     #[test]
     fn fragmented_receive_preserves_edges_and_published_bytes() {
-        let length = 2 * 1024 * 1024 + 41;
+        let length = 6 * 1024 * 1024 + 41;
         let source: Vec<_> = (0..length).map(|i| (i % 251) as u8).collect();
         let mut storage = Vec::<u8>::with_capacity(length + 10);
         storage.spare_capacity_mut()[..5].fill(MaybeUninit::new(121));
@@ -305,7 +353,7 @@ mod tests {
 
     #[test]
     fn abandoned_receive_removes_page_management_before_owner_reuse() {
-        let length = 256 * 1024;
+        let length = 6 * 1024 * 1024;
         let mut storage = Vec::<u8>::with_capacity(length);
         let target = &mut storage.spare_capacity_mut()[..length];
         {
