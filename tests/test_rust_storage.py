@@ -139,24 +139,31 @@ def test_dense_row_preparation_borrows_strided_source():
     assert columns[0].strides == (96, 1)
 
 
-def test_routed_tensor_preparation_keeps_selected_views(monkeypatch):
+@pytest.mark.parametrize("dtype", [torch.uint8, torch.float32, torch.complex64])
+def test_routed_tensor_preparation_keeps_selected_views(monkeypatch, dtype):
     import numpy as np
 
     from transfer_queue.rust import client as native_client
 
-    backing = torch.arange(128, dtype=torch.float32)
-    rows = [backing[40:49], backing[3:5], backing[17:17], backing[40:49]]
+    backing = torch.arange(128).to(dtype)
+    other = torch.arange(16, 32).to(dtype)
+    rows = [backing[40:49], other[3:5], backing[17:17], backing[40:49]]
+    expected = [row.numpy().view("u1").copy() for row in rows]
 
     def forbid_pack(*args, **kwargs):
         pytest.fail("routed tensor views must not be repacked before chunk admission")
 
     monkeypatch.setattr(native_client, "_pack_tensor_values", forbid_pack)
     schema, columns = native_client._prepare({"x": rows}, len(rows), compact_jagged=True)
-    assert schema[0]["sizes"] == [36, 8, 0, 36]
-    assert [row.shape for row in columns[0].values] == [(36,), (8,), (0,), (36,)]
+    sizes = [length * backing.element_size() for length in (9, 2, 0, 9)]
+    assert schema[0]["sizes"] == sizes
+    assert [row.shape for row in columns[0].values] == [(size,) for size in sizes]
     for source, encoded in zip(rows, columns[0].values, strict=True):
         if source.numel():
             assert np.shares_memory(encoded, source.numpy())
+    del rows, backing, other, source
+    for encoded, value in zip(columns[0].values, expected, strict=True):
+        np.testing.assert_array_equal(encoded, value)
 
 
 @pytest.mark.parametrize("pipeline_depth", [None, 2])

@@ -107,6 +107,20 @@ def _tensor_rows(tensor):
     return tensor.detach().as_strided((count, width), (tensor.stride(0), 1)).view(torch.uint8).numpy()
 
 
+def _tensor_row_views(rows):
+    # Routed jagged rows often share storage. One retained byte view avoids
+    # repeated Tensor conversions while slices still expose only selected rows.
+    storages, values = {}, []
+    for row in rows:
+        storage = row.untyped_storage()
+        key = (storage.data_ptr(), storage.nbytes())
+        if key not in storages:
+            storages[key] = row.detach().reshape(-1).view(torch.uint8).as_strided((key[1],), (1,), 0).numpy()
+        start = row.storage_offset() * row.element_size()
+        values.append(storages[key][start : start + row.numel() * row.element_size()])
+    return values
+
+
 class _DenseColumn(NamedTuple):
     values: np.ndarray
     row_bytes: int
@@ -183,7 +197,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                     sizes=[row.numel() * row.element_size() for row in column],
                 )
             )
-            columns.append(_RowColumn([_tensor_view(row) for row in column]))
+            columns.append(_RowColumn(_tensor_row_views(column)))
             continue
         if isinstance(fields, dict) and not isinstance(column, (torch.Tensor, NonTensorStack)):
             # Routed object rows already have their final order. Wrapping them
