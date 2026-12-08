@@ -9,6 +9,9 @@
 下一次完整复测在普通 Large 达标后运行：同源码、同节点对，普通与 complex 的
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
+[私有缓冲内部流式复制候选](2026-12-08-streaming-private-copy.md) `09cf55d`
+已通过本地 Rust 178 项、Python 1,066 项及双端 Linux／UCX 回归；
+Small／Large 首轮诊断执行中，收益待核验，不以候选代码替代实测结果。
 最新[页边缘复制与完整回收](2026-12-08-private-page-edges.md) `a3ee4a1` 已完成
 双端 E2E 核验。Small 首轮 PUT / GET / E2E 为 **37.63 / 18.45 / 24.76 Gb/s**，
 Large 为 **177.59 / 190.83 / 183.97 Gb/s**，profiling 开启、完整输出释放计入。

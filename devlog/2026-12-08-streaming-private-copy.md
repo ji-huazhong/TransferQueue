@@ -1,6 +1,6 @@
 # 私有缓冲内部的流式复制候选
 
-状态：候选已实现，E2E 收益待验证。前轮普通 Large 首轮 PUT / GET 为
+状态：候选 `09cf55d` 已实现，E2E 收益待验证。前轮普通 Large 首轮 PUT / GET 为
 177.59 / 190.83 Gb/s，接收后复制仍占主要时间，见
 [页边缘复制与完整回收](2026-12-08-private-page-edges.md)。
 
@@ -22,7 +22,8 @@ memcpy 采样仍是达到 64 KiB 的调用中每 32 次采一次。采集脚本�
 实际覆盖已变化；不能跨这两类覆盖比较样本数量或推算共同 CPU 百分比。
 
 本地 Rust **178 passed、4 ignored**，Clippy、扩展重建和 compileall 通过，
-已核对实际导入扩展与构建产物哈希一致。完整 Python 回归正在执行。
-双端 Linux／UCX 回归在远端 E2E 之前执行，未通过则不进入性能测试。
+已核对实际导入扩展与构建产物哈希一致。完整 Python 回归为 **1,066 passed、
+30 skipped、4 条既有 warning**，677.49 秒。双端 Linux／UCX 构建和回归均
+已返回成功；逐项记录及完整产物仍待任务结束后核验。
 固定 Small、Large 各首轮 profiling 诊断不变。普通 Large 双向达标后，
 同版本、同节点对运行普通与 complex 六组、四轮无采集矩阵，再优化 complex。
