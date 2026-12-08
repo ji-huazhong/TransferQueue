@@ -9,9 +9,12 @@
 下一次完整复测在普通 Large 达标后运行：同源码、同节点对，普通与 complex 的
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
-[大页提示下统一批量复制](2026-12-08-batched-advised-copy.md) `6944878` 删除
-内部与边缘的独立复制分支，复用已有内核复制及失败回退。Rust 复跑与 Python
-1,066 项通过，双端 Linux／UCX 检查通过；首轮 E2E 仍在验证，收益未确认。
+[大页提示下统一批量复制](2026-12-08-batched-advised-copy.md) `6944878` 已完成
+双端核验，Small 首轮 PUT / GET / E2E 为 **35.62 / 17.54 / 23.51 Gb/s**，
+Large 为 **129.32 / 159.48 / 142.82 Gb/s**，profiling 开启、完整释放计入。
+每节点可用 **8 × 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**。候选未证明
+收益，已撤回；两项尝试后的运行时恢复为 `f824a02`，恢复本身没有新增 E2E。
+Large、Small 稳定性仍未达标，六组无采集矩阵及 complex 优化待做。
 [私有缓冲内部流式复制候选](2026-12-08-streaming-private-copy.md) `09cf55d`
 已完成双端 E2E 核验。Small 首轮 PUT / GET / E2E 为 **35.75 / 64.64 / 46.04
 Gb/s**，Large 为 **168.69 / 158.56 / 163.47 Gb/s**，profiling 开启、完整释放计入。
