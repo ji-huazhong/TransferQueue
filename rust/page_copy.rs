@@ -101,22 +101,18 @@ mod linux {
         ) -> libc::ssize_t;
     }
 
-    fn advise_hugepages(start: usize, end: usize) -> bool {
-        let Some(size) = super::super::page_table_span() else {
-            return false;
-        };
-        let Some(aligned) = start.checked_next_multiple_of(size) else {
-            return false;
-        };
+    fn advise_hugepages(start: usize, end: usize) -> Option<usize> {
+        let size = super::super::page_table_span()?;
+        let aligned = start.checked_next_multiple_of(size)?;
         if end.saturating_sub(aligned) < size {
-            return false;
+            return None;
         }
         let policy = std::fs::read_to_string("/sys/kernel/mm/transparent_hugepage/enabled")
             .unwrap_or_default();
         if !(policy.contains("[always]") || policy.contains("[madvise]"))
             || unsafe { libc::prctl(libc::PR_GET_THP_DISABLE, 0, 0, 0, 0) } != 0
         {
-            return false;
+            return None;
         }
         // Let ordinary faults allocate huge pages under the existing kernel
         // policy. UFFDIO_COPY instead installs one base page at a time.
@@ -124,7 +120,7 @@ mod linux {
         let status =
             unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_HUGEPAGE) };
         span.finish(status);
-        status == 0
+        (status == 0).then_some(size)
     }
 
     pub(super) struct Region {
@@ -132,7 +128,7 @@ mod linux {
         // advised kernel policy; actual huge-page allocation is best effort.
         fd: Option<OwnedFd>,
         allocation: std::ops::Range<usize>,
-        page: usize,
+        page_span: usize,
         start: usize,
         end: usize,
     }
@@ -152,11 +148,12 @@ mod linux {
             let mut region = Self {
                 fd: None,
                 allocation,
-                page,
+                page_span: page,
                 start,
                 end,
             };
-            if advise_hugepages(start, end) {
+            if let Some(span) = advise_hugepages(start, end) {
+                region.page_span = span;
                 return Some(region);
             }
             let span = trace::Span::new("copy.page_fill_prepare", (end - start) as u64);
@@ -185,15 +182,26 @@ mod linux {
 
         pub(super) fn copy(&self, source: &[u8], target: &mut [MaybeUninit<u8>]) -> bool {
             let Some(fd) = &self.fd else {
+                // Only the complete aligned interior can use huge pages. Batch
+                // faults in the partial edge pages through the existing copy path.
+                let address = target.as_ptr() as usize;
+                let first = self.start.next_multiple_of(self.page_span);
+                let last = self.end & !(self.page_span - 1);
+                let before = first.saturating_sub(address).min(target.len());
+                let after = last.saturating_sub(address).min(target.len()).max(before);
+                let (head, rest) = target.split_at_mut(before);
+                let (middle, tail) = rest.split_at_mut(after - before);
+                super::super::copy_cold(&source[..before], head);
                 // SAFETY: PageFill checked matching lengths and owned coverage;
                 // the caller retains disjoint source and exclusive target slices.
                 unsafe {
                     std::ptr::copy_nonoverlapping(
-                        source.as_ptr(),
-                        target.as_mut_ptr().cast(),
-                        source.len(),
+                        source.as_ptr().add(before),
+                        middle.as_mut_ptr().cast(),
+                        middle.len(),
                     );
                 }
+                super::super::copy_cold(&source[after..], tail);
                 return true;
             };
             let mut span = trace::Span::new("copy.page_fill", 0);
@@ -205,7 +213,7 @@ mod linux {
                     source.as_ptr().cast(),
                     target.as_mut_ptr().cast(),
                     source.len(),
-                    self.page,
+                    self.page_span,
                     self.start,
                     self.end,
                 )
