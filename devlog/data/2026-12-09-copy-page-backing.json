@@ -2101,7 +2101,49 @@
           "elapsed_seconds": 154.52281215786934,
           "snapshot_wall_sum_seconds": 0.157186158
         }
-      ]
+      ],
+      "copy_call_final_tail": {
+        "source": "e59defdfb0534bd82bf7dc519fe831edd9ddd721",
+        "results": [
+          {
+            "workload": "normal-small",
+            "round": 1,
+            "calls": 16,
+            "copy_spans": 336,
+            "copied_bytes": 301989888,
+            "final_copy_alone_sum_seconds": 0.005213917000000001,
+            "median_final_copy_alone_ms": 0.29836450000000003,
+            "p95_final_copy_alone_ms": 0.7132860000000001,
+            "maximum_final_copy_alone_ms": 0.7132860000000001,
+            "calls_with_final_copy_alone_over_1ms": 0
+          },
+          {
+            "workload": "normal-medium",
+            "round": 1,
+            "calls": 128,
+            "copy_spans": 4107,
+            "copied_bytes": 8053063680,
+            "final_copy_alone_sum_seconds": 0.010671256999999995,
+            "median_final_copy_alone_ms": 0.0501155,
+            "p95_final_copy_alone_ms": 0.261027,
+            "maximum_final_copy_alone_ms": 0.508859,
+            "calls_with_final_copy_alone_over_1ms": 0
+          },
+          {
+            "workload": "normal-large",
+            "round": 1,
+            "calls": 912,
+            "copy_spans": 29172,
+            "copied_bytes": 58982400000,
+            "final_copy_alone_sum_seconds": 0.8643500179999998,
+            "median_final_copy_alone_ms": 1.0010610000000002,
+            "p95_final_copy_alone_ms": 1.9154120000000001,
+            "maximum_final_copy_alone_ms": 6.122941,
+            "calls_with_final_copy_alone_over_1ms": 459
+          }
+        ],
+        "scope": "Within each synchronous copy.execute span, retain only the part of its last-finishing copy after all other copy spans ended. This excludes initial single-task ramp-up. Observers and post-copy cleanup may continue. It is not proven recoverable time or an explanation of the underlying slow copy."
+      }
     },
     {
       "label": "after",
@@ -4287,7 +4329,49 @@
           "elapsed_seconds": 154.52181372325867,
           "snapshot_wall_sum_seconds": 0.152298689
         }
-      ]
+      ],
+      "copy_call_final_tail": {
+        "source": "308e51def2c06ae2557d111981c7c931bae3225e",
+        "results": [
+          {
+            "workload": "normal-small",
+            "round": 1,
+            "calls": 16,
+            "copy_spans": 336,
+            "copied_bytes": 301989888,
+            "final_copy_alone_sum_seconds": 0.0023441630000000002,
+            "median_final_copy_alone_ms": 0.038439499999999995,
+            "p95_final_copy_alone_ms": 0.7050259999999999,
+            "maximum_final_copy_alone_ms": 0.7050259999999999,
+            "calls_with_final_copy_alone_over_1ms": 0
+          },
+          {
+            "workload": "normal-medium",
+            "round": 1,
+            "calls": 128,
+            "copy_spans": 4110,
+            "copied_bytes": 8053063680,
+            "final_copy_alone_sum_seconds": 0.010768898999999997,
+            "median_final_copy_alone_ms": 0.05220500000000001,
+            "p95_final_copy_alone_ms": 0.299205,
+            "maximum_final_copy_alone_ms": 0.46849,
+            "calls_with_final_copy_alone_over_1ms": 0
+          },
+          {
+            "workload": "normal-large",
+            "round": 1,
+            "calls": 912,
+            "copy_spans": 29172,
+            "copied_bytes": 58982400000,
+            "final_copy_alone_sum_seconds": 0.08727295800000001,
+            "median_final_copy_alone_ms": 0.0354255,
+            "p95_final_copy_alone_ms": 0.198392,
+            "maximum_final_copy_alone_ms": 6.119184,
+            "calls_with_final_copy_alone_over_1ms": 22
+          }
+        ],
+        "scope": "Within each synchronous copy.execute span, retain only the part of its last-finishing copy after all other copy spans ended. This excludes initial single-task ramp-up. Observers and post-copy cleanup may continue. It is not proven recoverable time or an explanation of the underlying slow copy."
+      }
     }
   ],
   "full_six_case_matrix": false,
