@@ -10,8 +10,12 @@
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
 [聚合源页读取候选](2026-12-08-source-gather-copy.md) `f167fcc` 已通过本地
-Rust 178 项、Python 1,066 项及双端 Linux/UCX 回归，E2E 诊断进行中。
-下列仍是最近已完整核验的性能数据，不将候选实现视为已获得性能收益。
+Rust 178 项、Python 1,066 项及双端 Linux/UCX 回归，双端 E2E 核验完成。
+Small 首轮 PUT / GET / E2E 为 **37.51 / 59.32 / 45.96 Gb/s**，Large 为
+**167.78 / 197.61 / 181.48 Gb/s**，profiling 开启、包含完整输出释放。
+每节点可用 **8 × 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**。Small 本轮 GET
+超过目标；Large 仍未双向达标，六组无采集复测待做。两端物理节点与前轮不同，
+暂保留候选诊断存储端瓶颈，不将局部复制下降认定为 E2E 收益。
 最新[复制与回收边界诊断](2026-12-08-page-span-boundaries.md) `3c4dc02` 已完成
 双端核验，Small 首轮 PUT / GET / E2E 为 **39.65 / 17.88 / 24.65 Gb/s**，
 Large 为 **169.36 / 191.89 / 179.92 Gb/s**。profiling 开启，GET 包含完整输出释放。
