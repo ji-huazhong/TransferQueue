@@ -29,7 +29,7 @@ impl CachedWindow {
         }) else {
             return Ok(None);
         };
-        let bytes = Arc::new(vec![0; size]);
+        let bytes = Arc::new(crate::copy_executor::page_copy::zeroed_window(size)?);
         Ok(Some(Self {
             region: registered::RegisteredRegion::owned(Arc::clone(channel), bytes, 0..size)?,
             reservation: Some(reservation),

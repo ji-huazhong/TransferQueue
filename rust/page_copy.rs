@@ -5,6 +5,19 @@
 //! Page preparation belongs to private allocations, not individual copies.
 use std::mem::MaybeUninit;
 
+/// Advise private transport windows before first touch and registration. The
+/// kernel may keep ordinary pages; allocation and byte ownership are unchanged.
+pub(crate) fn zeroed_window(length: usize) -> crate::Result<Vec<u8>> {
+    let mut bytes = Vec::<u8>::new();
+    bytes.try_reserve_exact(length).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    if let Some((start, end)) = linux::page_interior(bytes.as_ptr() as usize, length) {
+        linux::advise_hugepages(start, end);
+    }
+    bytes.resize(length, 0);
+    Ok(bytes)
+}
+
 pub(crate) struct ColdOutput<'a> {
     bytes: &'a mut [MaybeUninit<u8>],
     pages: PageFill,
@@ -101,7 +114,17 @@ mod linux {
         ) -> libc::ssize_t;
     }
 
-    fn advise_hugepages(start: usize, end: usize) -> Option<usize> {
+    pub(super) fn page_interior(address: usize, length: usize) -> Option<(usize, usize)> {
+        let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
+        if !page.is_power_of_two() {
+            return None;
+        }
+        let start = address.checked_next_multiple_of(page)?;
+        let end = address.checked_add(length)? & !(page - 1);
+        (start < end).then_some((start, end))
+    }
+
+    pub(super) fn advise_hugepages(start: usize, end: usize) -> Option<usize> {
         let size = super::super::page_table_span()?;
         let aligned = start.checked_next_multiple_of(size)?;
         if end.saturating_sub(aligned) < size {
@@ -239,6 +262,31 @@ mod linux {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transport_windows_are_initialized_before_publication() {
+        for length in [0, 31, 65_539, 6 * 1024 * 1024 + 41] {
+            let mut bytes = zeroed_window(length).unwrap();
+            assert_eq!(bytes.len(), length);
+            assert!(bytes.iter().all(|&byte| byte == 0));
+            bytes.fill(73);
+            assert!(bytes.iter().all(|&byte| byte == 73));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn window_advice_excludes_partial_allocator_pages() {
+        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+        assert_eq!(linux::page_interior(page, 0), None);
+        assert_eq!(linux::page_interior(page + 1, page), None);
+        assert_eq!(
+            linux::page_interior(page + 1, 3 * page),
+            Some((2 * page, 4 * page))
+        );
+        assert_eq!(linux::page_interior(page, page), Some((page, 2 * page)));
+        assert_eq!(linux::page_interior(usize::MAX - page, 2 * page), None);
+    }
 
     #[test]
     fn parallel_scatter_keeps_shared_edge_pages_and_permuted_ranges_intact() {

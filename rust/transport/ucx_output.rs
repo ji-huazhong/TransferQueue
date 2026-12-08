@@ -106,7 +106,9 @@ impl Connection {
             let allocation =
                 trace::Span::new("ucx.output_window_allocate", (2 * self.window_bytes) as u64);
             for _ in 0..2 {
-                let bytes = Arc::new(vec![0; self.window_bytes]);
+                let bytes = Arc::new(crate::copy_executor::page_copy::zeroed_window(
+                    self.window_bytes,
+                )?);
                 self.output_windows
                     .push(registered::RegisteredRegion::owned(
                         Arc::clone(&self.channel),
