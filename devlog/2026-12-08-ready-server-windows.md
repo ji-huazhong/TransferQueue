@@ -44,8 +44,11 @@ Clippy 排除原有非 UCX dead-code 和单元素 Range 向量两类提示后通
 首次本地 Rust 命令自动选择了缺少运行时库的 Python 解释器；显式使用项目虚拟
 环境重新执行后通过，不计首次进程加载失败为功能验证通过。
 扩展重建后的完整 Python 回归为 1,066 passed、30 skipped、4 warnings。
-Linux UCX 回归与原条件双节点 Small/Large 两轮 profiling 已提交，尚在等待
-调度，不能把本地跳过的 UCX 测试视为通过。正式验收仍是关闭 profiling、
+先前提交的双节点两轮诊断按用户要求更换队列，在分配节点前取消，没有性能产物。
+新任务使用相同源码、依赖与资源配置，按最新要求仅采集 Small 和 Large 各首轮
+PUT/GET，并增加复制与释放的内核调用栈采样。轮数缩短及其派生存储容量变化见
+[性能约束](constraints.md)；额外采集开销计入本次诊断。Linux UCX 回归与性能
+结果尚待返回，不能把本地跳过的 UCX 测试视为通过。正式验收仍是关闭 profiling、
 四轮含首轮与完整输出释放。
 
 
