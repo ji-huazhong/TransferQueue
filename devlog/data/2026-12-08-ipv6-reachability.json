@@ -1,0 +1,101 @@
+{
+  "source": "5d4d58d9b358051d5639a6b6153c3501b01e5863",
+  "status": "cross_node_preflight_failed",
+  "profiling": true,
+  "throughput_results": [],
+  "conditions": {
+    "workloads": [
+      "normal-small",
+      "normal-medium",
+      "normal-large"
+    ],
+    "rounds_per_case": 1,
+    "storage_units": 16,
+    "physical_nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "ucx_tls": "rc,self",
+    "ucx_roce_reachability_mode": "local_subnet",
+    "gid_family": "IPv6",
+    "gid_index": 3,
+    "resources_per_node": {
+      "cpu": 6400,
+      "gpu": 800,
+      "memory": 512000
+    }
+  },
+  "environments": [
+    {
+      "role": "client",
+      "architecture": "x86_64",
+      "platform": "Linux-5.10.134-16.101.al8.x86_64-x86_64-with-glibc2.39",
+      "base_page_bytes": 4096,
+      "transparent_hugepage": "always madvise [never]",
+      "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]"
+    },
+    {
+      "role": "storage",
+      "architecture": "x86_64",
+      "platform": "Linux-5.10.134-16.101.al8.x86_64-x86_64-with-glibc2.39",
+      "base_page_bytes": 4096,
+      "transparent_hugepage": "always madvise [never]",
+      "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]"
+    }
+  ],
+  "hardware": {
+    "hardware": [
+      {
+        "role": "client",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible mlx5 VF functions have one sibling PCI function with vendor 0x15b3 and device 0x1021 under each recorded parent.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 VF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      },
+      {
+        "role": "storage",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible mlx5 VF functions have one sibling PCI function with vendor 0x15b3 and device 0x1021 under each recorded parent.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 VF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    ],
+    "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+  },
+  "checks": [
+    {
+      "role": "client",
+      "rust_passed": 158,
+      "rust_ignored": 5,
+      "python_ucx_passed": 16,
+      "diagnostic_checks_passed": 4,
+      "source_files_verified": 147,
+      "registration_trace_valid": true,
+      "native_trace_complete": false
+    },
+    {
+      "role": "storage",
+      "rust_passed": 158,
+      "rust_ignored": 5,
+      "python_ucx_passed": 16,
+      "diagnostic_checks_passed": 4,
+      "source_files_verified": 147,
+      "registration_trace_valid": true,
+      "native_trace_complete": true
+    }
+  ],
+  "both_archives_verified": true,
+  "native_binaries_match": true,
+  "failure": {
+    "stage": "ordinary Small cross-node preflight",
+    "message": "Destination is unreachable",
+    "ucx_reason": "Local and remote IPv6 RoCE addresses were classified as different /128 subnets; local_subnet reachability rejected the connection.",
+    "medium_and_large_started": false
+  },
+  "scope": "Local UCX tests passed on both nodes. Cross-node readiness failed before any measured workload; there are no throughput results. Client trace is incomplete and cannot be treated as a verified performance trace. Host THP policy was not changed."
+}
