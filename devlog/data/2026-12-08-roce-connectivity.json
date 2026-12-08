@@ -1,0 +1,87 @@
+{
+  "source": "a5991f71767f415328d3766f204139176cb6a251",
+  "scope": "Two-node UCX connectivity diagnostic, not TransferQueue E2E throughput.",
+  "ucx_version": "1.23.0",
+  "same_frozen_ucx_binaries": true,
+  "physical_nodes": 2,
+  "transport": "rc,self",
+  "endpoint_error_mode": "peer",
+  "message_bytes": 65536,
+  "iterations": 128,
+  "warmup_iterations": 0,
+  "both_archive_checksums_valid": true,
+  "tests": [
+    {
+      "mode": "route",
+      "test": "tag_lat",
+      "returncodes": [
+        255,
+        255
+      ],
+      "bootstrap_completed": true,
+      "data_validation_enabled": true,
+      "passed": false
+    },
+    {
+      "mode": "route",
+      "test": "ucp_get",
+      "returncodes": [
+        255,
+        255
+      ],
+      "bootstrap_completed": true,
+      "data_validation_enabled": false,
+      "passed": false
+    },
+    {
+      "mode": "local_subnet",
+      "test": "tag_lat",
+      "returncodes": [
+        0,
+        0
+      ],
+      "bootstrap_completed": true,
+      "data_validation_enabled": true,
+      "passed": true
+    },
+    {
+      "mode": "local_subnet",
+      "test": "ucp_get",
+      "returncodes": [
+        0,
+        0
+      ],
+      "bootstrap_completed": true,
+      "data_validation_enabled": false,
+      "passed": true
+    },
+    {
+      "mode": "all",
+      "test": "tag_lat",
+      "returncodes": [
+        0,
+        0
+      ],
+      "bootstrap_completed": true,
+      "data_validation_enabled": true,
+      "passed": true
+    },
+    {
+      "mode": "all",
+      "test": "ucp_get",
+      "returncodes": [
+        0,
+        0
+      ],
+      "bootstrap_completed": true,
+      "data_validation_enabled": false,
+      "passed": true
+    }
+  ],
+  "limits": [
+    "Tag pingpong validates payload data; the GET test checks successful operation completion without its own payload validation option.",
+    "An earlier invalid probe used incorrect optional-argument syntax and never reached UCX endpoint creation. Its outcomes are excluded.",
+    "local_subnet can fall back to a zero-bit prefix when the associated interface mask is unavailable; subnet isolation is not established by this probe.",
+    "The diagnostic measures no TransferQueue workload and cannot establish application throughput or active rail count."
+  ]
+}
