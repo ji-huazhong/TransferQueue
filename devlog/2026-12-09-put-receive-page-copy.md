@@ -66,7 +66,8 @@ Medium 接收复制累计 CPU 同样由 **1.967 秒增至 2.735 秒**，minor fa
 脚本、注册记录及 trace 完整性和归档校验均通过，两个 worker 正常退出。
 [完整测量与筛选后的证据](data/2026-12-09-put-receive-page-copy.json)。
 恢复后本地 Rust **180 passed、4 ignored**，Clippy、格式、扩展重建、
-实际导入产物及 compileall 检查通过；恢复后的完整 Python 回归进行中。
+实际导入产物及 compileall 检查通过；恢复后的完整 Python 回归为
+**1,066 passed、30 skipped、1 条既有 warning**，599.12 秒。
 
 ## 后续 PUT 方向
 

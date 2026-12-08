@@ -1,0 +1,161 @@
+{
+  "server_copy_gaps": {
+    "source": "807a35ab1cce58a6929a43e8612386056327b7ba",
+    "workload": "normal-large",
+    "copy_threads": 8,
+    "copied_bytes": 58982400000,
+    "results": [
+      {
+        "kind": "within_request",
+        "count": 6368,
+        "summed_thread_seconds": 0.230796999,
+        "median_milliseconds": 0.016214,
+        "p95_milliseconds": 0.18981,
+        "maximum_milliseconds": 1.314794,
+        "stage_overlap_thread_seconds": {
+          "ucx.recv.metadata": 0.0,
+          "ucx.recv.payload": 0.067451286,
+          "ucx.receive_alloc_init": 0.0,
+          "copy.hugepage_advice": 0.0,
+          "server.prepare": 0.0,
+          "server.write_lock_wait": 0.0,
+          "server.write_lock_hold": 0.0,
+          "ucx.packet_send": 0.0,
+          "trace.ucx_emit": 0.086907855,
+          "ucx.post_lock_wait": 0.015253627,
+          "ucx.post_call": 0.041998175,
+          "any_selected_stage": 0.154359141
+        },
+        "unclassified_thread_seconds": 0.076437858
+      },
+      {
+        "kind": "between_requests",
+        "count": 904,
+        "summed_thread_seconds": 4.635700021,
+        "median_milliseconds": 4.091672,
+        "p95_milliseconds": 8.688436,
+        "maximum_milliseconds": 63.753273,
+        "stage_overlap_thread_seconds": {
+          "ucx.recv.metadata": 3.444623161,
+          "ucx.recv.payload": 0.10855908,
+          "ucx.receive_alloc_init": 0.21479289,
+          "copy.hugepage_advice": 0.237946643,
+          "server.prepare": 0.439200259,
+          "server.write_lock_wait": 0.006047729,
+          "server.write_lock_hold": 0.400211483,
+          "ucx.packet_send": 0.036913998,
+          "trace.ucx_emit": 0.058426277,
+          "ucx.post_lock_wait": 0.010844242,
+          "ucx.post_call": 0.014515999,
+          "any_selected_stage": 4.515927082
+        },
+        "unclassified_thread_seconds": 0.119772939
+      }
+    ],
+    "scope": "Adjacent copy spans on each server thread, paired to this measured PUT by request context. Gaps across threads overlap; summed thread seconds are not API wall time. Nested stage coverage overlaps and cannot be added. No cross-host clock subtraction. First and last idle edges of each thread are excluded."
+  },
+  "client_copy_gaps": {
+    "source": "807a35ab1cce58a6929a43e8612386056327b7ba",
+    "snapshot_global_gaps_seconds": 0.703040328,
+    "stages": [
+      {
+        "stage": "routing.snapshot",
+        "count": 912,
+        "wall_union_seconds": 2.01235718,
+        "wall_sum_seconds": 2.01235718,
+        "intersects_no_copy_seconds": 0.112039029
+      },
+      {
+        "stage": "batch_put.source_plan",
+        "count": 912,
+        "wall_union_seconds": 0.255640213,
+        "wall_sum_seconds": 0.338218967,
+        "intersects_no_copy_seconds": 0.067488912
+      },
+      {
+        "stage": "ffi.gil_reacquire",
+        "count": 944,
+        "wall_union_seconds": 0.491002075,
+        "wall_sum_seconds": 0.52793877,
+        "intersects_no_copy_seconds": 0.034464973
+      },
+      {
+        "stage": "ffi.gil_released",
+        "count": 944,
+        "wall_union_seconds": 2.636505366,
+        "wall_sum_seconds": 16.537922957,
+        "intersects_no_copy_seconds": 0.701329165
+      },
+      {
+        "stage": "ffi.request_wait",
+        "count": 912,
+        "wall_union_seconds": 2.602639868,
+        "wall_sum_seconds": 13.411405716,
+        "intersects_no_copy_seconds": 0.697703707
+      },
+      {
+        "stage": "ffi.request_submit",
+        "count": 912,
+        "wall_union_seconds": 2.085136002,
+        "wall_sum_seconds": 2.365892646,
+        "intersects_no_copy_seconds": 0.182777866
+      },
+      {
+        "stage": "client.rpc",
+        "count": 912,
+        "wall_union_seconds": 2.648883963,
+        "wall_sum_seconds": 17.879978315,
+        "intersects_no_copy_seconds": 0.702827458
+      },
+      {
+        "stage": "client.queue_wait",
+        "count": 912,
+        "wall_union_seconds": 0.008639669,
+        "wall_sum_seconds": 0.008639669,
+        "intersects_no_copy_seconds": 0.008630304
+      }
+    ],
+    "scope": "Whole-actor same-host unions. Several native calls/threads overlap, so categories overlap and are not additive. GIL reacquisition overlap is not proof that the GIL was available or that waiting caused the copy gap."
+  },
+  "completion_order": {
+    "source": "807a35ab1cce58a6929a43e8612386056327b7ba",
+    "api_runs": 16,
+    "put_chunks": 912,
+    "put_rpc_count": 912,
+    "wait_count": 912,
+    "newer_completion_wait_union_seconds": 0.024186056,
+    "copy_gap_seconds": 0.703040328,
+    "copy_gap_with_newer_completed_seconds": 0.007285583,
+    "scope": "RPC span completion precedes result-channel delivery and is only a completion candidate. Intersections are an upper bound on eligible idle time, not measured savings; caller submission and budget ownership still need verification."
+  },
+  "active_rpcs": {
+    "source": "807a35ab1cce58a6929a43e8612386056327b7ba",
+    "workload": "normal-large",
+    "rpc_count": 912,
+    "rpc_occupancy_seconds": {
+      "0": 0.067908334,
+      "1": 0.017368548,
+      "2": 0.009226229,
+      "3": 0.010688405,
+      "4": 0.032824298,
+      "5": 0.103602442,
+      "6": 0.618983612,
+      "7": 1.400642412,
+      "8": 0.455548017
+    },
+    "rpc_occupancy_during_copy_gaps_seconds": {
+      "0": 0.00021287,
+      "1": 0.003269561,
+      "2": 0.001269771,
+      "3": 0.001997713,
+      "4": 0.003466715,
+      "5": 0.011800634,
+      "6": 0.059778073,
+      "7": 0.165696974,
+      "8": 0.455548017
+    },
+    "copy_gap_seconds": 0.703040328,
+    "scope": "Same client actor window and clock. An RPC span includes send, receive and software progress, not pure network time. This counts active RPCs, not admission-credit ownership or CPU utilization. First and last idle edges of the snapshot workers are excluded."
+  },
+  "scope": "Analysis of the same verified first-round baseline; no new benchmark or performance improvement."
+}
