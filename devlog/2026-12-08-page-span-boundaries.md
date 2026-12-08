@@ -1,7 +1,9 @@
 # 复制与回收沿页跨度切分
 
-状态：候选已实现，本地 Rust **178 passed、4 ignored**，扩展重建、compileall、
-Clippy、格式和差异检查通过。完整 Python 回归运行中，Linux/UCX 与 E2E 待验证。
+状态：候选 `3c4dc02` 已实现，本地 Rust **178 passed、4 ignored**，扩展重建、
+compileall、Clippy、格式和差异检查通过。完整 Python 回归为 **1,066 passed、
+30 skipped、4 条既有 warning**，681.75 秒。Linux 两端构建及 UCX 回归成功，
+E2E 正在执行，完整归档核验待完成。
 没有新的吞吐结论；当前数据仍属于[上一版透明大页诊断](2026-12-08-private-hugepages.md)。
 
 上一版 Large 首轮 PUT 为 **2.877720 秒、163.97 Gb/s**，GET 为 **2.607932 秒、
@@ -26,6 +28,11 @@ Clippy、格式和差异检查通过。完整 Python 回归运行中，Linux/UCX
 线程、资源额度、API 和数据布局不变，无负载、shape、SU 数或机型专用分支。
 
 已有非对齐边缘、乱序与变长 scatter、重复写入、并发复制、完整回收及 canary
-回归覆盖这些路径。后续使用原 Small、Large 各首轮、16 SU、双节点全远端、ready
+回归覆盖这些路径。正在执行原 Small、Large 各首轮、16 SU、双节点全远端、ready
 及同一套 profiling；同时核对吞吐、复制任务数量和输出释放，避免减少任务后
 并行度下降而仍把局部 CPU 改善称为收益。四轮验收与 complex 继续等待诊断达标。
+
+两端预检均为 x86_64、4 KiB 基础页，THP 为 `madvise`、defrag 为 `never`，
+每节点可用网卡均为 **8 × 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**。
+完整可见 GPU 身份集合确认：存储节点与上一轮相同，客户端节点不同。
+源码归档、运行时、采集脚本、负载和资源配置均已核对，性能差异仍须结合阶段数据判断。
