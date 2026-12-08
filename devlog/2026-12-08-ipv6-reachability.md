@@ -38,7 +38,8 @@ ready 仍逐连接执行协议 ping，真正不可达的 peer 仍失败，UCX pa
 后续用不设置该变量的两节点测试核验，不将显式 `all` 的旧版本结果
 当成新默认已验证的证据。修复 `ae643aa` 已通过 compileall、格式检查和
 Python 全量回归（1,066 passed、30 skipped；一条已有 PyTorch 警告）。
-不设置变量的 Linux/UCX 双节点验证仍待完成。
+后续不设置变量的 Linux/UCX 双节点验证已完成，覆盖三组首轮完整 E2E，
+见[允许透明大页时的诊断](2026-12-08-thp-enabled-first-round.md)。
 
 客户端原生 trace 未正常完成；两端注册记录检查通过，服务端 trace 检查
 通过。因此只将现有日志用于错误定位，不把它当成完整性能 profiling。

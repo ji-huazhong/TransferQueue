@@ -11,8 +11,15 @@ Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组�
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
 [RoCE 可达性预检修复](2026-12-08-ipv6-reachability.md)去掉测试脚本按环境
 固定子网模式的做法；后端统一以实际协议握手检查连通性，保留显式 UCX
-配置和失败处理。不设置环境变量的双节点验证待完成。
-显式 `all` 的 `5d4d58d` 重试已完成双端核验：Small 首轮 PUT / GET / E2E
+配置和失败处理。不设置环境变量的 `ae643aa` 已完成双节点验证及
+[三组首轮诊断](2026-12-08-thp-enabled-first-round.md)：Small PUT / GET / E2E
+为 **37.98 / 67.41 / 48.58 Gb/s**，Medium 为 **96.21 / 149.42 / 117.05 Gb/s**，
+Large 为 **94.41 / 192.77 / 126.74 Gb/s**。每节点 **8 × 200 Gb/s ConnectX-7
+PF，RoCE v2**；两端 THP=`madvise`、defrag=`never`。Large PUT 的接收后复制
+覆盖 4.911 秒，累计 CPU 33.231 秒，记录约 1,169 万次 minor fault；下一步
+优先处理 PUT 页面准备和复制。Small 本轮 GET 达标，Large 双向未达标，
+六组无采集复测待做。允许 THP 和提示成功不保证实际大页分配。
+此前显式 `all` 的 `5d4d58d` 重试已完成双端核验：Small 首轮 PUT / GET / E2E
 为 **32.59 / 38.06 / 35.11 Gb/s**，Medium 为 **75.14 / 70.21 / 72.59 Gb/s**，
 Large 为 **105.57 / 77.42 / 89.33 Gb/s**。每节点 **8 × 200 Gb/s ConnectX-7
 VF，RoCE v2**；两端 **THP=never**。Large 完整 GET 6.095 秒中，页面释放
@@ -24,7 +31,7 @@ VF，RoCE v2**；两端 **THP=never**。Large 完整 GET 6.095 秒中，页面�
 当前没有据此增加窗口或改写完成顺序，继续检查请求边界与页处理。
 [按窗口完成复制的候选](2026-12-08-scoped-output-copy.md)直接提交复制叶子
 任务，避免外层嵌套 join 延迟窗口归还；本地 Rust **180 项**、Python
-**1,066 项**及双端 Linux/UCX 检查通过。最新三组结果见上述重试记录，
+**1,066 项**及双端 Linux/UCX 检查通过。最新三组结果见上述首轮诊断，
 同节点源码对照未完成，尚无性能收益结论。
 [统一私有目标的批量页复制候选](2026-12-08-destination-page-copy.md)已完成
 同节点首轮对照和双端核验，候选已撤回至 `50483aa`。前版／候选 Large
