@@ -6,16 +6,19 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
-最新[对象和变长 Tensor 行准备对照](2026-12-09-row-preparation.md)已完成
-同节点首轮 profiling 和双端核验，候选 `f42a98c`。Complex Medium PUT / GET /
-E2E 为 **28.34 / 52.53 / 36.82 Gb/s**；PUT 比同节点基线提高约 6.6%，列准备
-从 0.959 降至 0.134 秒，UCX 显式注册仍占 1.174 秒。候选普通 Small 为
-**26.68 / 18.78 / 22.04 Gb/s**，GET Read 完成区间出现约 100 ms 慢样本；
-普通 Large 为 **170.53 / 193.59 / 181.33 Gb/s**，基线 PUT 则仅 116.37 Gb/s。
-每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，THP=`madvise`。两项 PUT
-简化已保留，完整本地 Python **1,070 passed、32 skipped**；普通数据稳定性、
-Complex 的 0.9 倍目标和六组四轮无采集验收均未完成。下一步核对变长数据的
-缓冲及注册复用、按完成列解码，以及 Small Read 慢样本。
+最新[可变长度发送缓冲对照](2026-12-09-growing-buffer-cache.md)已完成同节点
+首轮 profiling 和双端核验，候选 `6388ee3`。Complex Medium PUT / GET / E2E
+为 **37.15 / 53.78 / 43.94 Gb/s**；PUT 比同节点基线提高 **33.6%**，新分配
+从 61 降至 42 次，源缓冲硬件注册从 488 降至 336 次，显式 map 覆盖从
+1.176 降至 0.766 秒。修复保留，GET 解码仍占约 0.653 秒。候选普通 Small 为
+**27.91 / 19.51 / 22.96 Gb/s**，Read 完成等待再次出现慢样本，并伴随整次用例
+重传计数增加；普通 Large 为 **166.59 / 180.63 / 173.33 Gb/s**。每端
+**8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，THP=`madvise`。完整本地 Python
+**1,070 passed、32 skipped**，Rust **183 passed、4 ignored**。Small GET、
+候选 Large PUT、Complex 的 0.9 倍目标和六组四轮无采集验收均未完成。
+继续优化变长缓冲复用、GET 解码，并定位普通数据的稳定性问题。
+此前[对象和变长 Tensor 行准备对照](2026-12-09-row-preparation.md)保留了
+准备阶段简化的源码、完整结果及未达标样本。
 
 此前[共享 UCX 注册与关闭诊断](2026-12-09-registration-close.md) `cbc68fd`
 已完成双端 UCX 回归、三组首轮 profiling 和完整产物核验。普通 Small / Large
