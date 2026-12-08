@@ -1,0 +1,3605 @@
+{
+  "date": "2026-12-09",
+  "diagnostic": true,
+  "acceptance_run": false,
+  "same_nodes_verified": true,
+  "same_kernel_and_page_settings": true,
+  "same_runtime_and_resource_settings": true,
+  "runtime_archive_sha256": "f30cafc6dbb4751a2a84afba1015a7d9d00b38ea762b89a679dc0f55adf87f09",
+  "requested_resources_per_node": {
+    "cpu": 6400,
+    "gpu": 800,
+    "memory": 512000
+  },
+  "requested_resource_units": "Scheduler units: CPU and GPU each use 100 units per resource; memory uses MiB.",
+  "conditions": {
+    "script": "scripts/performance_test/perftest.py",
+    "storage_units": 16,
+    "physical_nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "profiling": true,
+    "rounds_per_case": 1,
+    "workloads": [
+      "normal-small",
+      "normal-medium",
+      "normal-large"
+    ],
+    "includes_first_round": true,
+    "get_includes_complete_output_destruction": true,
+    "kernel_copy_sampling": false,
+    "copy_detail_observation": true,
+    "startup_sampling": false,
+    "host_page_counter_interval_seconds": 0.5
+  },
+  "variants": [
+    {
+      "label": "before",
+      "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+      "verification": {
+        "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+        "source_file_counts": [
+          147,
+          147
+        ],
+        "completed": true,
+        "both_archive_checksums_valid": true,
+        "both_trace_integrity_gates_valid": true,
+        "both_registration_integrity_gates_valid": true,
+        "source_hashes_match_git_on_both_nodes": true,
+        "native_binary_hashes_match": true,
+        "original_performance_script_hash_matches": true,
+        "logical_storage_units": 16,
+        "all_payloads_remote": true,
+        "profiling": true,
+        "acceptance_run": false,
+        "workloads": [
+          "normal-small",
+          "normal-medium",
+          "normal-large"
+        ],
+        "rounds_per_case": 1
+      },
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.06871925573796034,
+              "get_seconds": 0.036204373463988304,
+              "put_gbps": 35.156363060920825,
+              "get_gbps": 66.73003487832932,
+              "e2e_gbps": 46.05100152130711
+            }
+          ],
+          "average": {
+            "put_seconds": 0.06871925573796034,
+            "get_seconds": 0.036204373463988304,
+            "put_gbps": 35.156363060920825,
+            "get_gbps": 66.73003487832932,
+            "e2e_gbps": 46.05100152130711
+          }
+        },
+        {
+          "case": "normal-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.5248847911134362,
+              "get_seconds": 0.38736102543771267,
+              "put_gbps": 122.74028611752404,
+              "get_gbps": 166.31644695591453,
+              "e2e_gbps": 141.24374871581068
+            }
+          ],
+          "average": {
+            "put_seconds": 0.5248847911134362,
+            "get_seconds": 0.38736102543771267,
+            "put_gbps": 122.74028611752404,
+            "get_gbps": 166.31644695591453,
+            "e2e_gbps": 141.24374871581068
+          }
+        },
+        {
+          "case": "normal-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 58982400000,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.1949836649000645,
+              "get_seconds": 2.7170474715530872,
+              "put_gbps": 147.68751564642483,
+              "get_gbps": 173.66615966053817,
+              "e2e_gbps": 159.62676417265487
+            }
+          ],
+          "average": {
+            "put_seconds": 3.1949836649000645,
+            "get_seconds": 2.7170474715530872,
+            "put_gbps": 147.68751564642483,
+            "get_gbps": 173.66615966053817,
+            "e2e_gbps": 159.62676417265487
+          }
+        }
+      ],
+      "hardware": {
+        "hardware": [
+          {
+            "role": "client",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          },
+          {
+            "role": "storage",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          }
+        ],
+        "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+      },
+      "environments": [
+        {
+          "role": "client",
+          "architecture": "x86_64",
+          "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+          "base_page_bytes": 4096,
+          "transparent_hugepage": "always [madvise] never",
+          "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]",
+          "transport_settings": {
+            "UCX_TLS": "rc,self",
+            "UCX_MAX_RMA_RAILS": "8",
+            "UCX_MAX_RNDV_RAILS": "8",
+            "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+            "UCX_REG_NONBLOCK_MEM_TYPES": "",
+            "UCX_IB_ROCE_REACHABILITY_MODE": null
+          }
+        },
+        {
+          "role": "storage",
+          "architecture": "x86_64",
+          "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+          "base_page_bytes": 4096,
+          "transparent_hugepage": "always [madvise] never",
+          "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]",
+          "transport_settings": {
+            "UCX_TLS": "rc,self",
+            "UCX_MAX_RMA_RAILS": "8",
+            "UCX_MAX_RNDV_RAILS": "8",
+            "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+            "UCX_REG_NONBLOCK_MEM_TYPES": "",
+            "UCX_IB_ROCE_REACHABILITY_MODE": null
+          }
+        }
+      ],
+      "software": {
+        "python": "3.13.12",
+        "torch": "2.15.0+cpu",
+        "ray": "2.61.0",
+        "tensordict": "0.14.3"
+      },
+      "profiles": [
+        {
+          "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+          "workload": "normal-small",
+          "diagnostic": true,
+          "scope": "Server exchanges paired by request context. Union times are computed separately on each host and overlap across stages. No cross-host monotonic timestamps are subtracted. A server receive span can include waiting before request arrival; it is not an isolated network or active API duration.",
+          "results": [
+            {
+              "round": 1,
+              "operation": "put",
+              "actor_seconds": 0.061269473,
+              "client": {
+                "client.payload_buffer_pool": {
+                  "count": 16,
+                  "seconds": 0.000352079,
+                  "union_seconds": 0.00035207904875278473,
+                  "bytes": 301989888,
+                  "cpu_seconds": 8.231e-05,
+                  "status_counts": {
+                    "0": 8,
+                    "1": 8
+                  },
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 531000,
+                  "thread_system_ns": 766000
+                },
+                "copy.execute": {
+                  "count": 16,
+                  "seconds": 0.021079208,
+                  "union_seconds": 0.02107920963317156,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.000327096,
+                  "status_counts": {
+                    "2": 16
+                  },
+                  "minor_faults": 11,
+                  "major_faults": 0,
+                  "thread_user_ns": 265000,
+                  "thread_system_ns": 104000
+                },
+                "copy.page_copy": {
+                  "count": 72,
+                  "seconds": 0.071990825,
+                  "union_seconds": 0.014198786579072475,
+                  "bytes": 150892672,
+                  "cpu_seconds": 0.071555074,
+                  "status_counts": {
+                    "0": 72
+                  },
+                  "minor_faults": 36847,
+                  "major_faults": 0,
+                  "thread_user_ns": 1600000,
+                  "thread_system_ns": 70581000
+                },
+                "copy.page_query": {
+                  "count": 4,
+                  "seconds": 0.000111012,
+                  "union_seconds": 0.00011101178824901581,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 4
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.page_read": {
+                  "count": 256,
+                  "seconds": 0.041754303,
+                  "union_seconds": 0.005746166221797466,
+                  "bytes": 150994944,
+                  "cpu_seconds": 0.041335576,
+                  "status_counts": {
+                    "0": 256
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 564000,
+                  "thread_system_ns": 41664000
+                },
+                "copy.plan": {
+                  "count": 16,
+                  "seconds": 5.7001e-05,
+                  "union_seconds": 5.700159817934036e-05,
+                  "bytes": 301989888,
+                  "cpu_seconds": 4.4681e-05,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 56000,
+                  "thread_system_ns": 41000
+                },
+                "routing.snapshot_worker": {
+                  "count": 336,
+                  "seconds": 0.117550511,
+                  "union_seconds": 0.0201584966853261,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.11603302,
+                  "status_counts": {
+                    "2": 336
+                  },
+                  "minor_faults": 36885,
+                  "major_faults": 0,
+                  "thread_user_ns": 2384000,
+                  "thread_system_ns": 115648000
+                },
+                "ucx.region_map": {
+                  "count": 16,
+                  "seconds": 0.052053563,
+                  "union_seconds": 0.023906392976641655,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.050011617,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 29890000,
+                  "thread_system_ns": 20237000
+                }
+              },
+              "server": {
+                "copy.page_copy": {
+                  "count": 18,
+                  "seconds": 0.012310564,
+                  "union_seconds": 0.011594148352742195,
+                  "bytes": 33009888,
+                  "cpu_seconds": 0.011918854,
+                  "status_counts": {
+                    "0": 18
+                  },
+                  "minor_faults": 8073,
+                  "major_faults": 0,
+                  "thread_user_ns": 1141000,
+                  "thread_system_ns": 10872000
+                },
+                "ucx.receive_window_copy": {
+                  "count": 48,
+                  "seconds": 0.069335449,
+                  "union_seconds": 0.032601820304989815,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.066579556,
+                  "status_counts": {
+                    "0": 48
+                  },
+                  "minor_faults": 8320,
+                  "major_faults": 0,
+                  "thread_user_ns": 23093000,
+                  "thread_system_ns": 43874000
+                }
+              },
+              "server_exchanges": 16
+            },
+            {
+              "round": 1,
+              "operation": "get",
+              "actor_seconds": 0.034336117,
+              "client": {
+                "copy.page_copy": {
+                  "count": 9,
+                  "seconds": 0.008060747,
+                  "union_seconds": 0.005042120814323425,
+                  "bytes": 18722960,
+                  "cpu_seconds": 0.008014711,
+                  "status_counts": {
+                    "0": 9
+                  },
+                  "minor_faults": 4580,
+                  "major_faults": 0,
+                  "thread_user_ns": 504000,
+                  "thread_system_ns": 8382000
+                },
+                "copy.page_query": {
+                  "count": 8,
+                  "seconds": 0.000248579,
+                  "union_seconds": 0.000248580239713192,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 8
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.plan": {
+                  "count": 32,
+                  "seconds": 7.2293e-05,
+                  "union_seconds": 7.229112088680267e-05,
+                  "bytes": 301989888,
+                  "cpu_seconds": 4.0097e-05,
+                  "status_counts": {
+                    "0": 32
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 1030000,
+                  "thread_system_ns": 198000
+                },
+                "ffi.output_release": {
+                  "count": 9,
+                  "seconds": 0.00202359,
+                  "union_seconds": 0.0020235907286405563,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.000174511,
+                  "status_counts": {
+                    "0": 9
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 218000,
+                  "thread_system_ns": 57000
+                },
+                "output.copy_worker": {
+                  "count": 152,
+                  "seconds": 0.089847378,
+                  "union_seconds": 0.011894839815795422,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.089185745,
+                  "status_counts": {
+                    "2": 152
+                  },
+                  "minor_faults": 4755,
+                  "major_faults": 0,
+                  "thread_user_ns": 31045000,
+                  "thread_system_ns": 59418000
+                },
+                "ucx.rma.read": {
+                  "count": 32,
+                  "seconds": 0.00589194,
+                  "union_seconds": 0.0037762289866805077,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 32
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                }
+              },
+              "server": {},
+              "server_exchanges": 34
+            }
+          ]
+        },
+        {
+          "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+          "workload": "normal-medium",
+          "diagnostic": true,
+          "scope": "Server exchanges paired by request context. Union times are computed separately on each host and overlap across stages. No cross-host monotonic timestamps are subtracted. A server receive span can include waiting before request arrival; it is not an isolated network or active API duration.",
+          "results": [
+            {
+              "round": 1,
+              "operation": "put",
+              "actor_seconds": 0.517136118,
+              "client": {
+                "client.payload_buffer_pool": {
+                  "count": 128,
+                  "seconds": 0.000267502,
+                  "union_seconds": 0.00026750005781650543,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000160419,
+                  "status_counts": {
+                    "0": 120,
+                    "1": 8
+                  },
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 3863000,
+                  "thread_system_ns": 3721000
+                },
+                "copy.execute": {
+                  "count": 128,
+                  "seconds": 0.31671319,
+                  "union_seconds": 0.31671319156885147,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.001242043,
+                  "status_counts": {
+                    "2": 128
+                  },
+                  "minor_faults": 42,
+                  "major_faults": 0,
+                  "thread_user_ns": 742000,
+                  "thread_system_ns": 888000
+                },
+                "copy.page_copy": {
+                  "count": 619,
+                  "seconds": 0.464185249,
+                  "union_seconds": 0.062213665805757046,
+                  "bytes": 1270087680,
+                  "cpu_seconds": 0.460835528,
+                  "status_counts": {
+                    "0": 619
+                  },
+                  "minor_faults": 137972,
+                  "major_faults": 0,
+                  "thread_user_ns": 13593000,
+                  "thread_system_ns": 449803000
+                },
+                "copy.page_query": {
+                  "count": 32,
+                  "seconds": 0.001334025,
+                  "union_seconds": 0.0013340283185243607,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 32
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.page_read": {
+                  "count": 3488,
+                  "seconds": 1.854423156,
+                  "union_seconds": 0.24684588517993689,
+                  "bytes": 6782976000,
+                  "cpu_seconds": 1.838221708,
+                  "status_counts": {
+                    "0": 3488
+                  },
+                  "minor_faults": 156913,
+                  "major_faults": 0,
+                  "thread_user_ns": 43568000,
+                  "thread_system_ns": 1808886000
+                },
+                "copy.plan": {
+                  "count": 128,
+                  "seconds": 0.000616873,
+                  "union_seconds": 0.0006168745458126068,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000506469,
+                  "status_counts": {
+                    "0": 128
+                  },
+                  "minor_faults": 1,
+                  "major_faults": 0,
+                  "thread_user_ns": 381000,
+                  "thread_system_ns": 369000
+                },
+                "routing.snapshot_worker": {
+                  "count": 4107,
+                  "seconds": 2.35867306,
+                  "union_seconds": 0.31011390406638384,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 2.334344834,
+                  "status_counts": {
+                    "2": 4107
+                  },
+                  "minor_faults": 295133,
+                  "major_faults": 0,
+                  "thread_user_ns": 58982000,
+                  "thread_system_ns": 2297839000
+                },
+                "ucx.region_map": {
+                  "count": 128,
+                  "seconds": 0.365639333,
+                  "union_seconds": 0.10824954695999622,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.354621861,
+                  "status_counts": {
+                    "0": 128
+                  },
+                  "minor_faults": 71,
+                  "major_faults": 0,
+                  "thread_user_ns": 258886000,
+                  "thread_system_ns": 96667000
+                }
+              },
+              "server": {
+                "copy.page_copy": {
+                  "count": 310,
+                  "seconds": 0.133071746,
+                  "union_seconds": 0.11746610701084137,
+                  "bytes": 270016544,
+                  "cpu_seconds": 0.118781688,
+                  "status_counts": {
+                    "0": 310
+                  },
+                  "minor_faults": 65924,
+                  "major_faults": 0,
+                  "thread_user_ns": 41998000,
+                  "thread_system_ns": 129216000
+                },
+                "ucx.receive_window_copy": {
+                  "count": 976,
+                  "seconds": 2.009934023,
+                  "union_seconds": 0.44472065940499306,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 1.860465972,
+                  "status_counts": {
+                    "0": 976
+                  },
+                  "minor_faults": 69759,
+                  "major_faults": 0,
+                  "thread_user_ns": 731321000,
+                  "thread_system_ns": 1139037000
+                }
+              },
+              "server_exchanges": 128
+            },
+            {
+              "round": 1,
+              "operation": "get",
+              "actor_seconds": 0.384967118,
+              "client": {
+                "copy.page_copy": {
+                  "count": 15,
+                  "seconds": 0.01535479,
+                  "union_seconds": 0.010817141272127628,
+                  "bytes": 30966000,
+                  "cpu_seconds": 0.015272166,
+                  "status_counts": {
+                    "0": 15
+                  },
+                  "minor_faults": 7575,
+                  "major_faults": 0,
+                  "thread_user_ns": 2769000,
+                  "thread_system_ns": 15976000
+                },
+                "copy.page_query": {
+                  "count": 120,
+                  "seconds": 0.005753353,
+                  "union_seconds": 0.005753353238105774,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 120
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.plan": {
+                  "count": 480,
+                  "seconds": 0.00083708,
+                  "union_seconds": 0.0008370727300643921,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000406408,
+                  "status_counts": {
+                    "0": 480
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 37934000,
+                  "thread_system_ns": 2299000
+                },
+                "ffi.output_release": {
+                  "count": 15,
+                  "seconds": 0.022056726,
+                  "union_seconds": 0.02205672860145569,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000296933,
+                  "status_counts": {
+                    "0": 15
+                  },
+                  "minor_faults": 1,
+                  "major_faults": 0,
+                  "thread_user_ns": 360000,
+                  "thread_system_ns": 95000
+                },
+                "output.copy_worker": {
+                  "count": 2140,
+                  "seconds": 2.401655125,
+                  "union_seconds": 0.30480574257671833,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 2.334378395,
+                  "status_counts": {
+                    "2": 2140
+                  },
+                  "minor_faults": 11515,
+                  "major_faults": 0,
+                  "thread_user_ns": 1022404000,
+                  "thread_system_ns": 1329500000
+                },
+                "ucx.rma.read": {
+                  "count": 480,
+                  "seconds": 0.268996345,
+                  "union_seconds": 0.2119253259152174,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 480
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                }
+              },
+              "server": {},
+              "server_exchanges": 496
+            }
+          ]
+        },
+        {
+          "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+          "workload": "normal-large",
+          "diagnostic": true,
+          "scope": "Server exchanges paired by request context. Union times are computed separately on each host and overlap across stages. No cross-host monotonic timestamps are subtracted. A server receive span can include waiting before request arrival; it is not an isolated network or active API duration.",
+          "results": [
+            {
+              "round": 1,
+              "operation": "put",
+              "actor_seconds": 3.187468782,
+              "client": {
+                "client.payload_buffer_pool": {
+                  "count": 912,
+                  "seconds": 0.001552529,
+                  "union_seconds": 0.0015525277704000473,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.000771506,
+                  "status_counts": {
+                    "0": 897,
+                    "1": 15
+                  },
+                  "minor_faults": 15,
+                  "major_faults": 0,
+                  "thread_user_ns": 20506000,
+                  "thread_system_ns": 11600000
+                },
+                "copy.execute": {
+                  "count": 912,
+                  "seconds": 2.712680917,
+                  "union_seconds": 2.712680922821164,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.007984142,
+                  "status_counts": {
+                    "2": 912
+                  },
+                  "minor_faults": 45,
+                  "major_faults": 0,
+                  "thread_user_ns": 6800000,
+                  "thread_system_ns": 3648000
+                },
+                "copy.page_copy": {
+                  "count": 853,
+                  "seconds": 0.966365096,
+                  "union_seconds": 0.1481615724042058,
+                  "bytes": 1749600000,
+                  "cpu_seconds": 0.944899992,
+                  "status_counts": {
+                    "0": 853
+                  },
+                  "minor_faults": 400639,
+                  "major_faults": 0,
+                  "thread_user_ns": 10146000,
+                  "thread_system_ns": 936512000
+                },
+                "copy.page_query": {
+                  "count": 228,
+                  "seconds": 0.012068645,
+                  "union_seconds": 0.012068641372025013,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 228
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.page_read": {
+                  "count": 28320,
+                  "seconds": 15.914669055,
+                  "union_seconds": 2.5062138736248016,
+                  "bytes": 57232800000,
+                  "cpu_seconds": 15.529003995,
+                  "status_counts": {
+                    "0": 28320
+                  },
+                  "minor_faults": 5507927,
+                  "major_faults": 0,
+                  "thread_user_ns": 297970000,
+                  "thread_system_ns": 15288046000
+                },
+                "copy.plan": {
+                  "count": 912,
+                  "seconds": 0.004330609,
+                  "union_seconds": 0.004330598749220371,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.003558197,
+                  "status_counts": {
+                    "0": 912
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 3261000,
+                  "thread_system_ns": 1770000
+                },
+                "routing.snapshot_worker": {
+                  "count": 29173,
+                  "seconds": 17.040799506,
+                  "union_seconds": 2.659820637665689,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 16.638853843,
+                  "status_counts": {
+                    "2": 29173
+                  },
+                  "minor_faults": 5909291,
+                  "major_faults": 0,
+                  "thread_user_ns": 314436000,
+                  "thread_system_ns": 16485039000
+                },
+                "ucx.region_map": {
+                  "count": 912,
+                  "seconds": 0.676413297,
+                  "union_seconds": 0.2762864353135228,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.637277963,
+                  "status_counts": {
+                    "0": 912
+                  },
+                  "minor_faults": 70,
+                  "major_faults": 0,
+                  "thread_user_ns": 395245000,
+                  "thread_system_ns": 246720000
+                }
+              },
+              "server": {
+                "copy.page_copy": {
+                  "count": 2224,
+                  "seconds": 0.873845269,
+                  "union_seconds": 0.7753637228161097,
+                  "bytes": 1910505792,
+                  "cpu_seconds": 0.840347123,
+                  "status_counts": {
+                    "0": 2224
+                  },
+                  "minor_faults": 466144,
+                  "major_faults": 0,
+                  "thread_user_ns": 362963000,
+                  "thread_system_ns": 880242000
+                },
+                "ucx.receive_window_copy": {
+                  "count": 7280,
+                  "seconds": 14.306703866,
+                  "union_seconds": 3.006190026178956,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 13.638322793,
+                  "status_counts": {
+                    "0": 7280
+                  },
+                  "minor_faults": 494309,
+                  "major_faults": 0,
+                  "thread_user_ns": 5426115000,
+                  "thread_system_ns": 8276663000
+                }
+              },
+              "server_exchanges": 912
+            },
+            {
+              "round": 1,
+              "operation": "get",
+              "actor_seconds": 2.713504018,
+              "client": {
+                "copy.page_copy": {
+                  "count": 43,
+                  "seconds": 0.017071794,
+                  "union_seconds": 0.013069783337414265,
+                  "bytes": 37453952,
+                  "cpu_seconds": 0.016224605,
+                  "status_counts": {
+                    "0": 43
+                  },
+                  "minor_faults": 9152,
+                  "major_faults": 0,
+                  "thread_user_ns": 3448000,
+                  "thread_system_ns": 14786000
+                },
+                "copy.page_query": {
+                  "count": 940,
+                  "seconds": 0.085042801,
+                  "union_seconds": 0.08504280541092157,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 940
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.plan": {
+                  "count": 3755,
+                  "seconds": 0.009086927,
+                  "union_seconds": 0.009049921296536922,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.00362692,
+                  "status_counts": {
+                    "0": 3755
+                  },
+                  "minor_faults": 17,
+                  "major_faults": 0,
+                  "thread_user_ns": 323564000,
+                  "thread_system_ns": 15390000
+                },
+                "ffi.output_release": {
+                  "count": 18,
+                  "seconds": 0.19174535,
+                  "union_seconds": 0.19174535293132067,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.000717142,
+                  "status_counts": {
+                    "0": 18
+                  },
+                  "minor_faults": 1,
+                  "major_faults": 0,
+                  "thread_user_ns": 90000,
+                  "thread_system_ns": 809000
+                },
+                "output.copy_worker": {
+                  "count": 17342,
+                  "seconds": 18.211796249,
+                  "union_seconds": 2.3166402531787753,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 17.636066406,
+                  "status_counts": {
+                    "2": 17342
+                  },
+                  "minor_faults": 37343,
+                  "major_faults": 0,
+                  "thread_user_ns": 8094513000,
+                  "thread_system_ns": 9699203000
+                },
+                "ucx.rma.read": {
+                  "count": 3755,
+                  "seconds": 1.449059003,
+                  "union_seconds": 0.9456236194819212,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 3755
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                }
+              },
+              "server": {
+                "ucx.region_map": {
+                  "count": 5,
+                  "seconds": 0.017641177,
+                  "union_seconds": 0.017641175538301468,
+                  "bytes": 12000000,
+                  "cpu_seconds": 0.016903583,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "minor_faults": 2944,
+                  "major_faults": 0,
+                  "thread_user_ns": 9550000,
+                  "thread_system_ns": 9052000
+                }
+              },
+              "server_exchanges": 3771
+            }
+          ]
+        }
+      ],
+      "large_copy_occupancy": {
+        "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+        "workload": "normal-large",
+        "round": 1,
+        "results": [
+          {
+            "operation": "put",
+            "role": "client",
+            "stage": "routing.snapshot_worker",
+            "copied_bytes": 58982400000,
+            "copy_threads": 8,
+            "max_active_copy_spans": 8,
+            "cpu_seconds": 16.638853843,
+            "active_span_sum_seconds": 17.040799506,
+            "first_to_last_seconds": 3.110958594,
+            "occupancy_seconds": {
+              "0": 0.451137947,
+              "1": 0.445952954,
+              "2": 0.056343671,
+              "3": 0.043632587,
+              "4": 0.05959761,
+              "5": 0.03989686,
+              "6": 0.045030549,
+              "7": 0.111727913,
+              "8": 1.857638503
+            },
+            "first_copy_after_actor_start_seconds": 0.044059044,
+            "actor_tail_after_last_copy_seconds": 0.032451144
+          },
+          {
+            "operation": "get",
+            "role": "client",
+            "stage": "output.copy_worker",
+            "copied_bytes": 58982400000,
+            "copy_threads": 8,
+            "max_active_copy_spans": 8,
+            "cpu_seconds": 17.636066406,
+            "active_span_sum_seconds": 18.211796249,
+            "first_to_last_seconds": 2.476775666,
+            "occupancy_seconds": {
+              "0": 0.160135415,
+              "1": 0.005866136,
+              "2": 0.005692033,
+              "3": 0.004649345,
+              "4": 0.003073129,
+              "5": 0.004595138,
+              "6": 0.010986071,
+              "7": 0.174813812,
+              "8": 2.106964587
+            },
+            "first_copy_after_actor_start_seconds": 0.027588675,
+            "actor_tail_after_last_copy_seconds": 0.209139677
+          },
+          {
+            "operation": "put",
+            "role": "storage",
+            "stage": "ucx.receive_window_copy",
+            "copied_bytes": 58982400000,
+            "copy_threads": 8,
+            "max_active_copy_spans": 8,
+            "cpu_seconds": 13.638322793,
+            "active_span_sum_seconds": 14.306703866,
+            "first_to_last_seconds": 3.102814173,
+            "occupancy_seconds": {
+              "0": 0.096624146,
+              "1": 0.093227294,
+              "2": 0.137539604,
+              "3": 0.396113641,
+              "4": 0.757486214,
+              "5": 0.503810875,
+              "6": 0.665636917,
+              "7": 0.411768148,
+              "8": 0.040607334
+            },
+            "first_copy_after_actor_start_seconds": null,
+            "actor_tail_after_last_copy_seconds": null
+          }
+        ],
+        "scope": "Non-overlapping same-thread copy spans within the first measured client actor or request-linked server exchanges. All payload bytes are covered. Concurrent spans indicate unfinished tasks, not continuous CPU execution. No cross-host clock subtraction; overlapping phases cannot be summed."
+      },
+      "tasks_per_worker_hint": 4,
+      "copy_tails": {
+        "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+        "results": [
+          {
+            "workload": "normal-small",
+            "round": 1,
+            "calls": 16,
+            "copy_spans": 336,
+            "copied_bytes": 301989888,
+            "final_copy_alone_sum_seconds": 0.005131047000000001,
+            "median_final_copy_alone_ms": 0.27410850000000003,
+            "p95_final_copy_alone_ms": 0.786131,
+            "maximum_final_copy_alone_ms": 0.786131,
+            "calls_with_final_copy_alone_over_1ms": 0,
+            "slow_final_tasks": {
+              "count": 0,
+              "bytes": 0,
+              "whole_task_wall_sum_seconds": 0.0,
+              "whole_task_cpu_sum_seconds": 0.0,
+              "whole_task_minor_faults": 0
+            },
+            "all_copy_tasks": {
+              "bytes": 301989888,
+              "wall_sum_seconds": 0.117550511,
+              "cpu_sum_seconds": 0.11603302,
+              "minor_faults": 36885
+            }
+          },
+          {
+            "workload": "normal-medium",
+            "round": 1,
+            "calls": 128,
+            "copy_spans": 4107,
+            "copied_bytes": 8053063680,
+            "final_copy_alone_sum_seconds": 0.006347001000000001,
+            "median_final_copy_alone_ms": 0.028842,
+            "p95_final_copy_alone_ms": 0.152714,
+            "maximum_final_copy_alone_ms": 0.33889400000000003,
+            "calls_with_final_copy_alone_over_1ms": 0,
+            "slow_final_tasks": {
+              "count": 0,
+              "bytes": 0,
+              "whole_task_wall_sum_seconds": 0.0,
+              "whole_task_cpu_sum_seconds": 0.0,
+              "whole_task_minor_faults": 0
+            },
+            "all_copy_tasks": {
+              "bytes": 8053063680,
+              "wall_sum_seconds": 2.35867306,
+              "cpu_sum_seconds": 2.334344834,
+              "minor_faults": 295133
+            }
+          },
+          {
+            "workload": "normal-large",
+            "round": 1,
+            "calls": 912,
+            "copy_spans": 29173,
+            "copied_bytes": 58982400000,
+            "final_copy_alone_sum_seconds": 0.4450461350000003,
+            "median_final_copy_alone_ms": 0.1107735,
+            "p95_final_copy_alone_ms": 2.061303,
+            "maximum_final_copy_alone_ms": 8.556135,
+            "calls_with_final_copy_alone_over_1ms": 211,
+            "slow_final_tasks": {
+              "count": 211,
+              "bytes": 427105064,
+              "whole_task_wall_sum_seconds": 0.847095157,
+              "whole_task_cpu_sum_seconds": 0.843048555,
+              "whole_task_minor_faults": 101795
+            },
+            "all_copy_tasks": {
+              "bytes": 58982400000,
+              "wall_sum_seconds": 17.040799506,
+              "cpu_sum_seconds": 16.638853843,
+              "minor_faults": 5909291
+            }
+          }
+        ],
+        "scope": "Within each synchronous copy.execute span, retain only the part of its last-finishing copy after all other copy spans ended. This excludes initial single-task ramp-up. Observers and post-copy cleanup may continue. It is not proven recoverable time or an explanation of the underlying slow copy. slow_final_tasks selects last tasks with tails over 1 ms, but its CPU and fault counters cover their entire copy spans, not just the nonoverlapping tail interval."
+      },
+      "page_observations": {
+        "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+        "diagnostic": true,
+        "cases": [
+          {
+            "workload": "normal-small",
+            "operation": "put",
+            "round": 1,
+            "tasks": 336,
+            "task_execution_numa": {
+              "1": 336
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 6,
+                "successful_numa_queries": 6,
+                "memory_numa": {
+                  "1": 6
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 6
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 6,
+                "successful_numa_queries": 6,
+                "memory_numa": {
+                  "1": 6
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 6
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 6,
+                "successful_numa_queries": 4,
+                "memory_numa": {
+                  "1": 4
+                },
+                "numa_errors": {
+                  "-14": 2
+                },
+                "page_types": {
+                  "base_page": 4,
+                  "unknown": 2
+                },
+                "type_errors": {
+                  "-2": 2
+                }
+              },
+              "destination_page_after": {
+                "samples": 6,
+                "successful_numa_queries": 6,
+                "memory_numa": {
+                  "1": 6
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 6
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.000111012
+          },
+          {
+            "workload": "normal-small",
+            "operation": "get",
+            "round": 1,
+            "tasks": 152,
+            "task_execution_numa": {
+              "1": 152
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 10,
+                "successful_numa_queries": 10,
+                "memory_numa": {
+                  "0": 3,
+                  "1": 7
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 10
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 10,
+                "successful_numa_queries": 10,
+                "memory_numa": {
+                  "0": 3,
+                  "1": 7
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 10
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 10,
+                "successful_numa_queries": 1,
+                "memory_numa": {
+                  "1": 1
+                },
+                "numa_errors": {
+                  "-14": 9
+                },
+                "page_types": {
+                  "base_page": 1,
+                  "unknown": 9
+                },
+                "type_errors": {
+                  "-2": 9
+                }
+              },
+              "destination_page_after": {
+                "samples": 10,
+                "successful_numa_queries": 10,
+                "memory_numa": {
+                  "1": 10
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 1,
+                  "transparent_hugepage": 9
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.000248579
+          },
+          {
+            "workload": "normal-medium",
+            "operation": "put",
+            "round": 1,
+            "tasks": 4107,
+            "task_execution_numa": {
+              "1": 4107
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 48,
+                "successful_numa_queries": 48,
+                "memory_numa": {
+                  "1": 48
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 48
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 48,
+                "successful_numa_queries": 48,
+                "memory_numa": {
+                  "1": 48
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 48
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 48,
+                "successful_numa_queries": 46,
+                "memory_numa": {
+                  "1": 46
+                },
+                "numa_errors": {
+                  "-14": 2
+                },
+                "page_types": {
+                  "base_page": 46,
+                  "unknown": 2
+                },
+                "type_errors": {
+                  "-2": 2
+                }
+              },
+              "destination_page_after": {
+                "samples": 48,
+                "successful_numa_queries": 48,
+                "memory_numa": {
+                  "1": 48
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 48
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.001334025
+          },
+          {
+            "workload": "normal-medium",
+            "operation": "get",
+            "round": 1,
+            "tasks": 2140,
+            "task_execution_numa": {
+              "0": 2140
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 178,
+                "successful_numa_queries": 178,
+                "memory_numa": {
+                  "0": 163,
+                  "1": 15
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 178
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 178,
+                "successful_numa_queries": 178,
+                "memory_numa": {
+                  "0": 163,
+                  "1": 15
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 178
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 178,
+                "successful_numa_queries": 19,
+                "memory_numa": {
+                  "0": 19
+                },
+                "numa_errors": {
+                  "-14": 159
+                },
+                "page_types": {
+                  "base_page": 2,
+                  "unknown": 159,
+                  "transparent_hugepage": 17
+                },
+                "type_errors": {
+                  "-2": 159
+                }
+              },
+              "destination_page_after": {
+                "samples": 178,
+                "successful_numa_queries": 178,
+                "memory_numa": {
+                  "0": 178
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 2,
+                  "transparent_hugepage": 176
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.005753353
+          },
+          {
+            "workload": "normal-large",
+            "operation": "put",
+            "round": 1,
+            "tasks": 29173,
+            "task_execution_numa": {
+              "0": 931,
+              "1": 28242
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 342,
+                "successful_numa_queries": 342,
+                "memory_numa": {
+                  "1": 342
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 342
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 342,
+                "successful_numa_queries": 342,
+                "memory_numa": {
+                  "0": 3,
+                  "1": 339
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 342
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 342,
+                "successful_numa_queries": 337,
+                "memory_numa": {
+                  "0": 10,
+                  "1": 327
+                },
+                "numa_errors": {
+                  "-14": 5
+                },
+                "page_types": {
+                  "base_page": 337,
+                  "unknown": 5
+                },
+                "type_errors": {
+                  "-2": 5
+                }
+              },
+              "destination_page_after": {
+                "samples": 342,
+                "successful_numa_queries": 342,
+                "memory_numa": {
+                  "0": 10,
+                  "1": 332
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 342
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.012068645
+          },
+          {
+            "workload": "normal-large",
+            "operation": "get",
+            "round": 1,
+            "tasks": 17342,
+            "task_execution_numa": {
+              "0": 16055,
+              "1": 1287
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 1410,
+                "successful_numa_queries": 1410,
+                "memory_numa": {
+                  "0": 1410
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 1410
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 1410,
+                "successful_numa_queries": 1410,
+                "memory_numa": {
+                  "0": 1410
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 1410
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 1410,
+                "successful_numa_queries": 165,
+                "memory_numa": {
+                  "0": 159,
+                  "1": 6
+                },
+                "numa_errors": {
+                  "-14": 1245
+                },
+                "page_types": {
+                  "base_page": 2,
+                  "unknown": 1245,
+                  "transparent_hugepage": 163
+                },
+                "type_errors": {
+                  "-2": 1245
+                }
+              },
+              "destination_page_after": {
+                "samples": 1410,
+                "successful_numa_queries": 1410,
+                "memory_numa": {
+                  "0": 1329,
+                  "1": 81
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 4,
+                  "transparent_hugepage": 1406
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.085042801
+          }
+        ],
+        "scope": "Sampled first/middle/last pages of one rotating copy task in the first and each eighth copy call. Not payload weighted. Execution NUMA is sampled at task start. Missing or masked PFNs remain unknown. Query cost is summed across threads, not API wall time. No affinity or memory policy changes."
+      },
+      "small_read_wait": {
+        "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+        "reads": 32,
+        "read_union_seconds": 0.003776229,
+        "post_union_seconds": 0.001609861,
+        "pending_union_seconds": 0.00292365,
+        "callbacks_before_submit_return": 0,
+        "longest": [
+          {
+            "start_seconds": 0.009784952,
+            "duration_seconds": 0.000590299,
+            "post_seconds": 0.00046273,
+            "pending_seconds": 0.000127569,
+            "bytes": 16777216,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.01448255,
+            "duration_seconds": 0.000286093,
+            "post_seconds": 0.0001816,
+            "pending_seconds": 0.000104493,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000195336,
+              0.000183502
+            ]
+          },
+          {
+            "start_seconds": 0.010604007,
+            "duration_seconds": 0.000263091,
+            "post_seconds": 5.1543e-05,
+            "pending_seconds": 0.000211548,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.010659314,
+            "duration_seconds": 0.000261823,
+            "post_seconds": 4.2088e-05,
+            "pending_seconds": 0.000219735,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.011387641,
+            "duration_seconds": 0.000253272,
+            "post_seconds": 0.000147696,
+            "pending_seconds": 0.000105576,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.014667406,
+            "duration_seconds": 0.000250526,
+            "post_seconds": 0.000155806,
+            "pending_seconds": 9.472e-05,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000195336,
+              0.000183502
+            ]
+          },
+          {
+            "start_seconds": 0.010581793,
+            "duration_seconds": 0.000245925,
+            "post_seconds": 4.525e-06,
+            "pending_seconds": 0.0002414,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.016446834,
+            "duration_seconds": 0.000219158,
+            "post_seconds": 3.613e-06,
+            "pending_seconds": 0.000215545,
+            "bytes": 16777216,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000590299,
+              0.000203993
+            ]
+          },
+          {
+            "start_seconds": 0.012019392,
+            "duration_seconds": 0.000216686,
+            "post_seconds": 6.6442e-05,
+            "pending_seconds": 0.000150244,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.015052768,
+            "duration_seconds": 0.000207862,
+            "post_seconds": 0.000113474,
+            "pending_seconds": 9.4388e-05,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000253272,
+              0.000176013
+            ]
+          },
+          {
+            "start_seconds": 0.012043406,
+            "duration_seconds": 0.000207134,
+            "post_seconds": 1.6242e-05,
+            "pending_seconds": 0.000190892,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.013783714,
+            "duration_seconds": 0.000203993,
+            "post_seconds": 3.302e-05,
+            "pending_seconds": 0.000170973,
+            "bytes": 16777216,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 1,
+            "earlier_durations_seconds": [
+              0.000590299
+            ]
+          }
+        ],
+        "progress": {
+          "calls": 17896,
+          "library_seconds": 0.006079882,
+          "mutex_seconds": 0.003060719
+        },
+        "scope": "Client actor GET only. Intervals overlap; pending means submission returned until callback, not pure wire time. Progress calls may drive other owners on the same worker. Mutex timing covers successful trylock calls, excludes failed tries and is not blocking lock wait. Earlier reads match local connection and length, not necessarily identical UCX lanes or network conditions."
+      },
+      "small_network_counters": {
+        "cases": [
+          {
+            "role": "client",
+            "counters": [
+              {
+                "name": "roce_adp_retrans",
+                "ports": 8,
+                "delta_sum": 0
+              },
+              {
+                "name": "duplicate_request",
+                "ports": 8,
+                "delta_sum": 0
+              }
+            ]
+          },
+          {
+            "role": "storage",
+            "counters": [
+              {
+                "name": "roce_adp_retrans",
+                "ports": 8,
+                "delta_sum": 0
+              },
+              {
+                "name": "duplicate_request",
+                "ports": 8,
+                "delta_sum": 0
+              }
+            ]
+          }
+        ],
+        "scope": "Each snapshot pair covers preflight, initialization and the whole PUT/GET workload. Port counters may include other host traffic; they do not isolate GET, identify a slow request, or prove payload rail utilization. Missing/unreadable counters and resets/wraps have no numeric delta. Standard port data counters count four-octet units; hardware counter units remain driver-defined. No counters were enabled or reset."
+      },
+      "put_copy_gaps": {
+        "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+        "workload": "normal-large",
+        "copy_threads": 8,
+        "copied_bytes": 58982400000,
+        "results": [
+          {
+            "kind": "within_request",
+            "count": 6368,
+            "summed_thread_seconds": 0.170973166,
+            "median_milliseconds": 0.014554,
+            "p95_milliseconds": 0.11639,
+            "maximum_milliseconds": 1.880882,
+            "stage_overlap_thread_seconds": {
+              "ucx.recv.metadata": 0.0,
+              "ucx.recv.payload": 0.057537232,
+              "ucx.receive_alloc_init": 0.0,
+              "copy.hugepage_advice": 0.0,
+              "server.prepare": 0.0,
+              "server.write_lock_wait": 0.0,
+              "server.write_lock_hold": 0.0,
+              "ucx.packet_send": 0.0,
+              "trace.ucx_emit": 0.064837184,
+              "ucx.post_lock_wait": 0.009571483,
+              "ucx.post_call": 0.037194732,
+              "any_selected_stage": 0.122374416
+            },
+            "unclassified_thread_seconds": 0.04859875
+          },
+          {
+            "kind": "between_requests",
+            "count": 904,
+            "summed_thread_seconds": 10.03638769,
+            "median_milliseconds": 9.00723,
+            "p95_milliseconds": 24.463225,
+            "maximum_milliseconds": 48.845292,
+            "stage_overlap_thread_seconds": {
+              "ucx.recv.metadata": 9.015040926,
+              "ucx.recv.payload": 0.120854754,
+              "ucx.receive_alloc_init": 0.188299219,
+              "copy.hugepage_advice": 0.195516128,
+              "server.prepare": 0.351138645,
+              "server.write_lock_wait": 0.002197606,
+              "server.write_lock_hold": 0.318149894,
+              "ucx.packet_send": 0.027613533,
+              "trace.ucx_emit": 0.036917465,
+              "ucx.post_lock_wait": 0.009008999,
+              "ucx.post_call": 0.013146715,
+              "any_selected_stage": 9.919195021
+            },
+            "unclassified_thread_seconds": 0.117192669
+          }
+        ],
+        "scope": "Adjacent copy spans on each server thread, paired to this measured PUT by request context. Gaps across threads overlap; summed thread seconds are not API wall time. Nested stage coverage overlaps and cannot be added. No cross-host clock subtraction. First and last idle edges of each thread are excluded."
+      },
+      "small_slowest_read_owner_progress": {
+        "interval_seconds": 0.011711817,
+        "successful_progress_calls": 777,
+        "made_progress": 13,
+        "recorded_yields": 0,
+        "recorded_sleeps": 0,
+        "maximum_call_seconds": 7.072e-06,
+        "scope": "The whole progress interval on the owner that submitted the longest Small Read. Includes other reads and shared-worker progress; does not isolate the slow request or prove absence of network stalls."
+      }
+    },
+    {
+      "label": "after",
+      "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+      "verification": {
+        "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+        "source_file_counts": [
+          147,
+          147
+        ],
+        "completed": true,
+        "both_archive_checksums_valid": true,
+        "both_trace_integrity_gates_valid": true,
+        "both_registration_integrity_gates_valid": true,
+        "source_hashes_match_git_on_both_nodes": true,
+        "native_binary_hashes_match": true,
+        "original_performance_script_hash_matches": true,
+        "logical_storage_units": 16,
+        "all_payloads_remote": true,
+        "profiling": true,
+        "acceptance_run": false,
+        "workloads": [
+          "normal-small",
+          "normal-medium",
+          "normal-large"
+        ],
+        "rounds_per_case": 1
+      },
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.059251539409160614,
+              "get_seconds": 0.10087988805025816,
+              "put_gbps": 40.773946602752495,
+              "get_gbps": 23.94847130278727,
+              "e2e_gbps": 30.174203057201286
+            }
+          ],
+          "average": {
+            "put_seconds": 0.059251539409160614,
+            "get_seconds": 0.10087988805025816,
+            "put_gbps": 40.773946602752495,
+            "get_gbps": 23.94847130278727,
+            "e2e_gbps": 30.174203057201286
+          }
+        },
+        {
+          "case": "normal-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.5129641145467758,
+              "get_seconds": 0.38679835107177496,
+              "put_gbps": 125.59262453850522,
+              "get_gbps": 166.5583869773149,
+              "e2e_gbps": 143.2033717825976
+            }
+          ],
+          "average": {
+            "put_seconds": 0.5129641145467758,
+            "get_seconds": 0.38679835107177496,
+            "put_gbps": 125.59262453850522,
+            "get_gbps": 166.5583869773149,
+            "e2e_gbps": 143.2033717825976
+          }
+        },
+        {
+          "case": "normal-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 58982400000,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.802581842057407,
+              "get_seconds": 2.4495303574949503,
+              "put_gbps": 168.3658949469261,
+              "get_gbps": 192.63251772170483,
+              "e2e_gbps": 179.68359474126126
+            }
+          ],
+          "average": {
+            "put_seconds": 2.802581842057407,
+            "get_seconds": 2.4495303574949503,
+            "put_gbps": 168.3658949469261,
+            "get_gbps": 192.63251772170483,
+            "e2e_gbps": 179.68359474126126
+          }
+        }
+      ],
+      "hardware": {
+        "hardware": [
+          {
+            "role": "client",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          },
+          {
+            "role": "storage",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          }
+        ],
+        "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+      },
+      "environments": [
+        {
+          "role": "client",
+          "architecture": "x86_64",
+          "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+          "base_page_bytes": 4096,
+          "transparent_hugepage": "always [madvise] never",
+          "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]",
+          "transport_settings": {
+            "UCX_TLS": "rc,self",
+            "UCX_MAX_RMA_RAILS": "8",
+            "UCX_MAX_RNDV_RAILS": "8",
+            "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+            "UCX_REG_NONBLOCK_MEM_TYPES": "",
+            "UCX_IB_ROCE_REACHABILITY_MODE": null
+          }
+        },
+        {
+          "role": "storage",
+          "architecture": "x86_64",
+          "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+          "base_page_bytes": 4096,
+          "transparent_hugepage": "always [madvise] never",
+          "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]",
+          "transport_settings": {
+            "UCX_TLS": "rc,self",
+            "UCX_MAX_RMA_RAILS": "8",
+            "UCX_MAX_RNDV_RAILS": "8",
+            "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+            "UCX_REG_NONBLOCK_MEM_TYPES": "",
+            "UCX_IB_ROCE_REACHABILITY_MODE": null
+          }
+        }
+      ],
+      "software": {
+        "python": "3.13.12",
+        "torch": "2.15.0+cpu",
+        "ray": "2.61.0",
+        "tensordict": "0.14.3"
+      },
+      "profiles": [
+        {
+          "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+          "workload": "normal-small",
+          "diagnostic": true,
+          "scope": "Server exchanges paired by request context. Union times are computed separately on each host and overlap across stages. No cross-host monotonic timestamps are subtracted. A server receive span can include waiting before request arrival; it is not an isolated network or active API duration.",
+          "results": [
+            {
+              "round": 1,
+              "operation": "put",
+              "actor_seconds": 0.052355969,
+              "client": {
+                "client.payload_buffer_pool": {
+                  "count": 16,
+                  "seconds": 9.0172e-05,
+                  "union_seconds": 9.017065167427063e-05,
+                  "bytes": 301989888,
+                  "cpu_seconds": 7.8284e-05,
+                  "status_counts": {
+                    "0": 8,
+                    "1": 8
+                  },
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 519000,
+                  "thread_system_ns": 680000
+                },
+                "copy.execute": {
+                  "count": 16,
+                  "seconds": 0.021139397,
+                  "union_seconds": 0.021139398217201233,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.00037189,
+                  "status_counts": {
+                    "2": 16
+                  },
+                  "minor_faults": 12,
+                  "major_faults": 0,
+                  "thread_user_ns": 318000,
+                  "thread_system_ns": 101000
+                },
+                "copy.page_copy": {
+                  "count": 72,
+                  "seconds": 0.068594201,
+                  "union_seconds": 0.013941239565610886,
+                  "bytes": 150855808,
+                  "cpu_seconds": 0.068149098,
+                  "status_counts": {
+                    "0": 72
+                  },
+                  "minor_faults": 36838,
+                  "major_faults": 0,
+                  "thread_user_ns": 192000,
+                  "thread_system_ns": 68534000
+                },
+                "copy.page_query": {
+                  "count": 4,
+                  "seconds": 0.000127142,
+                  "union_seconds": 0.0001271422952413559,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 4
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.page_read": {
+                  "count": 512,
+                  "seconds": 0.041624108,
+                  "union_seconds": 0.005853378213942051,
+                  "bytes": 150994944,
+                  "cpu_seconds": 0.04072983,
+                  "status_counts": {
+                    "0": 512
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 1396000,
+                  "thread_system_ns": 40430000
+                },
+                "copy.plan": {
+                  "count": 16,
+                  "seconds": 7.0416e-05,
+                  "union_seconds": 7.041729986667633e-05,
+                  "bytes": 301989888,
+                  "cpu_seconds": 5.6484e-05,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 61000,
+                  "thread_system_ns": 40000
+                },
+                "routing.snapshot_worker": {
+                  "count": 592,
+                  "seconds": 0.114466236,
+                  "union_seconds": 0.019993338733911514,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.112548202,
+                  "status_counts": {
+                    "2": 592
+                  },
+                  "minor_faults": 36885,
+                  "major_faults": 0,
+                  "thread_user_ns": 1860000,
+                  "thread_system_ns": 113627000
+                },
+                "ucx.region_map": {
+                  "count": 16,
+                  "seconds": 0.046202843,
+                  "union_seconds": 0.022670025937259197,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.044181998,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 24533000,
+                  "thread_system_ns": 19747000
+                }
+              },
+              "server": {
+                "copy.page_copy": {
+                  "count": 18,
+                  "seconds": 0.013909464,
+                  "union_seconds": 0.01152184046804905,
+                  "bytes": 33009888,
+                  "cpu_seconds": 0.013667749,
+                  "status_counts": {
+                    "0": 18
+                  },
+                  "minor_faults": 8073,
+                  "major_faults": 0,
+                  "thread_user_ns": 4104000,
+                  "thread_system_ns": 9681000
+                },
+                "ucx.receive_window_copy": {
+                  "count": 48,
+                  "seconds": 0.075392745,
+                  "union_seconds": 0.02674872800707817,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.072637332,
+                  "status_counts": {
+                    "0": 48
+                  },
+                  "minor_faults": 8320,
+                  "major_faults": 0,
+                  "thread_user_ns": 37137000,
+                  "thread_system_ns": 35847000
+                }
+              },
+              "server_exchanges": 16
+            },
+            {
+              "round": 1,
+              "operation": "get",
+              "actor_seconds": 0.09901714,
+              "client": {
+                "copy.page_copy": {
+                  "count": 9,
+                  "seconds": 0.007721144,
+                  "union_seconds": 0.0053425999358296394,
+                  "bytes": 18722960,
+                  "cpu_seconds": 0.007663676,
+                  "status_counts": {
+                    "0": 9
+                  },
+                  "minor_faults": 4580,
+                  "major_faults": 0,
+                  "thread_user_ns": 1088000,
+                  "thread_system_ns": 6589000
+                },
+                "copy.page_query": {
+                  "count": 8,
+                  "seconds": 0.000220671,
+                  "union_seconds": 0.00022067129611968994,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 8
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.plan": {
+                  "count": 32,
+                  "seconds": 6.9571e-05,
+                  "union_seconds": 6.956886500120163e-05,
+                  "bytes": 301989888,
+                  "cpu_seconds": 3.9009e-05,
+                  "status_counts": {
+                    "0": 32
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 1289000,
+                  "thread_system_ns": 47000
+                },
+                "ffi.output_release": {
+                  "count": 9,
+                  "seconds": 0.002002339,
+                  "union_seconds": 0.0020023398101329803,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.000180966,
+                  "status_counts": {
+                    "0": 9
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 224000,
+                  "thread_system_ns": 60000
+                },
+                "output.copy_worker": {
+                  "count": 175,
+                  "seconds": 0.090909973,
+                  "union_seconds": 0.01287283468991518,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.090102461,
+                  "status_counts": {
+                    "2": 175
+                  },
+                  "minor_faults": 4753,
+                  "major_faults": 0,
+                  "thread_user_ns": 41920000,
+                  "thread_system_ns": 49571000
+                },
+                "ucx.rma.read": {
+                  "count": 32,
+                  "seconds": 0.075130813,
+                  "union_seconds": 0.07132628280669451,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 32
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                }
+              },
+              "server": {},
+              "server_exchanges": 34
+            }
+          ]
+        },
+        {
+          "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+          "workload": "normal-medium",
+          "diagnostic": true,
+          "scope": "Server exchanges paired by request context. Union times are computed separately on each host and overlap across stages. No cross-host monotonic timestamps are subtracted. A server receive span can include waiting before request arrival; it is not an isolated network or active API duration.",
+          "results": [
+            {
+              "round": 1,
+              "operation": "put",
+              "actor_seconds": 0.504383531,
+              "client": {
+                "client.payload_buffer_pool": {
+                  "count": 128,
+                  "seconds": 0.000246595,
+                  "union_seconds": 0.0002465946599841118,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000147839,
+                  "status_counts": {
+                    "0": 120,
+                    "1": 8
+                  },
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 4155000,
+                  "thread_system_ns": 3019000
+                },
+                "copy.execute": {
+                  "count": 128,
+                  "seconds": 0.341085093,
+                  "union_seconds": 0.3410850968211889,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.001104664,
+                  "status_counts": {
+                    "2": 128
+                  },
+                  "minor_faults": 39,
+                  "major_faults": 0,
+                  "thread_user_ns": 700000,
+                  "thread_system_ns": 757000
+                },
+                "copy.page_copy": {
+                  "count": 588,
+                  "seconds": 0.522364874,
+                  "union_seconds": 0.0764561491087079,
+                  "bytes": 1203240960,
+                  "cpu_seconds": 0.518163133,
+                  "status_counts": {
+                    "0": 588
+                  },
+                  "minor_faults": 189618,
+                  "major_faults": 0,
+                  "thread_user_ns": 4457000,
+                  "thread_system_ns": 516222000
+                },
+                "copy.page_query": {
+                  "count": 32,
+                  "seconds": 0.001126341,
+                  "union_seconds": 0.001126335933804512,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 32
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.page_read": {
+                  "count": 7040,
+                  "seconds": 1.898021612,
+                  "union_seconds": 0.2571501499041915,
+                  "bytes": 6849822720,
+                  "cpu_seconds": 1.876801938,
+                  "status_counts": {
+                    "0": 7040
+                  },
+                  "minor_faults": 334168,
+                  "major_faults": 0,
+                  "thread_user_ns": 48517000,
+                  "thread_system_ns": 1849025000
+                },
+                "copy.plan": {
+                  "count": 128,
+                  "seconds": 0.00075973,
+                  "union_seconds": 0.000759725458920002,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000660604,
+                  "status_counts": {
+                    "0": 128
+                  },
+                  "minor_faults": 2,
+                  "major_faults": 0,
+                  "thread_user_ns": 511000,
+                  "thread_system_ns": 360000
+                },
+                "routing.snapshot_worker": {
+                  "count": 7628,
+                  "seconds": 2.474385717,
+                  "union_seconds": 0.33470170479267836,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 2.444029686,
+                  "status_counts": {
+                    "2": 7628
+                  },
+                  "minor_faults": 524242,
+                  "major_faults": 0,
+                  "thread_user_ns": 54855000,
+                  "thread_system_ns": 2421486000
+                },
+                "ucx.region_map": {
+                  "count": 128,
+                  "seconds": 0.291835032,
+                  "union_seconds": 0.08998216316103935,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.285042802,
+                  "status_counts": {
+                    "0": 128
+                  },
+                  "minor_faults": 86,
+                  "major_faults": 0,
+                  "thread_user_ns": 202802000,
+                  "thread_system_ns": 82971000
+                }
+              },
+              "server": {
+                "copy.page_copy": {
+                  "count": 309,
+                  "seconds": 0.125191058,
+                  "union_seconds": 0.117626266553998,
+                  "bytes": 267972656,
+                  "cpu_seconds": 0.11644228,
+                  "status_counts": {
+                    "0": 309
+                  },
+                  "minor_faults": 65426,
+                  "major_faults": 0,
+                  "thread_user_ns": 38180000,
+                  "thread_system_ns": 131971000
+                },
+                "ucx.receive_window_copy": {
+                  "count": 976,
+                  "seconds": 1.949205212,
+                  "union_seconds": 0.43958514370024204,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 1.819611612,
+                  "status_counts": {
+                    "0": 976
+                  },
+                  "minor_faults": 69248,
+                  "major_faults": 0,
+                  "thread_user_ns": 697417000,
+                  "thread_system_ns": 1131160000
+                }
+              },
+              "server_exchanges": 128
+            },
+            {
+              "round": 1,
+              "operation": "get",
+              "actor_seconds": 0.384442324,
+              "client": {
+                "copy.page_copy": {
+                  "count": 15,
+                  "seconds": 0.015799164,
+                  "union_seconds": 0.009535441175103188,
+                  "bytes": 30966000,
+                  "cpu_seconds": 0.015702776,
+                  "status_counts": {
+                    "0": 15
+                  },
+                  "minor_faults": 7575,
+                  "major_faults": 0,
+                  "thread_user_ns": 809000,
+                  "thread_system_ns": 14915000
+                },
+                "copy.page_query": {
+                  "count": 120,
+                  "seconds": 0.005708289,
+                  "union_seconds": 0.0057082949206233025,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 120
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.plan": {
+                  "count": 480,
+                  "seconds": 0.001225511,
+                  "union_seconds": 0.001222982071340084,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000742424,
+                  "status_counts": {
+                    "0": 480
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 27160000,
+                  "thread_system_ns": 2431000
+                },
+                "ffi.output_release": {
+                  "count": 15,
+                  "seconds": 0.022804874,
+                  "union_seconds": 0.022804873064160347,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.000346694,
+                  "status_counts": {
+                    "0": 15
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 406000,
+                  "thread_system_ns": 104000
+                },
+                "output.copy_worker": {
+                  "count": 4365,
+                  "seconds": 2.359204988,
+                  "union_seconds": 0.3014758788049221,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 2.317185417,
+                  "status_counts": {
+                    "2": 4365
+                  },
+                  "minor_faults": 11505,
+                  "major_faults": 0,
+                  "thread_user_ns": 1003702000,
+                  "thread_system_ns": 1341732000
+                },
+                "ucx.rma.read": {
+                  "count": 480,
+                  "seconds": 0.754409941,
+                  "union_seconds": 0.23925399035215378,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 480
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                }
+              },
+              "server": {},
+              "server_exchanges": 496
+            }
+          ]
+        },
+        {
+          "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+          "workload": "normal-large",
+          "diagnostic": true,
+          "scope": "Server exchanges paired by request context. Union times are computed separately on each host and overlap across stages. No cross-host monotonic timestamps are subtracted. A server receive span can include waiting before request arrival; it is not an isolated network or active API duration.",
+          "results": [
+            {
+              "round": 1,
+              "operation": "put",
+              "actor_seconds": 2.794992216,
+              "client": {
+                "client.payload_buffer_pool": {
+                  "count": 912,
+                  "seconds": 0.001442512,
+                  "union_seconds": 0.0014425180852413177,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.000672419,
+                  "status_counts": {
+                    "0": 900,
+                    "1": 12
+                  },
+                  "minor_faults": 12,
+                  "major_faults": 0,
+                  "thread_user_ns": 24827000,
+                  "thread_system_ns": 6572000
+                },
+                "copy.execute": {
+                  "count": 912,
+                  "seconds": 2.057359959,
+                  "union_seconds": 2.057359934784472,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.007208206,
+                  "status_counts": {
+                    "2": 912
+                  },
+                  "minor_faults": 46,
+                  "major_faults": 0,
+                  "thread_user_ns": 7425000,
+                  "thread_system_ns": 2161000
+                },
+                "copy.page_copy": {
+                  "count": 788,
+                  "seconds": 0.755787967,
+                  "union_seconds": 0.10525209736078978,
+                  "bytes": 1620000000,
+                  "cpu_seconds": 0.75028649,
+                  "status_counts": {
+                    "0": 788
+                  },
+                  "minor_faults": 341772,
+                  "major_faults": 0,
+                  "thread_user_ns": 7241000,
+                  "thread_system_ns": 744688000
+                },
+                "copy.page_query": {
+                  "count": 228,
+                  "seconds": 0.009676896,
+                  "union_seconds": 0.009676889516413212,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 228
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.page_read": {
+                  "count": 56768,
+                  "seconds": 14.305222713,
+                  "union_seconds": 1.9035525424405932,
+                  "bytes": 57362400000,
+                  "cpu_seconds": 14.161825961,
+                  "status_counts": {
+                    "0": 56768
+                  },
+                  "minor_faults": 5598389,
+                  "major_faults": 0,
+                  "thread_user_ns": 346651000,
+                  "thread_system_ns": 13883297000
+                },
+                "copy.plan": {
+                  "count": 912,
+                  "seconds": 0.005655454,
+                  "union_seconds": 0.005655416287481785,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.004882591,
+                  "status_counts": {
+                    "0": 912
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 5001000,
+                  "thread_system_ns": 1262000
+                },
+                "routing.snapshot_worker": {
+                  "count": 57556,
+                  "seconds": 15.263111936,
+                  "union_seconds": 2.0123727191239595,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 15.126861732,
+                  "status_counts": {
+                    "2": 57556
+                  },
+                  "minor_faults": 5941264,
+                  "major_faults": 0,
+                  "thread_user_ns": 363886000,
+                  "thread_system_ns": 14983402000
+                },
+                "ucx.region_map": {
+                  "count": 912,
+                  "seconds": 0.67027916,
+                  "union_seconds": 0.16749837808310986,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.651411392,
+                  "status_counts": {
+                    "0": 912
+                  },
+                  "minor_faults": 77,
+                  "major_faults": 0,
+                  "thread_user_ns": 501790000,
+                  "thread_system_ns": 153599000
+                }
+              },
+              "server": {
+                "copy.page_copy": {
+                  "count": 2203,
+                  "seconds": 0.933702705,
+                  "union_seconds": 0.8398995231837034,
+                  "bytes": 1910017552,
+                  "cpu_seconds": 0.890006012,
+                  "status_counts": {
+                    "0": 2203
+                  },
+                  "minor_faults": 466065,
+                  "major_faults": 0,
+                  "thread_user_ns": 360332000,
+                  "thread_system_ns": 946824000
+                },
+                "ucx.receive_window_copy": {
+                  "count": 7280,
+                  "seconds": 15.367376998,
+                  "union_seconds": 2.654795465990901,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 14.454317634,
+                  "status_counts": {
+                    "0": 7280
+                  },
+                  "minor_faults": 494273,
+                  "major_faults": 0,
+                  "thread_user_ns": 5954167000,
+                  "thread_system_ns": 8568410000
+                }
+              },
+              "server_exchanges": 912
+            },
+            {
+              "round": 1,
+              "operation": "get",
+              "actor_seconds": 2.445772145,
+              "client": {
+                "copy.page_copy": {
+                  "count": 43,
+                  "seconds": 0.015463002,
+                  "union_seconds": 0.011257962323725224,
+                  "bytes": 37453952,
+                  "cpu_seconds": 0.015191474,
+                  "status_counts": {
+                    "0": 43
+                  },
+                  "minor_faults": 9152,
+                  "major_faults": 0,
+                  "thread_user_ns": 6269000,
+                  "thread_system_ns": 9447000
+                },
+                "copy.page_query": {
+                  "count": 940,
+                  "seconds": 0.065683465,
+                  "union_seconds": 0.06568345613777637,
+                  "bytes": 0,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 940
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                },
+                "copy.plan": {
+                  "count": 3755,
+                  "seconds": 0.01218479,
+                  "union_seconds": 0.012174774892628193,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.005003671,
+                  "status_counts": {
+                    "0": 3755
+                  },
+                  "minor_faults": 56,
+                  "major_faults": 0,
+                  "thread_user_ns": 243912000,
+                  "thread_system_ns": 16153000
+                },
+                "ffi.output_release": {
+                  "count": 18,
+                  "seconds": 0.148776566,
+                  "union_seconds": 0.14877656567841768,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.000626266,
+                  "status_counts": {
+                    "0": 18
+                  },
+                  "minor_faults": 1,
+                  "major_faults": 0,
+                  "thread_user_ns": 783000,
+                  "thread_system_ns": 17000
+                },
+                "output.copy_worker": {
+                  "count": 27727,
+                  "seconds": 17.185464456,
+                  "union_seconds": 2.1865154718980193,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 16.823518017,
+                  "status_counts": {
+                    "2": 27727
+                  },
+                  "minor_faults": 37332,
+                  "major_faults": 0,
+                  "thread_user_ns": 7695600000,
+                  "thread_system_ns": 9342538000
+                },
+                "ucx.rma.read": {
+                  "count": 3755,
+                  "seconds": 0.811086182,
+                  "union_seconds": 0.7311887741088867,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.0,
+                  "status_counts": {
+                    "0": 3755
+                  },
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 0,
+                  "thread_system_ns": 0
+                }
+              },
+              "server": {
+                "ucx.region_map": {
+                  "count": 5,
+                  "seconds": 0.017575936,
+                  "union_seconds": 0.017575936391949654,
+                  "bytes": 12000000,
+                  "cpu_seconds": 0.016849163,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "minor_faults": 2943,
+                  "major_faults": 0,
+                  "thread_user_ns": 9247000,
+                  "thread_system_ns": 9763000
+                }
+              },
+              "server_exchanges": 3771
+            }
+          ]
+        }
+      ],
+      "large_copy_occupancy": {
+        "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+        "workload": "normal-large",
+        "round": 1,
+        "results": [
+          {
+            "operation": "put",
+            "role": "client",
+            "stage": "routing.snapshot_worker",
+            "copied_bytes": 58982400000,
+            "copy_threads": 8,
+            "max_active_copy_spans": 8,
+            "cpu_seconds": 15.126861732,
+            "active_span_sum_seconds": 15.263111936,
+            "first_to_last_seconds": 2.710716663,
+            "occupancy_seconds": {
+              "0": 0.698343943,
+              "1": 0.028501996,
+              "2": 0.024346511,
+              "3": 0.022114172,
+              "4": 0.024124735,
+              "5": 0.027484251,
+              "6": 0.039993405,
+              "7": 0.120767423,
+              "8": 1.725040227
+            },
+            "first_copy_after_actor_start_seconds": 0.049754307,
+            "actor_tail_after_last_copy_seconds": 0.034521246
+          },
+          {
+            "operation": "get",
+            "role": "client",
+            "stage": "output.copy_worker",
+            "copied_bytes": 58982400000,
+            "copy_threads": 8,
+            "max_active_copy_spans": 8,
+            "cpu_seconds": 16.823518017,
+            "active_span_sum_seconds": 17.185464456,
+            "first_to_last_seconds": 2.250878591,
+            "occupancy_seconds": {
+              "0": 0.064363122,
+              "1": 0.004492589,
+              "2": 0.005135037,
+              "3": 0.002746463,
+              "4": 0.00173493,
+              "5": 0.002617479,
+              "6": 0.014657182,
+              "7": 0.186562115,
+              "8": 1.968569674
+            },
+            "first_copy_after_actor_start_seconds": 0.027599434,
+            "actor_tail_after_last_copy_seconds": 0.16729412
+          },
+          {
+            "operation": "put",
+            "role": "storage",
+            "stage": "ucx.receive_window_copy",
+            "copied_bytes": 58982400000,
+            "copy_threads": 8,
+            "max_active_copy_spans": 8,
+            "cpu_seconds": 14.454317634,
+            "active_span_sum_seconds": 15.367376998,
+            "first_to_last_seconds": 2.705281819,
+            "occupancy_seconds": {
+              "0": 0.050486356,
+              "1": 0.048348567,
+              "2": 0.04406405,
+              "3": 0.085346904,
+              "4": 0.159782883,
+              "5": 0.398942157,
+              "6": 1.142824449,
+              "7": 0.719821016,
+              "8": 0.055665437
+            },
+            "first_copy_after_actor_start_seconds": null,
+            "actor_tail_after_last_copy_seconds": null
+          }
+        ],
+        "scope": "Non-overlapping same-thread copy spans within the first measured client actor or request-linked server exchanges. All payload bytes are covered. Concurrent spans indicate unfinished tasks, not continuous CPU execution. No cross-host clock subtraction; overlapping phases cannot be summed."
+      },
+      "tasks_per_worker_hint": 8,
+      "copy_tails": {
+        "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+        "results": [
+          {
+            "workload": "normal-small",
+            "round": 1,
+            "calls": 16,
+            "copy_spans": 592,
+            "copied_bytes": 301989888,
+            "final_copy_alone_sum_seconds": 0.005840419999999999,
+            "median_final_copy_alone_ms": 0.352282,
+            "p95_final_copy_alone_ms": 0.759556,
+            "maximum_final_copy_alone_ms": 0.759556,
+            "calls_with_final_copy_alone_over_1ms": 0,
+            "slow_final_tasks": {
+              "count": 0,
+              "bytes": 0,
+              "whole_task_wall_sum_seconds": 0.0,
+              "whole_task_cpu_sum_seconds": 0.0,
+              "whole_task_minor_faults": 0
+            },
+            "all_copy_tasks": {
+              "bytes": 301989888,
+              "wall_sum_seconds": 0.114466236,
+              "cpu_sum_seconds": 0.112548202,
+              "minor_faults": 36885
+            }
+          },
+          {
+            "workload": "normal-medium",
+            "round": 1,
+            "calls": 128,
+            "copy_spans": 7628,
+            "copied_bytes": 8053063680,
+            "final_copy_alone_sum_seconds": 0.009973149999999998,
+            "median_final_copy_alone_ms": 0.05044849999999999,
+            "p95_final_copy_alone_ms": 0.247166,
+            "maximum_final_copy_alone_ms": 0.694046,
+            "calls_with_final_copy_alone_over_1ms": 0,
+            "slow_final_tasks": {
+              "count": 0,
+              "bytes": 0,
+              "whole_task_wall_sum_seconds": 0.0,
+              "whole_task_cpu_sum_seconds": 0.0,
+              "whole_task_minor_faults": 0
+            },
+            "all_copy_tasks": {
+              "bytes": 8053063680,
+              "wall_sum_seconds": 2.474385717,
+              "cpu_sum_seconds": 2.444029686,
+              "minor_faults": 524242
+            }
+          },
+          {
+            "workload": "normal-large",
+            "round": 1,
+            "calls": 912,
+            "copy_spans": 57556,
+            "copied_bytes": 58982400000,
+            "final_copy_alone_sum_seconds": 0.028242425000000015,
+            "median_final_copy_alone_ms": 0.0210515,
+            "p95_final_copy_alone_ms": 0.07846600000000001,
+            "maximum_final_copy_alone_ms": 0.632896,
+            "calls_with_final_copy_alone_over_1ms": 0,
+            "slow_final_tasks": {
+              "count": 0,
+              "bytes": 0,
+              "whole_task_wall_sum_seconds": 0.0,
+              "whole_task_cpu_sum_seconds": 0.0,
+              "whole_task_minor_faults": 0
+            },
+            "all_copy_tasks": {
+              "bytes": 58982400000,
+              "wall_sum_seconds": 15.263111936,
+              "cpu_sum_seconds": 15.126861732,
+              "minor_faults": 5941264
+            }
+          }
+        ],
+        "scope": "Within each synchronous copy.execute span, retain only the part of its last-finishing copy after all other copy spans ended. This excludes initial single-task ramp-up. Observers and post-copy cleanup may continue. It is not proven recoverable time or an explanation of the underlying slow copy. slow_final_tasks selects last tasks with tails over 1 ms, but its CPU and fault counters cover their entire copy spans, not just the nonoverlapping tail interval."
+      },
+      "page_observations": {
+        "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+        "diagnostic": true,
+        "cases": [
+          {
+            "workload": "normal-small",
+            "operation": "put",
+            "round": 1,
+            "tasks": 592,
+            "task_execution_numa": {
+              "1": 592
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 6,
+                "successful_numa_queries": 6,
+                "memory_numa": {
+                  "1": 6
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 6
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 6,
+                "successful_numa_queries": 6,
+                "memory_numa": {
+                  "1": 6
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 6
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 6,
+                "successful_numa_queries": 4,
+                "memory_numa": {
+                  "1": 4
+                },
+                "numa_errors": {
+                  "-14": 2
+                },
+                "page_types": {
+                  "base_page": 4,
+                  "unknown": 2
+                },
+                "type_errors": {
+                  "-2": 2
+                }
+              },
+              "destination_page_after": {
+                "samples": 6,
+                "successful_numa_queries": 6,
+                "memory_numa": {
+                  "1": 6
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 6
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.000127142
+          },
+          {
+            "workload": "normal-small",
+            "operation": "get",
+            "round": 1,
+            "tasks": 175,
+            "task_execution_numa": {
+              "0": 175
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 10,
+                "successful_numa_queries": 10,
+                "memory_numa": {
+                  "0": 10
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 10
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 10,
+                "successful_numa_queries": 10,
+                "memory_numa": {
+                  "0": 10
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 10
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 10,
+                "successful_numa_queries": 1,
+                "memory_numa": {
+                  "0": 1
+                },
+                "numa_errors": {
+                  "-14": 9
+                },
+                "page_types": {
+                  "base_page": 1,
+                  "unknown": 9
+                },
+                "type_errors": {
+                  "-2": 9
+                }
+              },
+              "destination_page_after": {
+                "samples": 10,
+                "successful_numa_queries": 10,
+                "memory_numa": {
+                  "0": 10
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 1,
+                  "transparent_hugepage": 9
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.000220671
+          },
+          {
+            "workload": "normal-medium",
+            "operation": "put",
+            "round": 1,
+            "tasks": 7628,
+            "task_execution_numa": {
+              "0": 7628
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 47,
+                "successful_numa_queries": 47,
+                "memory_numa": {
+                  "0": 47
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 47
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 47,
+                "successful_numa_queries": 47,
+                "memory_numa": {
+                  "0": 47
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 47
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 47,
+                "successful_numa_queries": 45,
+                "memory_numa": {
+                  "0": 45
+                },
+                "numa_errors": {
+                  "-14": 2
+                },
+                "page_types": {
+                  "base_page": 45,
+                  "unknown": 2
+                },
+                "type_errors": {
+                  "-2": 2
+                }
+              },
+              "destination_page_after": {
+                "samples": 47,
+                "successful_numa_queries": 47,
+                "memory_numa": {
+                  "0": 47
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 47
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.001126341
+          },
+          {
+            "workload": "normal-medium",
+            "operation": "get",
+            "round": 1,
+            "tasks": 4365,
+            "task_execution_numa": {
+              "1": 4365
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 176,
+                "successful_numa_queries": 176,
+                "memory_numa": {
+                  "1": 176
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 176
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 176,
+                "successful_numa_queries": 176,
+                "memory_numa": {
+                  "1": 176
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 176
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 176,
+                "successful_numa_queries": 18,
+                "memory_numa": {
+                  "1": 18
+                },
+                "numa_errors": {
+                  "-14": 158
+                },
+                "page_types": {
+                  "base_page": 1,
+                  "unknown": 158,
+                  "transparent_hugepage": 17
+                },
+                "type_errors": {
+                  "-2": 158
+                }
+              },
+              "destination_page_after": {
+                "samples": 176,
+                "successful_numa_queries": 176,
+                "memory_numa": {
+                  "1": 176
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 1,
+                  "transparent_hugepage": 175
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.005708289
+          },
+          {
+            "workload": "normal-large",
+            "operation": "put",
+            "round": 1,
+            "tasks": 57556,
+            "task_execution_numa": {
+              "1": 57556
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 342,
+                "successful_numa_queries": 342,
+                "memory_numa": {
+                  "1": 342
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 342
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 342,
+                "successful_numa_queries": 342,
+                "memory_numa": {
+                  "1": 342
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 342
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 342,
+                "successful_numa_queries": 340,
+                "memory_numa": {
+                  "1": 340
+                },
+                "numa_errors": {
+                  "-14": 2
+                },
+                "page_types": {
+                  "base_page": 340,
+                  "unknown": 2
+                },
+                "type_errors": {
+                  "-2": 2
+                }
+              },
+              "destination_page_after": {
+                "samples": 342,
+                "successful_numa_queries": 342,
+                "memory_numa": {
+                  "1": 342
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 342
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.009676896
+          },
+          {
+            "workload": "normal-large",
+            "operation": "get",
+            "round": 1,
+            "tasks": 27727,
+            "task_execution_numa": {
+              "0": 1833,
+              "1": 25894
+            },
+            "pages": {
+              "source_page_before": {
+                "samples": 1410,
+                "successful_numa_queries": 1410,
+                "memory_numa": {
+                  "0": 177,
+                  "1": 1233
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 1410
+                },
+                "type_errors": {}
+              },
+              "source_page_after": {
+                "samples": 1410,
+                "successful_numa_queries": 1410,
+                "memory_numa": {
+                  "0": 177,
+                  "1": 1233
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 1410
+                },
+                "type_errors": {}
+              },
+              "destination_page_before": {
+                "samples": 1410,
+                "successful_numa_queries": 135,
+                "memory_numa": {
+                  "0": 16,
+                  "1": 119
+                },
+                "numa_errors": {
+                  "-14": 1275
+                },
+                "page_types": {
+                  "base_page": 2,
+                  "unknown": 1275,
+                  "transparent_hugepage": 133
+                },
+                "type_errors": {
+                  "-2": 1275
+                }
+              },
+              "destination_page_after": {
+                "samples": 1410,
+                "successful_numa_queries": 1410,
+                "memory_numa": {
+                  "0": 94,
+                  "1": 1316
+                },
+                "numa_errors": {},
+                "page_types": {
+                  "base_page": 6,
+                  "transparent_hugepage": 1404
+                },
+                "type_errors": {}
+              }
+            },
+            "query_wall_sum_seconds": 0.065683465
+          }
+        ],
+        "scope": "Sampled first/middle/last pages of one rotating copy task in the first and each eighth copy call. Not payload weighted. Execution NUMA is sampled at task start. Missing or masked PFNs remain unknown. Query cost is summed across threads, not API wall time. No affinity or memory policy changes."
+      },
+      "small_read_wait": {
+        "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+        "reads": 32,
+        "read_union_seconds": 0.071326283,
+        "post_union_seconds": 0.000879069,
+        "pending_union_seconds": 0.070891945,
+        "callbacks_before_submit_return": 0,
+        "longest": [
+          {
+            "start_seconds": 0.012047822,
+            "duration_seconds": 0.069611427,
+            "post_seconds": 2.4739e-05,
+            "pending_seconds": 0.069586688,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.009911816,
+            "duration_seconds": 0.000439583,
+            "post_seconds": 0.000301852,
+            "pending_seconds": 0.000137731,
+            "bytes": 16777216,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.011976295,
+            "duration_seconds": 0.000343099,
+            "post_seconds": 6.8526e-05,
+            "pending_seconds": 0.000274573,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.011990105,
+            "duration_seconds": 0.000320253,
+            "post_seconds": 1.2026e-05,
+            "pending_seconds": 0.000308227,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.010598649,
+            "duration_seconds": 0.000212823,
+            "post_seconds": 0.000111621,
+            "pending_seconds": 0.000101202,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.010945312,
+            "duration_seconds": 0.000205929,
+            "post_seconds": 2.3736e-05,
+            "pending_seconds": 0.000182193,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.013715582,
+            "duration_seconds": 0.000204801,
+            "post_seconds": 4.3367e-05,
+            "pending_seconds": 0.000161434,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000130776,
+              0.000173345
+            ]
+          },
+          {
+            "start_seconds": 0.013898364,
+            "duration_seconds": 0.000200791,
+            "post_seconds": 1.7256e-05,
+            "pending_seconds": 0.000183535,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000153276,
+              0.000212823
+            ]
+          },
+          {
+            "start_seconds": 0.015877064,
+            "duration_seconds": 0.000199024,
+            "post_seconds": 3.554e-06,
+            "pending_seconds": 0.00019547,
+            "bytes": 16777216,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000439583,
+              0.000191218
+            ]
+          },
+          {
+            "start_seconds": 0.011642425,
+            "duration_seconds": 0.000198023,
+            "post_seconds": 1.9826e-05,
+            "pending_seconds": 0.000178197,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 0,
+            "earlier_durations_seconds": []
+          },
+          {
+            "start_seconds": 0.014631833,
+            "duration_seconds": 0.000191618,
+            "post_seconds": 3.025e-06,
+            "pending_seconds": 0.000188593,
+            "bytes": 8388608,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 2,
+            "earlier_durations_seconds": [
+              0.000131117,
+              0.000184233
+            ]
+          },
+          {
+            "start_seconds": 0.013428318,
+            "duration_seconds": 0.000191218,
+            "post_seconds": 8.76e-06,
+            "pending_seconds": 0.000182458,
+            "bytes": 16777216,
+            "completion_kind": 1,
+            "earlier_completed_reads_on_same_connection_same_length": 1,
+            "earlier_durations_seconds": [
+              0.000439583
+            ]
+          }
+        ],
+        "progress": {
+          "calls": 152048,
+          "library_seconds": 0.024728157,
+          "mutex_seconds": 0.006511827
+        },
+        "scope": "Client actor GET only. Intervals overlap; pending means submission returned until callback, not pure wire time. Progress calls may drive other owners on the same worker. Mutex timing covers successful trylock calls, excludes failed tries and is not blocking lock wait. Earlier reads match local connection and length, not necessarily identical UCX lanes or network conditions."
+      },
+      "small_network_counters": {
+        "cases": [
+          {
+            "role": "client",
+            "counters": [
+              {
+                "name": "roce_adp_retrans",
+                "ports": 8,
+                "delta_sum": 2
+              },
+              {
+                "name": "duplicate_request",
+                "ports": 8,
+                "delta_sum": 0
+              }
+            ]
+          },
+          {
+            "role": "storage",
+            "counters": [
+              {
+                "name": "roce_adp_retrans",
+                "ports": 8,
+                "delta_sum": 0
+              },
+              {
+                "name": "duplicate_request",
+                "ports": 8,
+                "delta_sum": 2
+              }
+            ]
+          }
+        ],
+        "scope": "Each snapshot pair covers preflight, initialization and the whole PUT/GET workload. Port counters may include other host traffic; they do not isolate GET, identify a slow request, or prove payload rail utilization. Missing/unreadable counters and resets/wraps have no numeric delta. Standard port data counters count four-octet units; hardware counter units remain driver-defined. No counters were enabled or reset."
+      },
+      "put_copy_gaps": {
+        "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+        "workload": "normal-large",
+        "copy_threads": 8,
+        "copied_bytes": 58982400000,
+        "results": [
+          {
+            "kind": "within_request",
+            "count": 6368,
+            "summed_thread_seconds": 0.530532124,
+            "median_milliseconds": 0.015135,
+            "p95_milliseconds": 0.138702,
+            "maximum_milliseconds": 94.27089,
+            "stage_overlap_thread_seconds": {
+              "ucx.recv.metadata": 0.0,
+              "ucx.recv.payload": 0.41168611,
+              "ucx.receive_alloc_init": 0.0,
+              "copy.hugepage_advice": 0.0,
+              "server.prepare": 0.0,
+              "server.write_lock_wait": 0.0,
+              "server.write_lock_hold": 0.0,
+              "ucx.packet_send": 0.0,
+              "trace.ucx_emit": 0.063479638,
+              "ucx.post_lock_wait": 0.012849029,
+              "ucx.post_call": 0.039389258,
+              "any_selected_stage": 0.475165748
+            },
+            "unclassified_thread_seconds": 0.055366376
+          },
+          {
+            "kind": "between_requests",
+            "count": 904,
+            "summed_thread_seconds": 5.435255712,
+            "median_milliseconds": 4.502282,
+            "p95_milliseconds": 11.217198,
+            "maximum_milliseconds": 79.002145,
+            "stage_overlap_thread_seconds": {
+              "ucx.recv.metadata": 4.264000512,
+              "ucx.recv.payload": 0.136635912,
+              "ucx.receive_alloc_init": 0.211702868,
+              "copy.hugepage_advice": 0.226022842,
+              "server.prepare": 0.425951202,
+              "server.write_lock_wait": 0.00891246,
+              "server.write_lock_hold": 0.38760638,
+              "ucx.packet_send": 0.026825374,
+              "trace.ucx_emit": 0.042844684,
+              "ucx.post_lock_wait": 0.009772718,
+              "ucx.post_call": 0.013565019,
+              "any_selected_stage": 5.31713352
+            },
+            "unclassified_thread_seconds": 0.118122192
+          }
+        ],
+        "scope": "Adjacent copy spans on each server thread, paired to this measured PUT by request context. Gaps across threads overlap; summed thread seconds are not API wall time. Nested stage coverage overlaps and cannot be added. No cross-host clock subtraction. First and last idle edges of each thread are excluded."
+      },
+      "small_slowest_read_owner_progress": {
+        "interval_seconds": 0.075758218,
+        "successful_progress_calls": 129044,
+        "made_progress": 49,
+        "recorded_yields": 0,
+        "recorded_sleeps": 0,
+        "maximum_call_seconds": 8.193e-06,
+        "scope": "The whole progress interval on the owner that submitted the longest Small Read. Includes other reads and shared-worker progress; does not isolate the slow request or prove absence of network stalls."
+      }
+    }
+  ],
+  "full_six_case_matrix": false,
+  "metric_unit": "Decimal Gb/s",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "targets": {
+    "ordinary_large_each_direction_gbps": 200,
+    "ordinary_small_get_gbps_exclusive": 40,
+    "complex_to_matching_ordinary_ratio": 0.9
+  },
+  "limits": [
+    "Sequential before/after samples; shared background load and run order are not independently controlled.",
+    "Each source and case starts fresh processes. This profiled diagnostic does not replace four-round unprofiled acceptance.",
+    "Stage spans overlap; CPU is summed across threads, and monotonic clocks are not subtracted across hosts.",
+    "Reported adapter capabilities do not establish active payload rail usage.",
+    "Task count and final-tail changes were observed, but one sequential comparison cannot isolate code effects from execution placement and background load.",
+    "Page samples are sparse, unweighted and do not establish full allocation coverage or actual huge-page size.",
+    "Small candidate GET did not meet its target. A slow Read and host-level retransmission counters do not by themselves identify the faulty component.",
+    "Large PUT and GET remain below 200 Gb/s. Six-case four-round unprofiled acceptance and complex optimization remain outstanding."
+  ],
+  "validation": {
+    "linux_per_source_per_node": {
+      "rust_passed": 162,
+      "rust_ignored": 5,
+      "python_ucx_passed": 16
+    },
+    "local_candidate": {
+      "rust_passed": 181,
+      "rust_ignored": 4,
+      "python_full_passed": 1065,
+      "python_full_failed": 1,
+      "python_skipped": 30,
+      "failed_class_retest_passed": 1,
+      "python_failure": "Ray runtime environment agent connection failure stopped the node before the Controller actor ran; the whole test class passed on unchanged-code retry."
+    }
+  }
+}
