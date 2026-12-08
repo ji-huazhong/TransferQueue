@@ -9,6 +9,9 @@
 下一次完整复测在普通 Large 达标后运行：同源码、同节点对，普通与 complex 的
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
+[恢复版本的 Large 四轮无采集验证](2026-12-08-restored-large-acceptance.md)
+已提交，源码 `0d25a05`，运行时与 `a3ee4a1` 一致。结果待核验；
+该任务不替代后续六组完整矩阵，也未宣称达到 200 Gb/s。
 [大页提示下统一批量复制](2026-12-08-batched-advised-copy.md) `6944878` 已完成
 双端核验，Small 首轮 PUT / GET / E2E 为 **35.62 / 17.54 / 23.51 Gb/s**，
 Large 为 **129.32 / 159.48 / 142.82 Gb/s**，profiling 开启、完整释放计入。
