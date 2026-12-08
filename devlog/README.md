@@ -9,6 +9,9 @@
 下一次完整复测在普通 Large 达标后运行：同源码、同节点对，普通与 complex 的
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
+[聚合源页读取候选](2026-12-08-source-gather-copy.md) `f167fcc` 已通过本地
+Rust 178 项、Python 1,066 项及双端 Linux/UCX 回归，E2E 诊断进行中。
+下列仍是最近已完整核验的性能数据，不将候选实现视为已获得性能收益。
 最新[复制与回收边界诊断](2026-12-08-page-span-boundaries.md) `3c4dc02` 已完成
 双端核验，Small 首轮 PUT / GET / E2E 为 **39.65 / 17.88 / 24.65 Gb/s**，
 Large 为 **169.36 / 191.89 / 179.92 Gb/s**。profiling 开启，GET 包含完整输出释放。

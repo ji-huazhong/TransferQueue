@@ -1,8 +1,9 @@
 # 聚合源页读取候选
 
-状态：实现和本地 Rust 回归完成，**178 passed、4 ignored**；Clippy、扩展重建、
+状态：候选 `f167fcc` 和本地 Rust 回归完成，**178 passed、4 ignored**；Clippy、扩展重建、
 compileall、格式和差异检查通过。已核对 Python 实际加载的扩展与本次构建一致。
-完整 Python 回归进行中，Linux/UCX 回归及双节点性能结果待验证；尚未确认性能收益。
+完整 Python 回归为 **1,066 passed、30 skipped、4 条既有 warning**，682.93 秒。
+两端 Linux 构建和 UCX 回归已通过；双端完整归档及 E2E 性能结果待验证，尚未确认收益。
 
 [上一轮](2026-12-08-page-span-boundaries.md) Large PUT 客户端快照复制的
 区间并集为 2.373 秒、累计 CPU 为 16.078 秒，同时记录约 592 万次 minor fault。
