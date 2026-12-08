@@ -603,7 +603,7 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             )
         values = [torch.arange(32 * 4096).reshape(32, 4096) + i * 1_000_000 for i in range(3)]
         for store, value in zip(stores, values, strict=True):
-            store.put_data({"x": value, "label": [f"row-{row}" for row in range(32)]}, list(range(32)))
+            store.put_data({"x": value, "z_label": [f"row-{row}" for row in range(32)]}, list(range(32)))
         client = Client(
             first.server.endpoint,
             backend="ucx",
@@ -612,9 +612,11 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             pipeline_depth=2,
             inflight_bytes=512 * 1024,
         )
+        layout, _ = client._call("layout", first.partition, ["0"], select_fields=["z_label", "x"])
+        assert [field["name"] for field in layout["fields"]] == ["x", "z_label"]
         rows = list(range(32)) + [7]
         plans = [
-            client._native.prepare_get([str(i) for i in rows], store.partition, ["x", "label"], client._chunk_bytes)
+            client._native.prepare_get([str(i) for i in rows], store.partition, ["z_label", "x"], client._chunk_bytes)
             for store in stores
         ]
         output = _rust.ReadBatch.from_batches(plans, [[row * 3 + unit for row in range(33)] for unit in range(3)])
@@ -640,7 +642,7 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             fields = {name: value for group in groups for name, value in group.items()}
             actual = fields["x"]
             torch.testing.assert_close(actual, torch.stack([values[unit][row] for row in rows for unit in range(3)]))
-            assert fields["label"].tolist() == [f"row-{row}" for row in rows for _ in range(3)]
+            assert fields["z_label"].tolist() == [f"row-{row}" for row in rows for _ in range(3)]
             actual[7 * 3].fill_(-1)
             torch.testing.assert_close(actual[32 * 3], values[0][7])
         assert client._chunk_budget._native.usage() == (0, 0)
