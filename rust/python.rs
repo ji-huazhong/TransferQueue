@@ -514,11 +514,10 @@ impl Client {
             profile,
         );
         let result = (|| -> PyResult<_> {
-            while let Some(work) =
-                detach_request(py, || run.advance()).map_err(PyRuntimeError::new_err)?
-            {
+            let mut next = detach_request(py, || run.advance()).map_err(PyRuntimeError::new_err)?;
+            while let Some(work) = next {
                 let _context = crate::trace::enter(work.context);
-                let _submit = crate::trace::Span::new("ffi.request_submit", 0);
+                let submit = crate::trace::Span::new("ffi.request_submit", 0);
                 let prepared = {
                     let encoding = crate::trace::Span::new(
                         "batch_put.source_plan",
@@ -629,8 +628,15 @@ impl Client {
                     run.snapshot_sources(&work, &plans)
                         .map_err(PyRuntimeError::new_err)?
                 };
-                detach_request(py, || run.submit(work, prepared))
-                    .map_err(PyRuntimeError::new_err)?;
+                // No Python input is borrowed between submitting this snapshot
+                // and admitting the next chunk, so retain the detached scope.
+                next = detach_request(py, || {
+                    let result = run.submit(work, prepared);
+                    submit.finish(i32::from(result.is_err()));
+                    result?;
+                    run.advance()
+                })
+                .map_err(PyRuntimeError::new_err)?;
             }
             run.finish().map_err(PyRuntimeError::new_err)
         })();

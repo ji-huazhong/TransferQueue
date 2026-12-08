@@ -1,0 +1,87 @@
+{
+  "source": "a006fc5fe22db0e697eecb31ea65c81486acc1d0",
+  "workload": "normal-large",
+  "round": 1,
+  "scope": "Same-process copy spans during the first measured actor operation; time distribution between first and last copy. Overlapping phase times cannot be added. CPU/8 is an ideal lower bound for the observed work, not a throughput prediction.",
+  "results": [
+    {
+      "operation": "put",
+      "stage": "routing.snapshot_worker",
+      "cpu_seconds": 14.220242472,
+      "active_span_sum_seconds": 14.333249784,
+      "first_to_last_seconds": 4.285623533,
+      "occupancy_seconds": {
+        "0": 1.0629669629999996,
+        "1": 0.3376863210000004,
+        "2": 0.6058016740000002,
+        "3": 0.7103526600000003,
+        "4": 0.43348661999999966,
+        "5": 0.035007035000000054,
+        "6": 0.020259333000000015,
+        "7": 0.018138933999999985,
+        "8": 1.0619239930000004
+      },
+      "first_copy_after_actor_start_seconds": 0.04184474,
+      "actor_tail_after_last_copy_seconds": 0.0500114,
+      "cpu_time_at_full_eight_worker_utilization_seconds": 1.777530309,
+      "copied_bytes": 58982400000,
+      "max_active_copy_spans": 8
+    },
+    {
+      "operation": "get",
+      "stage": "output.copy_worker",
+      "cpu_seconds": 19.83770822,
+      "active_span_sum_seconds": 20.484302444,
+      "first_to_last_seconds": 2.85218129,
+      "occupancy_seconds": {
+        "0": 0.131721058,
+        "1": 0.025650083999999986,
+        "2": 0.044597125,
+        "3": 0.043499584000000015,
+        "4": 0.04204360200000003,
+        "5": 0.05510026900000001,
+        "6": 0.06968344999999997,
+        "7": 0.1419060390000005,
+        "8": 2.2979800789999945
+      },
+      "first_copy_after_actor_start_seconds": 0.039519893,
+      "actor_tail_after_last_copy_seconds": 0.894133958,
+      "cpu_time_at_full_eight_worker_utilization_seconds": 2.4797135275,
+      "copied_bytes": 58982400000,
+      "max_active_copy_spans": 8
+    }
+  ],
+  "put_ffi_stages": {
+    "ffi.gil_reacquire": {
+      "count": 1856,
+      "union_seconds": 1.3045719414949417,
+      "cpu_seconds": 0.0
+    },
+    "batch_put.source_plan": {
+      "count": 912,
+      "union_seconds": 0.7043623458594084,
+      "cpu_seconds": 0.069917718
+    },
+    "client.admission_wait": {
+      "count": 912,
+      "union_seconds": 0.0027949772775173187,
+      "cpu_seconds": 0.001975408
+    },
+    "client.queue_wait": {
+      "count": 912,
+      "union_seconds": 0.00763668492436409,
+      "cpu_seconds": 0.0
+    },
+    "ffi.request_wait": {
+      "count": 912,
+      "union_seconds": 4.190060997381806,
+      "cpu_seconds": 0.051506899
+    }
+  },
+  "interpretation_limits": [
+    "Existing profiled baseline, not an E2E measurement of the candidate.",
+    "Copy spans describe active task intervals, not proof that the CPU ran continuously.",
+    "GIL reacquisition spans include contention with protected input snapshots; their union is not predicted savings.",
+    "Phase intervals overlap. They cannot be added or subtracted as disjoint costs."
+  ]
+}
