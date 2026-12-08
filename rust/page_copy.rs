@@ -88,6 +88,11 @@ mod linux {
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
     unsafe extern "C" {
+        fn tq_copy_cold_interior(
+            source: *const libc::c_void,
+            target: *mut libc::c_void,
+            length: usize,
+        ) -> libc::c_int;
         fn tq_page_fill_open() -> libc::c_int;
         fn tq_page_fill_register(fd: libc::c_int, start: usize, length: usize) -> libc::c_int;
         fn tq_page_fill_copy(
@@ -192,15 +197,17 @@ mod linux {
                 let (head, rest) = target.split_at_mut(before);
                 let (middle, tail) = rest.split_at_mut(after - before);
                 super::super::copy_cold(&source[..before], head);
+                let copy = trace::Span::new("copy.cold_interior", middle.len() as u64);
                 // SAFETY: PageFill checked matching lengths and owned coverage;
                 // the caller retains disjoint source and exclusive target slices.
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        source.as_ptr().add(before),
+                let streaming = unsafe {
+                    tq_copy_cold_interior(
+                        source.as_ptr().add(before).cast(),
                         middle.as_mut_ptr().cast(),
                         middle.len(),
-                    );
-                }
+                    )
+                };
+                copy.finish(streaming);
                 super::super::copy_cold(&source[after..], tail);
                 return true;
             };
@@ -232,6 +239,33 @@ mod linux {
             let span = trace::Span::new("copy.page_fill_release", (self.end - self.start) as u64);
             drop(fd);
             span.finish(0);
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn cold_copy_preserves_unaligned_edges_and_publishes_every_byte() {
+            for length in [0, 1, 63, 65_535, 65_536, 65_537, 2 * 1024 * 1024 + 17] {
+                let source: Vec<_> = (0..length + 1).map(|i| (i % 251) as u8).collect();
+                for offset in [0, 1, 7, 16, 31, 63] {
+                    let mut target = vec![252u8; offset + length + 19];
+                    std::thread::scope(|scope| {
+                        scope.spawn(|| unsafe {
+                            tq_copy_cold_interior(
+                                source.as_ptr().add(1).cast(),
+                                target.as_mut_ptr().add(offset).cast(),
+                                length,
+                            );
+                        });
+                    });
+                    assert!(target[..offset].iter().all(|&byte| byte == 252));
+                    assert_eq!(&target[offset..offset + length], &source[1..]);
+                    assert!(target[offset + length..].iter().all(|&byte| byte == 252));
+                }
+            }
         }
     }
 }
