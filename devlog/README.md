@@ -6,7 +6,13 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **200 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 200 Gb/s 对应每方向 2.359296 秒，历史目标和测量保持原归属。
-最新[ready 窗口与 PUT 调用合并后的首轮诊断](2026-12-08-first-round-ready-windows.md)
+最新[输出回收参数与首轮复测](2026-12-08-output-discard-syscalls.md)已完成核验，
+源码仍为 `2e0614e`，新增寄存器及 UCX 观测，profiling 开启。Small PUT / GET /
+E2E 为 **30.06 / 24.83 / 27.20 Gb/s**，Large 为 **100.47 / 82.49 / 90.60 Gb/s**。
+目标仍未达到。Large 的 1,964 个 madvise 样本均确认 advice 为 `MADV_DONTNEED`，
+其中 1,392 个含内核写锁慢路径；完整结果释放为 2.870 秒。Small 本轮 Read
+软件完成区间增大，原因尚未确定。节点和采样条件均与上一轮不同，不推断代码倍率。
+上一组[ready 窗口与 PUT 调用合并后的首轮诊断](2026-12-08-first-round-ready-windows.md)
 已完成双端核验，源码 `2e0614e`，profiling 开启。Small PUT / GET / E2E 为
 **32.98 / 39.15 / 35.80 Gb/s**，Large 为 **104.97 / 74.71 / 87.29 Gb/s**，
 均未达标。Small 首轮 GET 已无接收和源端注册；Large 完整输出释放增至

@@ -1,0 +1,484 @@
+{
+  "date": "2026-12-08",
+  "source": "2e0614e6ccb657998aace9bba716ada6ae5143f0",
+  "measurement": "first round with kernel user-register and UCX request-query profiling; not acceptance",
+  "verification": {
+    "source": "2e0614e6ccb657998aace9bba716ada6ae5143f0",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "profiling": true,
+    "acceptance_run": false,
+    "workloads": [
+      "normal-small",
+      "normal-large"
+    ],
+    "rounds_per_case": 1,
+    "both_roce_reachability_settings_match": "local_subnet"
+  },
+  "hardware": {
+    "hardware": [
+      {
+        "role": "client",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      },
+      {
+        "role": "storage",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    ],
+    "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+  },
+  "cases": [
+    {
+      "case": "normal-small",
+      "parameters": {
+        "batch": 1024,
+        "fields": 9,
+        "seq": 8192
+      },
+      "payload_bytes": 301989888,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.08036400470882654,
+          "get_seconds": 0.09730018675327301,
+          "put_gbps": 30.06220400231815,
+          "get_gbps": 24.829542312453295,
+          "e2e_gbps": 27.196466368580293
+        }
+      ],
+      "average": {
+        "put_seconds": 0.08036400470882654,
+        "get_seconds": 0.09730018675327301,
+        "put_gbps": 30.06220400231815,
+        "get_gbps": 24.829542312453295,
+        "e2e_gbps": 27.196466368580293
+      }
+    },
+    {
+      "case": "normal-large",
+      "parameters": {
+        "batch": 8192,
+        "fields": 18,
+        "seq": 100000
+      },
+      "payload_bytes": 58982400000,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 4.6963284788653255,
+          "get_seconds": 5.7204951560124755,
+          "put_gbps": 100.47406226448739,
+          "get_gbps": 82.48572669518943,
+          "e2e_gbps": 90.59560121957183
+        }
+      ],
+      "average": {
+        "put_seconds": 4.6963284788653255,
+        "get_seconds": 5.7204951560124755,
+        "put_gbps": 100.47406226448739,
+        "get_gbps": 82.48572669518943,
+        "e2e_gbps": 90.59560121957183
+      }
+    }
+  ],
+  "fixed_conditions": {
+    "script": "scripts/performance_test/perftest.py",
+    "storage_units": 16,
+    "nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "copy_workers": 8,
+    "read_bytes": 268435456,
+    "complete_output_destruction_in_get": true,
+    "roce_reachability_mode": "local_subnet"
+  },
+  "environment": {
+    "architecture": "x86_64",
+    "kernel": "5.10.134-19.103.al8.x86_64",
+    "page_bytes": 4096,
+    "transparent_hugepage": "madvise",
+    "transparent_hugepage_defrag": "never"
+  },
+  "validation_per_node": {
+    "rust_passed": 147,
+    "rust_ignored": 5,
+    "python_ucx_passed": 16,
+    "diagnostic_hook_tests_passed": 4
+  },
+  "stages": {
+    "normal-small": [
+      {
+        "operation": "put",
+        "public_api_e2e_seconds": 0.08036400470882654,
+        "actor_seconds": 0.072320114,
+        "api_seconds": 0.07221567,
+        "stages": {
+          "copy.page_copy": {
+            "count": 72,
+            "union_seconds": 0.0153438625857234,
+            "cpu_seconds": 0.072496363
+          },
+          "routing.snapshot_worker": {
+            "count": 136,
+            "union_seconds": 0.018378295935690403,
+            "cpu_seconds": 0.094530515
+          }
+        }
+      },
+      {
+        "operation": "get",
+        "public_api_e2e_seconds": 0.09730018675327301,
+        "actor_seconds": 0.095268929,
+        "api_seconds": 0.077179937,
+        "stages": {
+          "batch_read.layout": {
+            "count": 16,
+            "union_seconds": 0.003666969947516918,
+            "cpu_seconds": 0.001596251
+          },
+          "ffi.output_release": {
+            "count": 9,
+            "union_seconds": 0.017919675447046757,
+            "cpu_seconds": 0.000216133
+          },
+          "output.copy_worker": {
+            "count": 217,
+            "union_seconds": 0.01922272890806198,
+            "cpu_seconds": 0.119405444
+          },
+          "output.discard_worker": {
+            "count": 72,
+            "union_seconds": 0.0173754608258605,
+            "cpu_seconds": 0.077291755
+          },
+          "python.decode": {
+            "count": 1,
+            "union_seconds": 0.006733676418662071,
+            "cpu_seconds": 0.006700427
+          },
+          "ucx.rma.descriptor_wait": {
+            "count": 18,
+            "union_seconds": 0.020974257960915565,
+            "cpu_seconds": 0.069721339
+          },
+          "ucx.rma.read": {
+            "count": 32,
+            "union_seconds": 0.052150978706777096,
+            "cpu_seconds": 0.0
+          }
+        }
+      }
+    ],
+    "normal-large": [
+      {
+        "operation": "put",
+        "public_api_e2e_seconds": 4.6963284788653255,
+        "actor_seconds": 4.687455106,
+        "api_seconds": 4.687134736,
+        "stages": {
+          "copy.page_copy": {
+            "count": 241,
+            "union_seconds": 0.13535048998892307,
+            "cpu_seconds": 0.777363036
+          },
+          "routing.snapshot_worker": {
+            "count": 7353,
+            "union_seconds": 3.636334070004523,
+            "cpu_seconds": 21.782779005
+          }
+        }
+      },
+      {
+        "operation": "get",
+        "public_api_e2e_seconds": 5.7204951560124755,
+        "actor_seconds": 5.716953876,
+        "api_seconds": 2.84643843,
+        "stages": {
+          "batch_read.layout": {
+            "count": 16,
+            "union_seconds": 0.00542787928134203,
+            "cpu_seconds": 0.006892112
+          },
+          "ffi.output_release": {
+            "count": 18,
+            "union_seconds": 2.8698684331029654,
+            "cpu_seconds": 0.000996262
+          },
+          "output.copy_worker": {
+            "count": 22927,
+            "union_seconds": 2.651077709160745,
+            "cpu_seconds": 18.789263809
+          },
+          "output.discard_worker": {
+            "count": 144,
+            "union_seconds": 2.867912992835045,
+            "cpu_seconds": 9.786224723
+          },
+          "python.decode": {
+            "count": 1,
+            "union_seconds": 0.009982259012758732,
+            "cpu_seconds": 0.009929286
+          },
+          "ucx.rma.descriptor_wait": {
+            "count": 3755,
+            "union_seconds": 2.3011840311810374,
+            "cpu_seconds": 6.733020988
+          },
+          "ucx.rma.read": {
+            "count": 3755,
+            "union_seconds": 1.0048148734495044,
+            "cpu_seconds": 0.0
+          }
+        }
+      }
+    ]
+  },
+  "release_kernel": {
+    "normal-small": {
+      "integrity": [
+        {
+          "role": "client",
+          "files": 56,
+          "initialization_status": {
+            "0": 56
+          },
+          "lost": 0
+        },
+        {
+          "role": "storage",
+          "files": 32,
+          "initialization_status": {
+            "0": 32
+          },
+          "lost": 0
+        }
+      ],
+      "result": {
+        "operation": "get",
+        "round": 1,
+        "role": "client",
+        "stage": "output.discard_worker",
+        "parent_bytes": 301953024,
+        "parent_cpu_seconds": 0.077291755,
+        "matched_samples": 17,
+        "madvise_samples_by_advice": {
+          "4": 17
+        },
+        "madvise_write_wait_samples_by_advice": {
+          "4": 14
+        },
+        "madvise_samples_without_saved_args": 0,
+        "leaf_symbols": {
+          "osq_lock": 12,
+          "rwsem_spin_on_owner": 2,
+          "zap_present_pte": 1,
+          "__lock_text_start": 1,
+          "free_unref_page_list": 1
+        },
+        "inclusive_symbols": {
+          "__x64_sys_madvise": 17,
+          "do_madvise.part.0": 17,
+          "entry_SYSCALL_64_after_hwframe": 17,
+          "do_syscall_64": 17,
+          "rwsem_optimistic_spin": 14,
+          "rwsem_down_write_slowpath": 14,
+          "down_write_killable": 14,
+          "osq_lock": 12,
+          "zap_page_range_single": 3,
+          "madvise_vma": 3,
+          "release_pages": 2,
+          "tlb_finish_mmu": 2,
+          "rwsem_spin_on_owner": 2,
+          "zap_pte_range": 1,
+          "zap_present_pte": 1,
+          "zap_pmd_range.isra.0": 1,
+          "unmap_page_range": 1,
+          "__lock_text_start": 1,
+          "free_unref_page_list": 1
+        },
+        "spinlock_callers": {}
+      }
+    },
+    "normal-large": {
+      "integrity": [
+        {
+          "role": "client",
+          "files": 56,
+          "initialization_status": {
+            "0": 56
+          },
+          "lost": 0
+        },
+        {
+          "role": "storage",
+          "files": 32,
+          "initialization_status": {
+            "0": 32
+          },
+          "lost": 0
+        }
+      ],
+      "result": {
+        "operation": "get",
+        "round": 1,
+        "role": "client",
+        "stage": "output.discard_worker",
+        "parent_bytes": 58982326272,
+        "parent_cpu_seconds": 9.786224723,
+        "matched_samples": 1965,
+        "madvise_samples_by_advice": {
+          "4": 1964
+        },
+        "madvise_write_wait_samples_by_advice": {
+          "4": 1392
+        },
+        "madvise_samples_without_saved_args": 0,
+        "leaf_symbols": {
+          "osq_lock": 1049,
+          "rwsem_spin_on_owner": 343,
+          "free_unref_page_list": 191,
+          "zap_present_pte": 108,
+          "__lock_text_start": 102,
+          "page_remove_rmap": 80,
+          "free_pages_and_swap_cache": 17,
+          "tr_del_hugepage": 8,
+          "vm_normal_page": 8,
+          "lock_page_memcg": 7,
+          "__mod_memcg_lruvec_state": 6,
+          "free_pcp_prepare": 6,
+          "uncharge_page.part.0": 6,
+          "mem_cgroup_uncharge_list": 5,
+          "zap_pte_range": 5,
+          "__mod_memcg_state.part.0": 4,
+          "__mod_lruvec_page_state": 3,
+          "__tlb_remove_page_size": 3,
+          "release_pages": 2,
+          "rcu_read_unlock_strict": 2,
+          "_raw_spin_lock_irqsave": 1,
+          "__mod_node_page_state": 1,
+          "is_transparent_hugepage": 1,
+          "zap_pmd_range.isra.0": 1,
+          "unmap_page_range": 1
+        },
+        "inclusive_symbols": {
+          "entry_SYSCALL_64_after_hwframe": 1965,
+          "__x64_sys_madvise": 1964,
+          "do_madvise.part.0": 1964,
+          "do_syscall_64": 1964,
+          "rwsem_down_write_slowpath": 1392,
+          "down_write_killable": 1392,
+          "rwsem_optimistic_spin": 1333,
+          "osq_lock": 1049,
+          "zap_page_range_single": 572,
+          "madvise_vma": 572,
+          "unmap_page_range": 557,
+          "zap_pmd_range.isra.0": 556,
+          "zap_pte_range": 554,
+          "rwsem_spin_on_owner": 343,
+          "tlb_flush_mmu": 328,
+          "release_pages": 326,
+          "zap_present_pte": 221,
+          "free_unref_page_list": 198,
+          "__lock_text_start": 102,
+          "page_remove_rmap": 101,
+          "mem_cgroup_uncharge_list": 23,
+          "free_pages_and_swap_cache": 17,
+          "tlb_finish_mmu": 15,
+          "uncharge_page.part.0": 15,
+          "__mod_memcg_lruvec_state": 10,
+          "tr_del_hugepage": 9,
+          "vm_normal_page": 8,
+          "lock_page_memcg": 7,
+          "free_pcp_prepare": 7,
+          "__mod_memcg_state.part.0": 4,
+          "__mod_lruvec_page_state": 3,
+          "__tlb_remove_page_size": 3,
+          "rcu_read_unlock_strict": 2,
+          "uncharge_batch": 2,
+          "_raw_spin_lock_irqsave": 1
+        },
+        "spinlock_callers": {
+          "lock_page_lruvec_irqsave -> release_pages -> tlb_flush_mmu -> zap_pte_range -> zap_pmd_range.isra.0": 1
+        }
+      }
+    }
+  },
+  "syscall_validation": {
+    "normal-small": {
+      "discard_samples": 17,
+      "saved_length_matches_parent_bytes": 17,
+      "saved_args_missing": 0,
+      "all_discard_interval_advice": {
+        "4": 17
+      },
+      "protocol_queries": 32,
+      "protocol_query_union_seconds": 0.000246728,
+      "protocol_query_sum_seconds": 0.000246728,
+      "protocol_query_max_seconds": 2.2209e-05
+    },
+    "normal-large": {
+      "discard_samples": 1965,
+      "saved_length_matches_parent_bytes": 1965,
+      "saved_args_missing": 0,
+      "all_discard_interval_advice": {
+        "4": 1965
+      },
+      "protocol_queries": 256,
+      "protocol_query_union_seconds": 0.002624474,
+      "protocol_query_sum_seconds": 0.002624474,
+      "protocol_query_max_seconds": 0.000728356
+    }
+  },
+  "notes": [
+    "Both physical nodes differ from the preceding run.",
+    "Compared with the preceding run, this diagnostic adds saved user registers and startup/request-query observation.",
+    "Stage intervals overlap; do not sum them or subtract timestamps across hosts.",
+    "Sample counts measure sampled CPU activity, not wall time.",
+    "Saved argument_3 is interpreted as advice only when the kernel stack contains the madvise syscall.",
+    "Source memcpy remains outside the kernel sampling hooks; missing samples do not mean zero cost.",
+    "No source, dependency, workload, concurrency, memory budget, page-policy, allocator or NUMA changes."
+  ],
+  "small_read_observation": {
+    "reads": 32,
+    "post_union_seconds": 0.00602477,
+    "completion_after_post_union_seconds": 0.047380661,
+    "maximum_post_seconds": 0.004198224,
+    "longest_read_seconds": [
+      0.046817069,
+      0.046347512,
+      0.023513698
+    ],
+    "longest_owner_sample_interval": {
+      "wall_seconds": 0.029843594,
+      "cpu_seconds": 0.029864578,
+      "runqueue_wait_seconds": 0,
+      "samples": 4,
+      "state": "running"
+    },
+    "scope": "The thread sampling interval covers part of the two longest reads on the same owner. Sampling reads are not atomic. It does not measure wire time or rule out all observation overhead."
+  }
+}
