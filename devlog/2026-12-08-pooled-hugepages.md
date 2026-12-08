@@ -79,4 +79,6 @@ Large 之后执行；不能把 Small 差值归为发送缓存提示收益，也�
 两版每端 Linux Rust/UCX 分组累计 **156 passed、5 ignored**，采集工具
 **4 passed**；原 Python UCX 回归通过。双端源码、原生扩展、原性能脚本、
 原始结果及 trace 归档均通过核验，父任务和两个 worker 正常结束。
-恢复后的本地回归另行记录，不将候选测试数字改写为恢复版测试。
+恢复版 `0575849` 本地 Rust **178 passed、4 ignored**，Clippy、格式、扩展
+重建、实际导入产物哈希核对和 compileall 均通过。完整 Python 回归为
+**1,066 passed、30 skipped、4 条既有 warning**，681.10 秒。
