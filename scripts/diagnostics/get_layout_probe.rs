@@ -44,6 +44,7 @@ fn merge_layout_metadata() {
                 ranges: vec![(0, rows)],
                 destination: Destination::Direct(Mutex::new(DirectState::Pending)),
                 lease: None,
+                sources: vec![],
             })
             .collect();
         let references: Vec<_> = batches.iter().collect();

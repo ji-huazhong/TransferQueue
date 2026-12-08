@@ -1606,23 +1606,14 @@ mod tests {
                     sizes: sizes.into(),
                 };
                 let output = Arc::new(
-                    crate::output::BatchOutput::mapped(
-                        keys,
+                    crate::output::BatchOutput::new(
+                        keys.clone(),
                         vec![field],
-                        (0..units).map(|n| (n * 3, n * 3 + 3)).collect(),
-                        Some(positions.iter().flatten().copied().collect()),
+                        vec![(0, keys.len())],
                     )
                     .unwrap(),
                 );
-                let (grant, mapping) = output
-                    .begin_merged(
-                        &leases
-                            .iter()
-                            .map(|l| l.request.keys.as_slice())
-                            .collect::<Vec<_>>(),
-                    )
-                    .unwrap();
-                assert_eq!(mapping, positions);
+                let grant = output.begin(0, &keys).unwrap();
                 let parts: Vec<_> = leases
                     .iter()
                     .zip(&positions)

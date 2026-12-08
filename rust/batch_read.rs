@@ -114,7 +114,8 @@ pub struct ReadBatch {
     limit: usize,
     ranges: Vec<(usize, usize)>,
     destination: Destination,
-    lease: Option<crate::routing::ReadLease>,
+    lease: Option<Arc<crate::routing::ReadLease>>,
+    sources: Vec<(Arc<crate::routing::ReadLease>, Vec<usize>)>,
 }
 
 struct PendingChunk {
@@ -126,86 +127,69 @@ struct PendingChunk {
 }
 
 impl ReadBatch {
-    /// Partition final columns across existing I/O owners, composing immutable
-    /// source rows per physical peer without changing routing or Read credit.
-    pub fn execute_merged(
-        batches: &[&Self],
-        output: &Arc<BatchOutput>,
-        client: &Client,
-        budget: &Arc<Budget>,
-    ) -> std::result::Result<(), ReadError> {
+    /// Merge immutable source rows into independent final column groups. The
+    /// ordinary completion/decoder path can publish one group while others write.
+    pub fn merge(batches: &[&Self], positions: &[Vec<usize>], client: &Client) -> Result<Self> {
         client.check_process()?;
         if batches.is_empty() || !client.direct_rma {
-            return Err("merged reads require direct RMA batches".to_string().into());
+            return Err("merged reads require direct RMA batches".into());
         }
-        let fields = &batches[0].fields;
-        let mut sizes = vec![0usize; fields.len()];
-        for batch in batches {
-            batch.check_process()?;
-            if batch.fields.len() != fields.len()
-                || batch
-                    .fields
-                    .iter()
-                    .zip(fields)
-                    .any(|(a, b)| a.name != b.name)
-            {
-                return Err("incompatible read batch fields".to_string().into());
-            }
-            for (size, field) in sizes.iter_mut().zip(&batch.fields) {
-                *size = size
-                    .checked_add(field.validate_rows(batch.keys.len())?)
-                    .ok_or("merged read byte overflow".to_string())?;
-            }
-        }
+        let (keys, fields, _, _) = Self::merged_layout(batches, positions)?;
+        let sizes = fields
+            .iter()
+            .map(|field| field.validate_rows(keys.len()))
+            .collect::<Result<Vec<_>>>()?;
         let groups = column_groups(&sizes, client.read_parallelism())?;
-        let columns: Vec<Vec<usize>> = groups.iter().map(|g| g.clone().collect()).collect();
-        let keys: Vec<_> = batches.iter().map(|batch| batch.keys.as_slice()).collect();
-        let (grant, positions) = output.begin_merged(&keys)?;
-        let count = keys.iter().map(|keys| keys.len()).sum();
-        let mut grants = grant
-            .split_by(&[(0..count).collect()], &columns)?
-            .into_iter();
         let sources = batches
             .iter()
-            .zip(&positions)
+            .zip(positions)
             .map(|(batch, positions)| {
                 Ok((
-                    batch
-                        .lease
-                        .as_ref()
-                        .ok_or("merged read requires source snapshots".to_string())?,
-                    positions.as_slice(),
+                    Arc::clone(
+                        batch
+                            .lease
+                            .as_ref()
+                            .ok_or("merged read requires source snapshots")?,
+                    ),
+                    positions.clone(),
                 ))
             })
-            .collect::<std::result::Result<Vec<_>, ReadError>>()?;
+            .collect::<Result<Vec<_>>>()?;
         let limit = batches.iter().map(|b| b.limit).min().unwrap();
-        let limit = client
+        let window = client
             .read_window_bytes()
             .map_or(limit, |n| limit.min(n.get()));
-        let mut pending = VecDeque::new();
-        let mut next = 0;
-        while next < groups.len() || !pending.is_empty() {
-            while let Some(group) = groups.get(next) {
-                let weight = sizes[group.clone()].iter().sum::<usize>().min(limit).max(1);
-                let Some(permit) = budget.reserve(weight, pending.is_empty())? else {
-                    break;
-                };
-                let selected = fields[group.clone()]
-                    .iter()
-                    .map(|f| f.name.clone())
-                    .collect();
-                let requests = client
-                    .prepare_merged_read(&sources, selected, grants.next().unwrap())?
-                    .with_read_bytes(std::num::NonZeroUsize::new(weight).unwrap());
-                pending.push_back((client.submit_read(requests)?, permit));
-                next += 1;
-            }
-            // Tickets drain before their admission credit is returned, also
-            // when a later request fails or the caller unwinds.
-            let (request, _permit) = pending.pop_front().unwrap();
-            request.wait()?;
-        }
-        Ok(())
+        Ok(Self {
+            pid: std::process::id(),
+            request: batches[0].request.clone(),
+            order: (0..keys.len()).collect(),
+            ranges: vec![(0, keys.len()); groups.len()],
+            weights: groups
+                .iter()
+                .map(|group| {
+                    sizes[group.clone()]
+                        .iter()
+                        .sum::<usize>()
+                        .min(window)
+                        .max(1)
+                })
+                .collect(),
+            keys,
+            fields,
+            limit,
+            destination: Destination::Columns {
+                groups: groups
+                    .into_iter()
+                    .map(|fields| ColumnGroup {
+                        fields,
+                        output: OnceLock::new(),
+                    })
+                    .collect(),
+                publication: Mutex::new(()),
+            },
+            lease: None,
+            sources,
+        })
     }
 
     /// Plan the final row order without changing any source lease, admission
@@ -214,6 +198,16 @@ impl ReadBatch {
         batches: &[&Self],
         positions: &[Vec<usize>],
     ) -> Result<(Arc<BatchOutput>, Vec<u8>)> {
+        let (keys, fields, ranges, order) = Self::merged_layout(batches, positions)?;
+        let schema = batches[0].export_schema(&fields)?;
+        let output = Arc::new(BatchOutput::mapped(keys, fields, ranges, Some(order))?);
+        Ok((output, schema))
+    }
+
+    fn merged_layout(
+        batches: &[&Self],
+        positions: &[Vec<usize>],
+    ) -> Result<(Vec<String>, Vec<Field>, Vec<(usize, usize)>, Vec<usize>)> {
         if batches.is_empty() || batches.len() != positions.len() {
             return Err("read batches and positions must be nonempty and aligned".into());
         }
@@ -284,9 +278,7 @@ impl ReadBatch {
                 return Err("incompatible read batch fields".into());
             }
         }
-        let schema = batches[0].export_schema(&fields)?;
-        let output = Arc::new(BatchOutput::mapped(keys, fields, ranges, Some(order))?);
-        Ok((output, schema))
+        Ok((keys, fields, ranges, order))
     }
 
     pub fn execute_into(
@@ -377,7 +369,7 @@ impl ReadBatch {
         let mut lease = None;
         let result = if client.direct_rma {
             client.begin_read(&request).map(|(response, owner)| {
-                lease = Some(owner);
+                lease = Some(Arc::new(owner));
                 (response, vec![])
             })
         } else {
@@ -488,6 +480,7 @@ impl ReadBatch {
             ranges,
             destination,
             lease,
+            sources: vec![],
         })
     }
 
@@ -545,7 +538,13 @@ impl ReadBatch {
                         BatchOutput::receive(
                             self.keys.clone(),
                             self.fields[group.fields.clone()].to_vec(),
-                            client.receive_buffers(),
+                            // Merged columns are the final result, outside the
+                            // compact receive cache just as in mapped output.
+                            if self.sources.is_empty() {
+                                client.receive_buffers()
+                            } else {
+                                None
+                            },
                         )
                         .map(Arc::new)
                     })
@@ -558,7 +557,16 @@ impl ReadBatch {
                 return Err("direct read has no output grant".to_string().into());
             }
         };
-        let prepared = client.prepare_read(&request, grant, self.lease.as_ref())?;
+        let prepared = if self.sources.is_empty() {
+            client.prepare_read(&request, grant, self.lease.as_deref())?
+        } else {
+            let sources: Vec<_> = self
+                .sources
+                .iter()
+                .map(|(lease, rows)| (lease.as_ref(), rows.as_slice()))
+                .collect();
+            client.prepare_merged_read(&sources, request.select_fields.unwrap(), grant)?
+        };
         Ok(if client.direct_rma {
             prepared.with_read_bytes(std::num::NonZeroUsize::new(self.weights[index]).unwrap())
         } else {
@@ -810,10 +818,15 @@ impl ReadBatch {
     }
 
     pub fn release_lease(&self) -> Result<()> {
-        if let Some(lease) = &self.lease {
-            lease.release()?;
+        let mut result = Ok(());
+        for lease in self
+            .lease
+            .iter()
+            .chain(self.sources.iter().map(|(lease, _)| lease))
+        {
+            result = result.and(lease.release());
         }
-        Ok(())
+        result
     }
 
     fn export_schema(&self, fields: &[Field]) -> Result<Vec<u8>> {
@@ -884,6 +897,7 @@ mod tests {
                 publication: Mutex::new(()),
             },
             lease: None,
+            sources: vec![],
         };
         let (output, _) = ReadBatch::merged_output(&[&batch], &[vec![0]]).unwrap();
         assert!(batch.finish().is_err());
@@ -991,6 +1005,7 @@ mod tests {
                 publication: Mutex::new(()),
             },
             lease: None,
+            sources: vec![],
         };
         let order = batch.decode_order();
         assert_eq!(order, if object_first { vec![1, 0] } else { vec![0, 1] });
@@ -1131,6 +1146,7 @@ mod tests {
             ranges: vec![(0, 1), (1, 2)],
             destination: Destination::Mapped(Arc::clone(&output)),
             lease: None,
+            sources: vec![],
         };
         let budget = Budget::new(32, 2, 5.0).unwrap();
         let (started_tx, started_rx) = mpsc::channel();

@@ -535,11 +535,54 @@ async def test_native_merged_partitions_preserve_repeated_ragged_rows_and_output
 
 
 @pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")
-def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monkeypatch):
+@pytest.mark.asyncio
+async def test_native_merged_partitions_preserve_ownership_during_cancellation(monkeypatch):
+    import asyncio
+    import threading
+
+    from transfer_queue.rust import storage as native_storage
+
+    owner = NativeStorageData(4, {"transport": "ucx"})
+    transfer = NativePayloadTransfer({"unit": owner.peer_info})
+    entered, release = threading.Event(), threading.Event()
+    decode = native_storage._decode_fields
+
+    def blocked_decode(*args):
+        entered.set()
+        assert release.wait(10), "decoder was not released"
+        return decode(*args)
+
+    task = None
+    try:
+        owner.put_data({"x": torch.arange(8).reshape(2, 4), "label": ["one", "two"]}, [0, 1])
+        monkeypatch.setattr(native_storage, "_decode_fields", blocked_decode)
+        task = asyncio.create_task(transfer.get_batch([(owner.peer_info, [1, 0], [0, 1])], ["x", "label"]))
+        assert await asyncio.to_thread(entered.wait, 10), "decoder did not start"
+        for _ in range(2):
+            task.cancel()
+            await asyncio.sleep(0.01)
+            assert not task.done()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        client = transfer._clients[owner.server.endpoint]
+        assert client._chunk_budget._native.usage() == (0, 0)
+        assert owner.client._storage_stats()[0]["active_read_snapshots"] == 0
+    finally:
+        release.set()
+        if task is not None:
+            await asyncio.gather(task, return_exceptions=True)
+        transfer.shutdown()
+        owner.close()
+
+
+@pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")
+@pytest.mark.parametrize("decode_error", [False, True])
+def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monkeypatch, decode_error):
     import msgpack
 
     from transfer_queue import _rust
-    from transfer_queue.rust.client import _decode
+    from transfer_queue.rust.client import _decode_fields
 
     monkeypatch.setenv("TQ_UCX_READ_BYTES", str(1024**2))
     first = NativeStorageData(64, {"transport": "ucx"})
@@ -560,7 +603,7 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             )
         values = [torch.arange(32 * 4096).reshape(32, 4096) + i * 1_000_000 for i in range(3)]
         for store, value in zip(stores, values, strict=True):
-            store.put_data({"x": value}, list(range(32)))
+            store.put_data({"x": value, "label": [f"row-{row}" for row in range(32)]}, list(range(32)))
         client = Client(
             first.server.endpoint,
             backend="ucx",
@@ -571,20 +614,36 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
         )
         rows = list(range(32)) + [7]
         plans = [
-            client._native.prepare_get([str(i) for i in rows], store.partition, ["x"], client._chunk_bytes)
+            client._native.prepare_get([str(i) for i in rows], store.partition, ["x", "label"], client._chunk_bytes)
             for store in stores
         ]
-        output, schema = _rust.BatchOutput.from_batches(
-            plans, [[row * 3 + unit for row in range(33)] for unit in range(3)]
-        )
+        output = _rust.ReadBatch.from_batches(plans, [[row * 3 + unit for row in range(33)] for unit in range(3)])
+        del plans  # The merged plan must retain every snapshot itself.
+        with pytest.raises(RuntimeError, match="incomplete"):
+            output.finish()
         for store, value in zip(stores, values, strict=True):
             store.put_data({"x": value + 17}, list(range(32)))
             store.clear(list(range(32)))
-        output.execute_batches(plans, client._chunk_budget._native)
-        actual = _decode(msgpack.unpackb(schema, raw=False), output.finish(), 99)["x"]
-        torch.testing.assert_close(actual, torch.stack([values[unit][row] for row in rows for unit in range(3)]))
-        actual[7 * 3].fill_(-1)
-        torch.testing.assert_close(actual[32 * 3], values[0][7])
+
+        def decode_group(schema, payload):
+            fields = _decode_fields(msgpack.unpackb(schema, raw=False), payload, 99, client._native)
+            if decode_error:
+                raise ValueError(f"decode {next(iter(fields))}")
+            return fields
+
+        if decode_error:
+            # Objects are scheduled first, but errors retain original field order.
+            with pytest.raises(ValueError, match="decode x"):
+                output.execute_decoded(client._chunk_budget._native, decode_group)
+        else:
+            groups = output.execute_decoded(client._chunk_budget._native, decode_group)
+            fields = {name: value for group in groups for name, value in group.items()}
+            actual = fields["x"]
+            torch.testing.assert_close(actual, torch.stack([values[unit][row] for row in rows for unit in range(3)]))
+            assert fields["label"].tolist() == [f"row-{row}" for row in rows for _ in range(3)]
+            actual[7 * 3].fill_(-1)
+            torch.testing.assert_close(actual[32 * 3], values[0][7])
+        assert client._chunk_budget._native.usage() == (0, 0)
         assert first.client._storage_stats()[0]["active_read_snapshots"] == 0
     finally:
         if client is not None:

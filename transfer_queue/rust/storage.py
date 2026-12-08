@@ -236,15 +236,21 @@ class NativePayloadTransfer(PayloadTransfer):
             for plan in plans:
                 if isinstance(plan, BaseException):
                     raise plan
-            output, schema = _rust.BatchOutput.from_batches(plans, [positions for _, _, positions in requests])
+            positions = [positions for _, _, positions in requests]
+            count = sum(len(indexes) for _, indexes, _ in requests)
             if clients[0]._native.direct_rma and all(client is clients[0] for client in clients):
-                # Merge partitions within one client's existing Read budget.
-                # Independent clients retain their own bounded receive areas.
-                results = await asyncio.gather(
-                    self._run(output.execute_batches, plans, clients[0]._chunk_budget._native),
-                    return_exceptions=True,
-                )
+                # Reuse independent column completion and decode while other
+                # admitted groups transfer. Each group owns its final row order.
+                batch = _rust.ReadBatch.from_batches(plans, positions)
+
+                def decode_group(schema, payload):
+                    with tracing.stage("python.decode"):
+                        return _decode_fields(msgpack.unpackb(schema, raw=False), payload, count, clients[0]._native)
+
+                groups = await self._run(batch.execute_decoded, clients[0]._chunk_budget._native, decode_group)
+                columns = {name: value for group in groups for name, value in group.items()}
             else:
+                output, schema = _rust.BatchOutput.from_batches(plans, positions)
                 results = await asyncio.gather(
                     *(
                         self._run(
@@ -257,12 +263,14 @@ class NativePayloadTransfer(PayloadTransfer):
                     ),
                     return_exceptions=True,
                 )
-            for result in results:
-                if isinstance(result, BaseException):
-                    raise result
-            count = sum(len(indexes) for _, indexes, _ in requests)
+                for result in results:
+                    if isinstance(result, BaseException):
+                        raise result
+                with tracing.stage("python.decode"):
+                    columns = _decode_fields(
+                        msgpack.unpackb(schema, raw=False), output.finish(), count, clients[0]._native
+                    )
             with tracing.stage("python.decode"):
-                columns = _decode_fields(msgpack.unpackb(schema, raw=False), output.finish(), count, clients[0]._native)
                 # SimpleStorage returns non-scalar rows as nested tensors, even
                 # when all row shapes match. Wrap the final allocation without a copy.
                 for name, column in columns.items():

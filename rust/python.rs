@@ -975,6 +975,34 @@ struct ReadBatch {
 
 #[pymethods]
 impl ReadBatch {
+    #[staticmethod]
+    fn from_batches(
+        py: Python<'_>,
+        batches: Vec<PyRef<'_, ReadBatch>>,
+        positions: Vec<Vec<usize>>,
+    ) -> PyResult<Self> {
+        let client = &batches
+            .first()
+            .ok_or_else(|| PyValueError::new_err("empty read batches"))?
+            .client;
+        if batches
+            .iter()
+            .any(|batch| !Arc::ptr_eq(client, &batch.client))
+        {
+            return Err(PyValueError::new_err(
+                "merged reads require one native client",
+            ));
+        }
+        let references: Vec<_> = batches.iter().map(|batch| &batch.inner).collect();
+        let inner = py
+            .detach(|| crate::batch_read::ReadBatch::merge(&references, &positions, client))
+            .map_err(PyValueError::new_err)?;
+        Ok(Self {
+            inner,
+            client: Arc::clone(client),
+        })
+    }
+
     fn execute_into(
         &self,
         py: Python<'_>,
@@ -1109,45 +1137,6 @@ struct BatchOutput {
 
 #[pymethods]
 impl BatchOutput {
-    fn execute_batches(
-        &self,
-        py: Python<'_>,
-        batches: Vec<PyRef<'_, ReadBatch>>,
-        budget: &ChunkBudget,
-    ) -> PyResult<()> {
-        let client = &batches
-            .first()
-            .ok_or_else(|| PyValueError::new_err("empty read batches"))?
-            .client;
-        if batches
-            .iter()
-            .any(|batch| !Arc::ptr_eq(client, &batch.client))
-        {
-            return Err(PyValueError::new_err(
-                "merged reads require one native client",
-            ));
-        }
-        let batches: Vec<_> = batches.iter().map(|b| &b.inner).collect();
-        detach_request(py, || {
-            let transfer = crate::batch_read::ReadBatch::execute_merged(
-                &batches,
-                &self.inner,
-                client,
-                &budget.inner,
-            );
-            let mut result = transfer;
-            for batch in batches {
-                result = result.and(
-                    batch
-                        .release_lease()
-                        .map_err(crate::output::ReadError::from),
-                );
-            }
-            result
-        })
-        .map_err(read_error)
-    }
-
     #[staticmethod]
     fn from_batches(
         py: Python<'_>,
