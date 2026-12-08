@@ -14,6 +14,10 @@ PUT / GET / E2E 为 **40.81 / 46.34 / 41.73 Gb/s**；GET 四轮速率平均超�
 两轮，开启 profiling，组间重新初始化；其余测试条件不变。两轮诊断包含采集开销，
 正式验收仍关闭 profiling、四轮含首轮。达标后统一重跑普通三组，再建立 complex
 的 0.9 倍目标；完整规则见 [约束](constraints.md)。
+最新 [Large 客户端 profiling](2026-12-08-small-large-profile.md)已返回：四轮 PUT /
+GET / E2E 为 **116.11 / 117.17 / 116.49 Gb/s**，包含采集开销，仍未达标。
+服务端 trace 超过 256 MiB 上限，任务最终失败；客户端 trace 完整，不能称为
+完整双端诊断。Small、Large 各两轮的组合诊断另行执行，保留各自首轮。
 同一实现的[普通 Large 测量及发送快照复制候选](2026-12-08-snapshot-page-copy.md)
 已记录：`567e86e` 的 PUT / GET / E2E 为 **106.25 / 132.06 / 117.50 Gb/s**，
 双向 200 Gb/s 尚未达到。快照复制候选 `3713d56` 已完成核验，PUT / GET / E2E
