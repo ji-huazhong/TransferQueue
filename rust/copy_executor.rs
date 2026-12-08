@@ -21,7 +21,7 @@ use std::{
 
 // Scheduling hint only: no permits, admission limit, or payload ownership.
 // Keep spare work for Rayon stealing as overlapping copy calls come and go.
-const TASKS_PER_WORKER: usize = 4;
+const TASKS_PER_WORKER: usize = 8;
 
 /// Copy into a private output whose pages may still need backing. On Linux,
 /// the kernel can fault and copy pages in one call; denied or partial calls
