@@ -9,6 +9,8 @@ pub(crate) mod page_copy;
 
 use crate::{Result, copy_observation, trace};
 use rayon::{ThreadPool, prelude::*};
+#[cfg(any(feature = "ucx", test))]
+use std::sync::{Arc, atomic::AtomicBool};
 use std::{
     mem::MaybeUninit,
     sync::{
@@ -164,6 +166,110 @@ fn copy_planned_ranges(
     }
 }
 
+type CopyRanges<'a, P> = Vec<(&'a mut [MaybeUninit<u8>], usize, P)>;
+
+fn split_copy_tasks<P: Copy>(
+    destinations: CopyRanges<'_, P>,
+    width: usize,
+    alignment: Option<usize>,
+    pieces: u64,
+) -> Vec<(CopyRanges<'_, P>, usize)> {
+    let total = destinations
+        .iter()
+        .map(|(out, _, _)| out.len())
+        .sum::<usize>();
+    let planning = copy_observation::enabled().then(|| trace::Span::new("copy.plan", total as u64));
+    let ranges = destinations.len();
+    let mut tasks = vec![];
+    let mut batch = vec![];
+    let mut used = 0usize;
+    for (destination, mut start, plan) in destinations {
+        let mut destination = destination;
+        while !destination.is_empty() {
+            let length = copy_fragment(
+                destination.as_ptr() as usize,
+                destination.len(),
+                width - used,
+                alignment,
+            );
+            let (part, rest) = destination.split_at_mut(length);
+            batch.push((part, start, plan));
+            start += length;
+            used += length;
+            destination = rest;
+            if used >= width || !destination.is_empty() {
+                tasks.push((std::mem::take(&mut batch), used));
+                used = 0;
+            }
+        }
+    }
+    if !batch.is_empty() {
+        tasks.push((batch, used));
+    }
+    if let Some(planning) = planning {
+        planning.finish(0);
+        trace::record(
+            "copy.plan_shape",
+            trace::now(),
+            0,
+            total as u64,
+            0,
+            [tasks.len() as u64, ranges as u64, pieces, width as u64],
+        );
+        trace::record(
+            "copy.plan_alignment",
+            trace::now(),
+            0,
+            0,
+            0,
+            [alignment.unwrap_or(0) as u64, 0, 0, 0],
+        );
+    }
+    tasks
+}
+
+fn execute_copy_task(
+    batch: CopyRanges<'_, &CopyPlan<'_>>,
+    task_bytes: usize,
+    ready: u64,
+    sample: bool,
+    cold_output: bool,
+    stage: &'static str,
+) {
+    let observing = copy_observation::enabled();
+    let _task_context = trace::enter(batch[0].2.context);
+    let id = if observing { trace::id() } else { 0 };
+    copy_observation::ready_wait("copy.task_ready_wait", ready, id, task_bytes, batch.len());
+    let mut sample = sample;
+    let mut tasks = batch.into_iter().peekable();
+    while let Some((destination, start, plan)) = tasks.next() {
+        let context = plan.context;
+        let _context = trace::enter(context);
+        let mut bytes = destination.len();
+        let source = sample.then(|| plan.first_piece(start, destination.len()));
+        if let Some(source) = source {
+            copy_observation::pages(id, false, source, &destination[..source.len()]);
+        }
+        let mut span = trace::Span::new(stage, 0);
+        let mut ranges = vec![(destination, start, plan)];
+        while tasks
+            .peek()
+            .is_some_and(|(_, _, plan)| plan.context == context)
+        {
+            let (destination, start, plan) = tasks.next().unwrap();
+            bytes += destination.len();
+            ranges.push((destination, start, plan));
+        }
+        copy_planned_ranges(&mut ranges, cold_output);
+        span.set_bytes(bytes as u64);
+        drop(span);
+        if let Some(source) = source {
+            copy_observation::pages(id, true, source, &ranges[0].0[..source.len()]);
+        }
+        sample = false;
+    }
+}
+
 struct CopyActivity<'a>(&'a AtomicUsize);
 
 impl<'a> CopyActivity<'a> {
@@ -301,6 +407,46 @@ impl<'a> CopyPlan<'a> {
     }
 }
 
+#[cfg(any(feature = "ucx", test))]
+struct ScatterCompletion<'a, F: FnOnce(Result<()>)> {
+    failed: AtomicBool,
+    finish: Mutex<F>,
+    activity: CopyActivity<'a>,
+    context: trace::Context,
+    started: u64,
+    bytes: usize,
+}
+
+#[cfg(any(feature = "ucx", test))]
+impl<F: FnOnce(Result<()>)> ScatterCompletion<'_, F> {
+    fn finish(self: Arc<Self>) {
+        // Every task releases its payload borrows before arriving here. Taking
+        // the last owner reports completion once, without joining other work.
+        let Some(state) = Arc::into_inner(self) else {
+            return;
+        };
+        let failed = state.failed.into_inner();
+        if state.started != 0 {
+            let _context = trace::enter(state.context);
+            trace::record(
+                "copy.scatter_execute",
+                state.started,
+                trace::now() - state.started,
+                state.bytes as u64,
+                i32::from(failed),
+                [0; 4],
+            );
+        }
+        let result = if failed {
+            Err("RMA output copy panicked".into())
+        } else {
+            Ok(())
+        };
+        drop(state.activity);
+        state.finish.into_inner().unwrap()(result);
+    }
+}
+
 pub struct CopyExecutor {
     limit: usize,
     active: AtomicUsize,
@@ -413,6 +559,87 @@ impl CopyExecutor {
         self.copy_ranges(ranges, true, stage)
     }
 
+    /// Enqueue leaf copies without a worker joining other pool work. The owner
+    /// may consume completion after this call returns; every source/output borrow
+    /// ends before notification, and the outer scope drains errors and panics.
+    #[cfg(any(feature = "ucx", test))]
+    pub(crate) fn scatter_scoped<'scope>(
+        &'scope self,
+        scope: &rayon::Scope<'scope>,
+        source: &'scope [u8],
+        destinations: Vec<&'scope mut [MaybeUninit<u8>]>,
+        pages: Option<&'scope page_copy::PageFill>,
+        finish: impl FnOnce(Result<()>) + Send + 'scope,
+    ) {
+        let total = destinations
+            .iter()
+            .try_fold(0usize, |sum, out| sum.checked_add(out.len()));
+        if total != Some(source.len()) {
+            finish(Err("scatter source and destination lengths differ".into()));
+            return;
+        }
+        let total = source.len();
+        let (activity, active) = CopyActivity::enter(&self.active);
+        let width = task_width(total, self.limit(), active);
+        let mut plan = CopyPlan::new(vec![source]).unwrap();
+        plan.page_fill = pages;
+        let plan = Arc::new(plan);
+        let mut offset = 0;
+        let pieces = destinations.len() as u64;
+        let ranges = destinations
+            .into_iter()
+            .map(|out| {
+                let start = offset;
+                offset += out.len();
+                (out, start, ())
+            })
+            .collect();
+        let tasks = split_copy_tasks(ranges, width, page_table_span(), pieces);
+        let sampled = self.sampling.task(tasks.len());
+        let ready = if copy_observation::enabled() {
+            trace::now()
+        } else {
+            0
+        };
+        let completion = Arc::new(ScatterCompletion {
+            failed: AtomicBool::new(false),
+            finish: Mutex::new(finish),
+            activity,
+            context: trace::context(),
+            started: ready,
+            bytes: total,
+        });
+        for (index, (batch, bytes)) in tasks.into_iter().enumerate() {
+            let plan = Arc::clone(&plan);
+            let completion = Arc::clone(&completion);
+            scope.spawn(move |_| {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let batch = batch
+                        .into_iter()
+                        .map(|(out, start, ())| (out, start, plan.as_ref()))
+                        .collect();
+                    execute_copy_task(
+                        batch,
+                        bytes,
+                        ready,
+                        sampled == Some(index),
+                        true,
+                        "output.copy_worker",
+                    );
+                }));
+                if result.is_err() {
+                    completion.failed.store(true, Ordering::Relaxed);
+                }
+                // The final plan reference must end before the last completion
+                // can release this window for new DMA writes.
+                drop(plan);
+                completion.finish();
+            });
+        }
+        drop(plan);
+        completion.finish();
+    }
+
     pub fn copy(
         &self,
         destinations: Vec<&mut [MaybeUninit<u8>]>,
@@ -461,57 +688,11 @@ impl CopyExecutor {
         // even when its scheduling quota is smaller. Tasks remain stealable.
         let alignment = cold_output.then(page_table_span).flatten();
         let observing = copy_observation::enabled();
-        let planning = observing.then(|| trace::Span::new("copy.plan", total as u64));
-        let ranges = destinations.len();
         let pieces = destinations
             .iter()
             .map(|(_, _, p)| p.pieces.len() as u64)
             .sum();
-        let mut tasks = vec![];
-        let mut batch = vec![];
-        let mut used = 0usize;
-        for (destination, mut start, plan) in destinations {
-            let mut destination = destination;
-            while !destination.is_empty() {
-                let length = copy_fragment(
-                    destination.as_ptr() as usize,
-                    destination.len(),
-                    width - used,
-                    alignment,
-                );
-                let (part, rest) = destination.split_at_mut(length);
-                batch.push((part, start, plan));
-                start += length;
-                used += length;
-                destination = rest;
-                if used >= width || !destination.is_empty() {
-                    tasks.push((std::mem::take(&mut batch), used));
-                    used = 0;
-                }
-            }
-        }
-        if !batch.is_empty() {
-            tasks.push((batch, used));
-        }
-        if let Some(planning) = planning {
-            planning.finish(0);
-            trace::record(
-                "copy.plan_shape",
-                trace::now(),
-                0,
-                total as u64,
-                0,
-                [tasks.len() as u64, ranges as u64, pieces, width as u64],
-            );
-            trace::record(
-                "copy.plan_alignment",
-                trace::now(),
-                0,
-                0,
-                0,
-                [alignment.unwrap_or(0) as u64, 0, 0, 0],
-            );
-        }
+        let tasks = split_copy_tasks(destinations, width, alignment, pieces);
         let sampled_task = self.sampling.task(tasks.len());
         let ready = if observing { trace::now() } else { 0 };
         // Caller-thread wall/CPU around the synchronous pool handoff and join.
@@ -524,48 +705,14 @@ impl CopyExecutor {
         self.run(|| {
             tasks.into_par_iter().with_max_len(1).enumerate().for_each(
                 |(index, (batch, task_bytes))| {
-                    let _task_context = trace::enter(batch[0].2.context);
-                    let id = if observing { trace::id() } else { 0 };
-                    copy_observation::ready_wait(
-                        "copy.task_ready_wait",
-                        ready,
-                        id,
+                    execute_copy_task(
+                        batch,
                         task_bytes,
-                        batch.len(),
+                        ready,
+                        sampled_task == Some(index),
+                        cold_output,
+                        stage,
                     );
-                    let mut sample = sampled_task == Some(index);
-                    let mut tasks = batch.into_iter().peekable();
-                    while let Some((destination, start, plan)) = tasks.next() {
-                        let context = plan.context;
-                        let _context = trace::enter(context);
-                        let mut bytes = destination.len();
-                        let source = sample.then(|| plan.first_piece(start, destination.len()));
-                        if let Some(source) = source {
-                            copy_observation::pages(
-                                id,
-                                false,
-                                source,
-                                &destination[..source.len()],
-                            );
-                        }
-                        let mut span = trace::Span::new(stage, 0);
-                        let mut ranges = vec![(destination, start, plan)];
-                        while tasks
-                            .peek()
-                            .is_some_and(|(_, _, plan)| plan.context == context)
-                        {
-                            let (destination, start, plan) = tasks.next().unwrap();
-                            bytes += destination.len();
-                            ranges.push((destination, start, plan));
-                        }
-                        copy_planned_ranges(&mut ranges, cold_output);
-                        span.set_bytes(bytes as u64);
-                        drop(span);
-                        if let Some(source) = source {
-                            copy_observation::pages(id, true, source, &ranges[0].0[..source.len()]);
-                        }
-                        sample = false;
-                    }
                 },
             )
         })
@@ -943,6 +1090,84 @@ mod tests {
             // SAFETY: initialized canary; rejection must leave it untouched.
             assert!(canary.iter().all(|v| unsafe { v.assume_init() == 71 }));
         }
+    }
+
+    #[test]
+    fn scoped_scatter_completes_without_waiting_for_unrelated_pool_work() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+        let timeout = Duration::from_secs(10);
+        for workers in [2, 3, 8] {
+            let executor = CopyExecutor::new(workers).unwrap();
+            let source: Vec<u8> = (0..4 * 1024 * 1024 + 37).map(|i| (i % 251) as u8).collect();
+            let mut output = vec![MaybeUninit::new(0); source.len()];
+            let (started, blocked) = mpsc::channel();
+            let (release, resume) = mpsc::channel();
+            let (done, finished) = mpsc::channel();
+            executor
+                .scope(|scope| {
+                    scope.spawn(move |_| {
+                        started.send(()).unwrap();
+                        resume.recv_timeout(timeout).unwrap();
+                    });
+                    blocked.recv_timeout(timeout).unwrap();
+                    let (left, right) = output.split_at_mut(131);
+                    executor.scatter_scoped(
+                        scope,
+                        &source,
+                        vec![right, &mut [], left],
+                        None,
+                        move |result| {
+                            done.send(result).unwrap();
+                        },
+                    );
+                    let result = finished.recv_timeout(timeout);
+                    release.send(()).unwrap();
+                    result.expect("window waited for unrelated work").unwrap();
+                    assert!(finished.try_recv().is_err(), "window completed twice");
+                })
+                .unwrap();
+            let actual: Vec<_> = output
+                .into_iter()
+                .map(|v| unsafe { v.assume_init() })
+                .collect();
+            assert_eq!(&actual[131..], &source[..source.len() - 131]);
+            assert_eq!(&actual[..131], &source[source.len() - 131..]);
+            assert_eq!(executor.active.load(Ordering::Relaxed), 0);
+        }
+    }
+
+    #[test]
+    fn scoped_scatter_drains_on_owner_error_and_handles_empty_or_invalid_input() {
+        use std::sync::mpsc;
+        let executor = CopyExecutor::new(1).unwrap();
+        let source = vec![47u8; 128 * 1024 + 13];
+        let mut output = vec![MaybeUninit::new(0); source.len()];
+        let (done, finished) = mpsc::channel();
+        let result = executor
+            .scope(|scope| {
+                executor.scatter_scoped(scope, &source, vec![&mut output], None, move |result| {
+                    done.send(result).unwrap();
+                });
+                Err::<(), _>("owner failed")
+            })
+            .unwrap();
+        assert_eq!(result, Err("owner failed"));
+        finished.recv().unwrap().unwrap();
+        assert!(output.iter().all(|v| unsafe { v.assume_init() == 47 }));
+        for source in [&[][..], &[1u8][..]] {
+            let (done, finished) = mpsc::channel();
+            executor
+                .scope(|scope| {
+                    executor.scatter_scoped(scope, source, vec![&mut []], None, move |result| {
+                        done.send(result).unwrap();
+                    });
+                })
+                .unwrap();
+            assert_eq!(finished.recv().unwrap().is_ok(), source.is_empty());
+            assert!(finished.try_recv().is_err());
+        }
+        assert_eq!(executor.active.load(Ordering::Relaxed), 0);
     }
 
     #[test]

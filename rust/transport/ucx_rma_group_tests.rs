@@ -78,8 +78,33 @@ impl Drop for CopyGate {
     }
 }
 
-pub(super) fn copy_gate() -> Option<CopyGate> {
-    COPY_GATE.with(|slot| slot.borrow_mut().take())
+pub(super) fn enqueue_copy<'scope>(
+    scope: &rayon::Scope<'scope>,
+    slot: usize,
+    notify: mpsc::Sender<(usize, Result<()>)>,
+    enqueue: impl FnOnce(&rayon::Scope<'scope>, mpsc::Sender<(usize, Result<()>)>) + Send + 'scope,
+) {
+    let gate = COPY_GATE.with(|slot| slot.borrow_mut().take());
+    if let Some(gate) = gate {
+        scope.spawn(move |scope| {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                gate.wait()?;
+                let (done, ready) = mpsc::channel();
+                enqueue(scope, done);
+                // This test dispatches from a different thread than the owner.
+                // Forward only after enqueue returns and ends its source borrows.
+                ready
+                    .recv_timeout(TIMEOUT)
+                    .map_err(|error| error.to_string())?
+                    .1
+            }))
+            .unwrap_or_else(|_| Err("RMA output copy panicked".into()));
+            drop(gate);
+            let _ = notify.send((slot, result));
+        });
+    } else {
+        enqueue(scope, notify);
+    }
 }
 
 pub(super) fn read_failed() {

@@ -616,22 +616,24 @@ impl PeerRead {
                     .collect();
                 let done = copying.notify.clone();
                 let context = self.context;
+                let enqueue =
+                    move |scope: &rayon::Scope<'scope>,
+                          done: std::sync::mpsc::Sender<(usize, Result<()>)>| {
+                        let _context = trace::enter(context);
+                        copies.scatter_scoped(
+                            scope,
+                            source,
+                            destinations,
+                            Some(pages),
+                            move |result| {
+                                let _ = done.send((slot, result));
+                            },
+                        );
+                    };
                 #[cfg(test)]
-                let gate = group_tests::copy_gate();
-                scope.spawn(move |_| {
-                    let _context = trace::enter(context);
-                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        #[cfg(test)]
-                        if let Some(gate) = &gate {
-                            gate.wait()?;
-                        }
-                        copies.scatter(source, destinations, Some(pages), "output.copy_worker")
-                    }))
-                    .unwrap_or_else(|_| Err("RMA output copy panicked".into()));
-                    #[cfg(test)]
-                    drop(gate);
-                    let _ = done.send((slot, result));
-                });
+                group_tests::enqueue_copy(scope, slot, done, enqueue);
+                #[cfg(not(test))]
+                enqueue(scope, done);
                 copying.pending.push(PendingCopy {
                     slot,
                     deadline: self.deadline,
