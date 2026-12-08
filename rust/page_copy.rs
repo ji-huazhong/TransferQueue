@@ -10,12 +10,20 @@ use std::mem::MaybeUninit;
 pub(crate) fn zeroed_window(length: usize) -> crate::Result<Vec<u8>> {
     let mut bytes = Vec::<u8>::new();
     bytes.try_reserve_exact(length).map_err(|e| e.to_string())?;
-    #[cfg(target_os = "linux")]
-    if let Some((start, end)) = linux::page_interior(bytes.as_ptr() as usize, length) {
-        linux::advise_hugepages(start, end);
-    }
+    advise_hugepages(&mut bytes.spare_capacity_mut()[..length]);
     bytes.resize(length, 0);
     Ok(bytes)
+}
+
+/// Advisory only: never touch payload or install missing-page handlers before
+/// DMA. The exclusive slice limits the hint to complete pages owned by TQ.
+pub(crate) fn advise_hugepages(bytes: &mut [MaybeUninit<u8>]) {
+    #[cfg(target_os = "linux")]
+    if let Some((start, end)) = linux::page_interior(bytes.as_ptr() as usize, bytes.len()) {
+        linux::advise_hugepages(start, end);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = bytes;
 }
 
 pub(crate) struct ColdOutput<'a> {

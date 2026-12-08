@@ -66,6 +66,11 @@ impl Allocation {
         self.length
     }
 
+    #[cfg(feature = "ucx")]
+    pub(crate) fn advise_hugepages(&mut self) {
+        crate::copy_executor::page_copy::advise_hugepages(self.bytes.get_mut());
+    }
+
     pub(crate) fn reclaim_with(&self, copies: &Arc<crate::copy_executor::CopyExecutor>) {
         let _ = self.reclaim.set(Arc::downgrade(copies));
     }

@@ -406,9 +406,9 @@ pub(crate) struct OutputAllocation {
 #[cfg(feature = "ucx")]
 impl OutputAllocation {
     pub(crate) fn scratch(length: usize, pool: Option<&Arc<BufferPool>>) -> Result<Self> {
-        Ok(Self {
-            allocation: Allocation::new(length, pool)?,
-        })
+        let mut allocation = Allocation::new(length, pool)?;
+        Arc::get_mut(&mut allocation).unwrap().advise_hugepages();
+        Ok(Self { allocation })
     }
 
     #[cfg(test)]
