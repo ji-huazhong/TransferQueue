@@ -25,7 +25,7 @@ const TASKS_PER_WORKER: usize = 4;
 /// the kernel can fault and copy pages in one call; denied or partial calls
 /// fall back to the ordinary complete copy before any bytes are published.
 pub(crate) fn copy_cold(source: &[u8], target: &mut [MaybeUninit<u8>]) {
-    copy_cold_scatter(&mut [(source, target)]);
+    copy_scatter(&mut [(source, target)], true);
 }
 
 fn copy_iov_limit() -> usize {
@@ -44,7 +44,9 @@ fn copy_iov_limit() -> usize {
     }
 }
 
-fn copy_cold_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
+fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])], cold_output: bool) {
+    #[cfg(not(target_os = "linux"))]
+    let _ = cold_output;
     assert!(
         parts
             .iter()
@@ -69,18 +71,36 @@ fn copy_cold_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
                         iov_len: target.len(),
                     })
                     .collect();
-                let span = trace::Span::new("copy.page_copy", bytes as u64);
+                // Prepare missing destinations on first use; reused buffers
+                // instead gather source pages through the kernel's read path.
+                let stage = if cold_output {
+                    "copy.page_copy"
+                } else {
+                    "copy.page_read"
+                };
+                let span = trace::Span::new(stage, bytes as u64);
                 // SAFETY: matched lengths and exclusive, disjoint output slices.
                 // All borrows remain live until this synchronous self-copy ends.
                 let copied = unsafe {
-                    libc::process_vm_writev(
-                        libc::getpid(),
-                        sources.as_ptr(),
-                        sources.len() as _,
-                        targets.as_ptr(),
-                        targets.len() as _,
-                        0,
-                    )
+                    if cold_output {
+                        libc::process_vm_writev(
+                            libc::getpid(),
+                            sources.as_ptr(),
+                            sources.len() as _,
+                            targets.as_ptr(),
+                            targets.len() as _,
+                            0,
+                        )
+                    } else {
+                        libc::process_vm_readv(
+                            libc::getpid(),
+                            targets.as_ptr(),
+                            targets.len() as _,
+                            sources.as_ptr(),
+                            sources.len() as _,
+                            0,
+                        )
+                    }
                 };
                 let complete = copied >= 0 && copied as usize == bytes;
                 span.finish(i32::from(!complete));
@@ -103,7 +123,10 @@ fn copy_cold_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
     }
 }
 
-fn copy_cold_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)]) {
+fn copy_planned_ranges(
+    ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)],
+    cold_output: bool,
+) {
     let mut parts = Vec::new();
     let limit = copy_iov_limit();
     for (destination, start, plan) in ranges {
@@ -118,11 +141,18 @@ fn copy_cold_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)
                 .is_some_and(|pages| pages.try_copy(source, target));
             #[cfg(not(any(feature = "ucx", test)))]
             let filled = false;
+            #[cfg(all(test, target_arch = "aarch64"))]
+            let filled = if plan.kernel != kernels::Kernel::Standard {
+                kernels::copy(source, target, plan.kernel);
+                true
+            } else {
+                filled
+            };
             if !filled {
                 parts.push((source, target));
             }
             if parts.len() == limit {
-                copy_cold_scatter(&mut parts);
+                copy_scatter(&mut parts, cold_output);
                 parts.clear();
             }
             offset += source.len();
@@ -130,7 +160,7 @@ fn copy_cold_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)
         }
     }
     if !parts.is_empty() {
-        copy_cold_scatter(&mut parts);
+        copy_scatter(&mut parts, cold_output);
     }
 }
 
@@ -268,36 +298,6 @@ impl<'a> CopyPlan<'a> {
         let offset = start - self.offsets[row];
         let piece = &self.pieces[row][offset..];
         &piece[..maximum.min(piece.len())]
-    }
-
-    fn copy_range(&self, destination: &mut [MaybeUninit<u8>], start: usize) {
-        let mut row = self.offsets.partition_point(|&offset| offset <= start) - 1;
-        let mut copied = 0;
-        while copied < destination.len() {
-            let source_offset = start + copied - self.offsets[row];
-            let amount = (self.pieces[row].len() - source_offset).min(destination.len() - copied);
-            let source = &self.pieces[row][source_offset..source_offset + amount];
-            let target = &mut destination[copied..copied + amount];
-            #[cfg(all(test, target_arch = "aarch64"))]
-            if self.kernel != kernels::Kernel::Standard {
-                kernels::copy(source, target, self.kernel);
-                copied += amount;
-                row += 1;
-                continue;
-            }
-            // SAFETY: equal, in-bounds lengths; callers supply exclusive target
-            // slices which cannot alias the immutable sources. No u8 view of
-            // uninitialized output is created. The validated plan covers it all.
-            unsafe {
-                std::ptr::copy_nonoverlapping(
-                    source.as_ptr(),
-                    target.as_mut_ptr().cast::<u8>(),
-                    amount,
-                );
-            }
-            copied += amount;
-            row += 1;
-        }
     }
 }
 
@@ -570,13 +570,7 @@ impl CopyExecutor {
                             bytes += destination.len();
                             ranges.push((destination, start, plan));
                         }
-                        if cold_output {
-                            copy_cold_ranges(&mut ranges);
-                        } else {
-                            for (destination, start, plan) in &mut ranges {
-                                plan.copy_range(destination, *start);
-                            }
-                        }
+                        copy_planned_ranges(&mut ranges, cold_output);
                         span.set_bytes(bytes as u64);
                         drop(span);
                         if let Some(source) = source {
@@ -603,8 +597,8 @@ impl CopyExecutor {
         {
             return Err("snapshot buffers must have sufficient capacity".into());
         }
-        // Previously initialized buffers usually retain their backing pages.
-        // A full overwrite can use the ordinary copy without a kernel page walk.
+        // Reused buffers retain their backing pages; their copy can gather
+        // sources instead of preparing destination pages again.
         let cold_output = destinations
             .iter()
             .zip(plans)
@@ -697,12 +691,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cold_copies_preserve_unaligned_edges_and_repeated_writes() {
+    fn vectored_copies_preserve_unaligned_edges_and_repeated_writes() {
         for length in [0, 1, 65535, 65536, 65537, 1024 * 1024 + 13] {
-            let source: Vec<u8> = (0..length + 7).map(|i| (i % 251) as u8).collect();
+            let mut source: Vec<u8> = (0..length + 7).map(|i| (i % 251) as u8).collect();
             let mut bytes = vec![MaybeUninit::new(252u8); length + 11];
-            for _ in 0..2 {
-                copy_cold(&source[7..], &mut bytes[3..3 + length]);
+            for cold_output in [true, false, true, false] {
+                source
+                    .iter_mut()
+                    .for_each(|byte| *byte = byte.wrapping_add(1));
+                copy_scatter(
+                    &mut [(&source[7..], &mut bytes[3..3 + length])],
+                    cold_output,
+                );
                 assert!(
                     bytes[..3]
                         .iter()
@@ -1069,7 +1069,7 @@ mod tests {
     #[test]
     fn overwrites_cached_snapshots_and_initializes_unwritten_tails() {
         let executor = CopyExecutor::new(3).unwrap();
-        let source: Vec<u8> = (0..256 * 1024 + 7).map(|i| (i % 251) as u8).collect();
+        let source: Vec<u8> = (0..6 * 1024 * 1024 + 7).map(|i| (i % 251) as u8).collect();
         let plan = CopyPlan::new(vec![&source[19..], &[], &source[..19]]).unwrap();
         let expected: Vec<_> = source[19..].iter().chain(&source[..19]).copied().collect();
         for initialized in [0, source.len() / 2, source.len(), source.len() + 13] {
