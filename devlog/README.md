@@ -10,8 +10,11 @@
 Small、Medium、Large 六组，各四轮含首轮，关闭 profiling；逐组及时报告。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标。
 [私有缓冲内部流式复制候选](2026-12-08-streaming-private-copy.md) `09cf55d`
-已通过本地 Rust 178 项、Python 1,066 项及双端 Linux／UCX 回归；
-Small／Large 首轮诊断执行中，收益待核验，不以候选代码替代实测结果。
+已完成双端 E2E 核验。Small 首轮 PUT / GET / E2E 为 **35.75 / 64.64 / 46.04
+Gb/s**，Large 为 **168.69 / 158.56 / 163.47 Gb/s**，profiling 开启、完整释放计入。
+每节点可用 **8 × 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**。Large 未达标；
+新增流式复制未证明收益，已撤回，保留记录。输出复制的缺页次数明显增加，
+两端物理节点及采样覆盖变化，不将全部差值归因于代码。六组无采集复测待做。
 最新[页边缘复制与完整回收](2026-12-08-private-page-edges.md) `a3ee4a1` 已完成
 双端 E2E 核验。Small 首轮 PUT / GET / E2E 为 **37.63 / 18.45 / 24.76 Gb/s**，
 Large 为 **177.59 / 190.83 / 183.97 Gb/s**，profiling 开启、完整输出释放计入。

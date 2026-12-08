@@ -11,9 +11,6 @@
 #include <sys/ioctl.h>
 #include <sys/syscall.h>
 #include <unistd.h>
-#if defined(__x86_64__)
-#include <emmintrin.h>
-#endif
 
 #ifndef UFFD_USER_MODE_ONLY
 #define UFFD_USER_MODE_ONLY 1
@@ -90,49 +87,6 @@ static ssize_t fill(int fd, const void *source, void *target, size_t length,
 // hooks must exist; profiling must preserve every return value and errno.
 extern void tq_registration_profile_begin(void) __attribute__((weak));
 extern void tq_registration_profile_end(void) __attribute__((weak));
-
-static int copy_streaming(const void *source, void *target, size_t length) {
-#if defined(__x86_64__)
-    // SSE2 is part of the x86-64 ABI. Complete cache lines avoid mixing cached
-    // and streaming writes; short fragments keep the ordinary copy.
-    if (length >= 64 * 1024) {
-        const char *input = source;
-        char *output = target;
-        size_t prefix = (-(uintptr_t)target) & 63;
-        memcpy(output, input, prefix);
-        size_t offset = prefix;
-        for (; length - offset >= 64; offset += 64) {
-            __m128i a = _mm_loadu_si128((const __m128i *)(input + offset));
-            __m128i b = _mm_loadu_si128((const __m128i *)(input + offset + 16));
-            __m128i c = _mm_loadu_si128((const __m128i *)(input + offset + 32));
-            __m128i d = _mm_loadu_si128((const __m128i *)(input + offset + 48));
-            _mm_stream_si128((__m128i *)(output + offset), a);
-            _mm_stream_si128((__m128i *)(output + offset + 16), b);
-            _mm_stream_si128((__m128i *)(output + offset + 32), c);
-            _mm_stream_si128((__m128i *)(output + offset + 48), d);
-        }
-        // Drain streaming stores before a worker publishes completion.
-        _mm_sfence();
-        memcpy(output + offset, input + offset, length - offset);
-        return 1;
-    }
-#endif
-    memcpy(target, source, length);
-    return 0;
-}
-
-int tq_copy_cold_interior(const void *source, void *target, size_t length) {
-    if (!length) return 0;
-    int profiling = tq_registration_profile_begin && tq_registration_profile_end;
-    int saved_errno = errno;
-    if (profiling) tq_registration_profile_begin();
-    errno = saved_errno;
-    int streaming = copy_streaming(source, target, length);
-    saved_errno = errno;
-    if (profiling) tq_registration_profile_end();
-    errno = saved_errno;
-    return streaming;
-}
 
 ssize_t tq_page_fill_copy(int fd, const void *source, void *target, size_t length,
                           size_t page, uintptr_t start, uintptr_t end) {
