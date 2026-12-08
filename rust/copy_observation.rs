@@ -109,6 +109,57 @@ fn query(pages: &[usize]) -> Vec<i32> {
     vec![-libc::ENOSYS; pages.len()]
 }
 
+// kpageflags: compound head/tail, hugetlb and THP. Never retain frame numbers.
+const PAGE_TYPE_FLAGS: u64 = (1 << 15) | (1 << 16) | (1 << 17) | (1 << 22);
+
+fn resident_frame(entry: u64) -> Result<u64, i32> {
+    if entry & (1 << 63) == 0 {
+        return Err(-libc::ENOENT);
+    }
+    let frame = entry & ((1 << 55) - 1);
+    // Linux masks PFNs without CAP_SYS_ADMIN. Zero cannot establish page type.
+    if frame == 0 {
+        return Err(-libc::EACCES);
+    }
+    Ok(frame)
+}
+
+fn page_types(pages: &[usize], page_size: usize) -> Vec<Result<u64, i32>> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::{fs::File, os::unix::fs::FileExt};
+        fn errno(error: std::io::Error) -> i32 {
+            -error.raw_os_error().unwrap_or(libc::EIO)
+        }
+        fn entry(file: &File, index: u64) -> Result<u64, i32> {
+            let mut bytes = [0; 8];
+            file.read_exact_at(&mut bytes, index.checked_mul(8).ok_or(-libc::EOVERFLOW)?)
+                .map_err(errno)?;
+            Ok(u64::from_ne_bytes(bytes))
+        }
+        static FILES: OnceLock<Result<(File, File), i32>> = OnceLock::new();
+        let files = FILES.get_or_init(|| {
+            Ok((
+                File::open("/proc/self/pagemap").map_err(errno)?,
+                File::open("/proc/kpageflags").map_err(errno)?,
+            ))
+        });
+        pages
+            .iter()
+            .map(|address| {
+                let (map, flags) = files.as_ref().map_err(|&error| error)?;
+                let frame = resident_frame(entry(map, (address / page_size) as u64)?)?;
+                Ok(entry(flags, frame)? & PAGE_TYPE_FLAGS)
+            })
+            .collect()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = page_size;
+        vec![Err(-libc::ENOSYS); pages.len()]
+    }
+}
+
 /// Immediate queries of currently borrowed slices. The observer retains no
 /// pointers or borrows after returning and never reads uninitialized output.
 pub fn pages(id: u64, after: bool, source: &[u8], destination: &[MaybeUninit<u8>]) {
@@ -133,6 +184,7 @@ pub fn pages(id: u64, after: bool, source: &[u8], destination: &[MaybeUninit<u8>
         size as usize,
     ));
     let statuses = query(&pages);
+    let types = page_types(&pages, size as usize);
     let end = trace::now();
     let [cpu, node] = cpu_node();
     trace::record(
@@ -143,7 +195,7 @@ pub fn pages(id: u64, after: bool, source: &[u8], destination: &[MaybeUninit<u8>
         0,
         [id, u64::from(after), pages.len() as u64, size as u64],
     );
-    for (i, status) in statuses.into_iter().enumerate() {
+    for (i, (status, page_type)) in statuses.into_iter().zip(types).enumerate() {
         let name = match (i < source_pages.len(), after) {
             (true, false) => "copy.source_page_before",
             (false, false) => "copy.destination_page_before",
@@ -162,6 +214,20 @@ pub fn pages(id: u64, after: bool, source: &[u8], destination: &[MaybeUninit<u8>
                 node,
                 if status >= 0 { status as u64 } else { u64::MAX },
             ],
+        );
+        let type_name = match (i < source_pages.len(), after) {
+            (true, false) => "copy.source_page_type_before",
+            (false, false) => "copy.destination_page_type_before",
+            (true, true) => "copy.source_page_type_after",
+            (false, true) => "copy.destination_page_type_after",
+        };
+        trace::record(
+            type_name,
+            end,
+            0,
+            0,
+            page_type.err().unwrap_or(0),
+            [id, i as u64, page_type.unwrap_or(0), 0],
         );
     }
 }
@@ -188,6 +254,15 @@ mod tests {
         assert_eq!(page_addresses(0, 65537, 65536), [0, 65536]);
     }
 
+    #[test]
+    fn missing_or_masked_frames_do_not_claim_base_pages() {
+        assert_eq!(resident_frame(0), Err(-libc::ENOENT));
+        assert_eq!(resident_frame(1 << 62), Err(-libc::ENOENT));
+        assert_eq!(resident_frame(1 << 63), Err(-libc::EACCES));
+        assert_eq!(resident_frame((1 << 63) | (1 << 56) | 731), Ok(731));
+        assert_eq!(PAGE_TYPE_FLAGS.count_ones(), 4);
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn query_reports_nodes_or_explicit_errors_without_modifying_payload() {
@@ -201,6 +276,13 @@ mod tests {
                 .iter()
                 .all(|&s| s >= 0 || s == -libc::EPERM || s == -libc::EACCES || s == -libc::ENOSYS)
         );
+        assert!(bytes.iter().all(|&byte| byte == 73));
+        let types = page_types(&pages, size);
+        assert_eq!(types.len(), pages.len());
+        assert!(types.iter().all(|result| match result {
+            Ok(flags) => flags & !PAGE_TYPE_FLAGS == 0,
+            Err(error) => *error < 0,
+        }));
         assert!(bytes.iter().all(|&byte| byte == 73));
     }
 }

@@ -1,0 +1,585 @@
+{
+  "verified_comparison_sha256": "b9c32b89180fe4e067469d4e2fbf2cf32418e1cc2cc7f33e99a82b3ffdb794c4",
+  "variants": [
+    {
+      "source": "8dd9d16302b5c3632f67337a88ae4106bd0985f0",
+      "diagnostic": true,
+      "cases": [
+        {
+          "workload": "normal-small",
+          "operation": "put",
+          "round": 1,
+          "tasks": 336,
+          "task_execution_numa": {
+            "1": 336
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 6,
+              "successful_numa_queries": 6,
+              "memory_numa": {
+                "1": 6
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 6,
+              "successful_numa_queries": 6,
+              "memory_numa": {
+                "1": 6
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 6,
+              "successful_numa_queries": 4,
+              "memory_numa": {
+                "1": 4
+              },
+              "numa_errors": {
+                "-14": 2
+              }
+            },
+            "destination_page_after": {
+              "samples": 6,
+              "successful_numa_queries": 6,
+              "memory_numa": {
+                "1": 6
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 2.2586e-05
+        },
+        {
+          "workload": "normal-small",
+          "operation": "get",
+          "round": 1,
+          "tasks": 153,
+          "task_execution_numa": {
+            "0": 153
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 12,
+              "successful_numa_queries": 12,
+              "memory_numa": {
+                "0": 12
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 12,
+              "successful_numa_queries": 12,
+              "memory_numa": {
+                "0": 12
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 12,
+              "successful_numa_queries": 1,
+              "memory_numa": {
+                "0": 1
+              },
+              "numa_errors": {
+                "-14": 11
+              }
+            },
+            "destination_page_after": {
+              "samples": 12,
+              "successful_numa_queries": 12,
+              "memory_numa": {
+                "0": 12
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 4.5347e-05
+        },
+        {
+          "workload": "normal-medium",
+          "operation": "put",
+          "round": 1,
+          "tasks": 4108,
+          "task_execution_numa": {
+            "0": 4108
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 48,
+              "successful_numa_queries": 48,
+              "memory_numa": {
+                "0": 48
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 48,
+              "successful_numa_queries": 48,
+              "memory_numa": {
+                "0": 48
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 48,
+              "successful_numa_queries": 46,
+              "memory_numa": {
+                "0": 46
+              },
+              "numa_errors": {
+                "-14": 2
+              }
+            },
+            "destination_page_after": {
+              "samples": 48,
+              "successful_numa_queries": 48,
+              "memory_numa": {
+                "0": 48
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.000145316
+        },
+        {
+          "workload": "normal-medium",
+          "operation": "get",
+          "round": 1,
+          "tasks": 2373,
+          "task_execution_numa": {
+            "1": 2373
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 178,
+              "successful_numa_queries": 178,
+              "memory_numa": {
+                "1": 178
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 178,
+              "successful_numa_queries": 178,
+              "memory_numa": {
+                "1": 178
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 178,
+              "successful_numa_queries": 14,
+              "memory_numa": {
+                "1": 14
+              },
+              "numa_errors": {
+                "-14": 164
+              }
+            },
+            "destination_page_after": {
+              "samples": 178,
+              "successful_numa_queries": 178,
+              "memory_numa": {
+                "1": 178
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.000966592
+        },
+        {
+          "workload": "normal-large",
+          "operation": "put",
+          "round": 1,
+          "tasks": 29175,
+          "task_execution_numa": {
+            "1": 29175
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 342,
+              "successful_numa_queries": 342,
+              "memory_numa": {
+                "1": 342
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 342,
+              "successful_numa_queries": 342,
+              "memory_numa": {
+                "1": 342
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 342,
+              "successful_numa_queries": 331,
+              "memory_numa": {
+                "1": 331
+              },
+              "numa_errors": {
+                "-14": 11
+              }
+            },
+            "destination_page_after": {
+              "samples": 342,
+              "successful_numa_queries": 342,
+              "memory_numa": {
+                "1": 342
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.000954318
+        },
+        {
+          "workload": "normal-large",
+          "operation": "get",
+          "round": 1,
+          "tasks": 16952,
+          "task_execution_numa": {
+            "0": 1554,
+            "1": 15398
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 1410,
+              "successful_numa_queries": 1410,
+              "memory_numa": {
+                "0": 147,
+                "1": 1263
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 1410,
+              "successful_numa_queries": 1410,
+              "memory_numa": {
+                "0": 147,
+                "1": 1263
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 1410,
+              "successful_numa_queries": 165,
+              "memory_numa": {
+                "0": 17,
+                "1": 148
+              },
+              "numa_errors": {
+                "-14": 1245
+              }
+            },
+            "destination_page_after": {
+              "samples": 1410,
+              "successful_numa_queries": 1410,
+              "memory_numa": {
+                "0": 126,
+                "1": 1284
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.01472954
+        }
+      ],
+      "scope": "Sampled first/middle/last pages of one rotating copy task in the first and each eighth copy call. Not payload weighted. Execution NUMA is sampled at task start. Missing or masked PFNs remain unknown. Query cost is summed across threads, not API wall time. No affinity or memory policy changes.",
+      "label": "before"
+    },
+    {
+      "source": "36b627393c9f87cd21ac2cd4b8b793aa524a2cf0",
+      "diagnostic": true,
+      "cases": [
+        {
+          "workload": "normal-small",
+          "operation": "put",
+          "round": 1,
+          "tasks": 336,
+          "task_execution_numa": {
+            "0": 336
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 5,
+              "successful_numa_queries": 5,
+              "memory_numa": {
+                "0": 5
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 5,
+              "successful_numa_queries": 5,
+              "memory_numa": {
+                "0": 5
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 4,
+              "successful_numa_queries": 4,
+              "memory_numa": {
+                "0": 4
+              },
+              "numa_errors": {}
+            },
+            "destination_page_after": {
+              "samples": 4,
+              "successful_numa_queries": 4,
+              "memory_numa": {
+                "0": 4
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 1.5604e-05
+        },
+        {
+          "workload": "normal-small",
+          "operation": "get",
+          "round": 1,
+          "tasks": 145,
+          "task_execution_numa": {
+            "1": 145
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 10,
+              "successful_numa_queries": 10,
+              "memory_numa": {
+                "1": 10
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 10,
+              "successful_numa_queries": 10,
+              "memory_numa": {
+                "1": 10
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 10,
+              "successful_numa_queries": 1,
+              "memory_numa": {
+                "1": 1
+              },
+              "numa_errors": {
+                "-14": 9
+              }
+            },
+            "destination_page_after": {
+              "samples": 10,
+              "successful_numa_queries": 10,
+              "memory_numa": {
+                "1": 10
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 3.6912e-05
+        },
+        {
+          "workload": "normal-medium",
+          "operation": "put",
+          "round": 1,
+          "tasks": 4109,
+          "task_execution_numa": {
+            "0": 4109
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 48,
+              "successful_numa_queries": 48,
+              "memory_numa": {
+                "0": 48
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 48,
+              "successful_numa_queries": 48,
+              "memory_numa": {
+                "0": 48
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 48,
+              "successful_numa_queries": 46,
+              "memory_numa": {
+                "0": 46
+              },
+              "numa_errors": {
+                "-14": 2
+              }
+            },
+            "destination_page_after": {
+              "samples": 48,
+              "successful_numa_queries": 48,
+              "memory_numa": {
+                "0": 48
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.000197675
+        },
+        {
+          "workload": "normal-medium",
+          "operation": "get",
+          "round": 1,
+          "tasks": 1771,
+          "task_execution_numa": {
+            "1": 1771
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 178,
+              "successful_numa_queries": 178,
+              "memory_numa": {
+                "0": 63,
+                "1": 115
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 178,
+              "successful_numa_queries": 178,
+              "memory_numa": {
+                "0": 63,
+                "1": 115
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 178,
+              "successful_numa_queries": 31,
+              "memory_numa": {
+                "0": 1,
+                "1": 30
+              },
+              "numa_errors": {
+                "-14": 147
+              }
+            },
+            "destination_page_after": {
+              "samples": 178,
+              "successful_numa_queries": 178,
+              "memory_numa": {
+                "0": 1,
+                "1": 177
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.00136224
+        },
+        {
+          "workload": "normal-large",
+          "operation": "put",
+          "round": 1,
+          "tasks": 29177,
+          "task_execution_numa": {
+            "0": 429,
+            "1": 28748
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 342,
+              "successful_numa_queries": 342,
+              "memory_numa": {
+                "0": 1,
+                "1": 341
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 342,
+              "successful_numa_queries": 342,
+              "memory_numa": {
+                "0": 2,
+                "1": 340
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 342,
+              "successful_numa_queries": 340,
+              "memory_numa": {
+                "0": 3,
+                "1": 337
+              },
+              "numa_errors": {
+                "-14": 2
+              }
+            },
+            "destination_page_after": {
+              "samples": 342,
+              "successful_numa_queries": 342,
+              "memory_numa": {
+                "0": 3,
+                "1": 339
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.001043687
+        },
+        {
+          "workload": "normal-large",
+          "operation": "get",
+          "round": 1,
+          "tasks": 16869,
+          "task_execution_numa": {
+            "0": 16869
+          },
+          "pages": {
+            "source_page_before": {
+              "samples": 1410,
+              "successful_numa_queries": 1410,
+              "memory_numa": {
+                "0": 1410
+              },
+              "numa_errors": {}
+            },
+            "source_page_after": {
+              "samples": 1410,
+              "successful_numa_queries": 1410,
+              "memory_numa": {
+                "0": 1410
+              },
+              "numa_errors": {}
+            },
+            "destination_page_before": {
+              "samples": 1410,
+              "successful_numa_queries": 151,
+              "memory_numa": {
+                "0": 151
+              },
+              "numa_errors": {
+                "-14": 1259
+              }
+            },
+            "destination_page_after": {
+              "samples": 1410,
+              "successful_numa_queries": 1410,
+              "memory_numa": {
+                "0": 1410
+              },
+              "numa_errors": {}
+            }
+          },
+          "query_wall_sum_seconds": 0.014139957
+        }
+      ],
+      "scope": "Sampled first/middle/last pages of one rotating copy task in the first and each eighth copy call. Not payload weighted. Execution NUMA is sampled at task start. Missing or masked PFNs remain unknown. Query cost is summed across threads, not API wall time. No affinity or memory policy changes.",
+      "label": "after"
+    }
+  ]
+}
