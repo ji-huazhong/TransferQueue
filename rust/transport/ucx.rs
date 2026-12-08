@@ -697,11 +697,11 @@ impl Connection {
             return Ok(());
         }
         if let Some(pool) = &self.payload_cache {
-            if self.payload_window.as_ref().is_some_and(|w| {
-                w.capacity() < required
-                    || w.capacity() > required.saturating_mul(2)
-                    || w.slots > maximum_slots
-            }) {
+            if self
+                .payload_window
+                .as_mut()
+                .is_some_and(|w| !w.reshape(required, maximum_slots))
+            {
                 self.payload_window = None;
             }
             if self.payload_window.is_none() {
@@ -1300,11 +1300,20 @@ mod tests {
                 assert!(cache.reserve(1).is_none());
             }
             connection.send_bytes(&[91]).unwrap();
+            let address = connection.payload_window.as_ref().unwrap().address();
             connection.prepare_payload_window(frame_bytes, 1).unwrap();
             assert_eq!(connection.payload_window.as_ref().unwrap().slots, 1);
-            if slots == 2 {
-                assert!(cache.reserve(frame_bytes).is_some());
-            }
+            assert_eq!(
+                connection.payload_window.as_ref().unwrap().address(),
+                address
+            );
+            assert!(cache.reserve(1).is_none());
+            connection.prepare_payload_window(frame_bytes, 2).unwrap();
+            assert_eq!(connection.payload_window.as_ref().unwrap().slots, slots);
+            assert_eq!(
+                connection.payload_window.as_ref().unwrap().address(),
+                address
+            );
             drop(connection);
             assert!(cache.reserve(slots * frame_bytes).is_some());
             server.join().unwrap();

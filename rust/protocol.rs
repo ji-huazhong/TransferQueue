@@ -233,6 +233,8 @@ pub struct ReadSource {
 pub struct Request {
     pub version: u32,
     pub op: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prepare_transport: bool,
     #[serde(default)]
     pub partition: String,
     #[serde(default)]

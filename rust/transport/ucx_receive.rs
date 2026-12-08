@@ -12,7 +12,7 @@ pub(super) struct CachedWindow {
     // Field order releases registered storage before returning cache credit.
     pub(super) region: registered::RegisteredRegion<'static>,
     reservation: Option<crate::buffers::CacheReservation>,
-    length: usize,
+    bytes: usize,
     pub(super) slots: usize,
 }
 
@@ -33,7 +33,7 @@ impl CachedWindow {
         Ok(Some(Self {
             region: registered::RegisteredRegion::owned(Arc::clone(channel), bytes, 0..size)?,
             reservation: Some(reservation),
-            length,
+            bytes: size,
             slots,
         }))
     }
@@ -44,7 +44,17 @@ impl CachedWindow {
     }
 
     pub(super) fn capacity(&self) -> usize {
-        self.length
+        self.bytes / self.slots
+    }
+
+    pub(super) fn reshape(&mut self, required: usize, maximum_slots: usize) -> bool {
+        if required == 0 || required > self.bytes || self.bytes > required.saturating_mul(2) {
+            return false;
+        }
+        // No transfer is outstanding here. Repartition the same registered
+        // bytes between a receive pipeline and a single source export.
+        self.slots = maximum_slots.min(self.bytes / required);
+        true
     }
 
     pub(super) fn receive(
@@ -58,7 +68,7 @@ impl CachedWindow {
             .iter()
             .try_fold(0usize, |n, &size| n.checked_add(size))
             .ok_or("receive byte overflow")?;
-        if payload.iter().any(|&size| size > self.length) {
+        if payload.iter().any(|&size| size > self.capacity()) {
             return Err("receive exceeds registered window".into());
         }
         let allocation = trace::Span::new("ucx.receive_alloc_init", (total + header_size) as u64);
@@ -80,7 +90,7 @@ impl CachedWindow {
             region: std::ptr::null_mut(),
         }];
         for (index, &length) in payload.iter().enumerate() {
-            let start = (index % self.slots) * self.length;
+            let start = (index % self.slots) * self.capacity();
             buffers.push(self.region.send_buffer(start..start + length)?);
         }
         let post = |index: usize| -> Result<control_receive::ReceiveOperation> {

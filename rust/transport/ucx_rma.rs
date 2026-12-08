@@ -1180,6 +1180,9 @@ impl Connection {
         let response = service.prepare_transport_frames(packet, self.channel.1);
         prepare.finish(i32::from(response.is_err()));
         let response = match response {
+            Ok(PreparedReply::Ready(packet)) => self
+                .prepare_payload_window(self.send_target, 2)
+                .map(|_| PreparedReply::Packet(packet)),
             Ok(PreparedReply::Read { request, columns })
                 if self.channel.1 && request.op == "get_rma_begin" =>
             {

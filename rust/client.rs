@@ -575,6 +575,7 @@ fn connect_ready(shared: &Shared, deadline: Instant) -> Result<RpcOwner> {
     let header = rmp_serde::to_vec_named(&protocol::map([
         ("version".into(), protocol::VERSION.into()),
         ("op".into(), "ping".into()),
+        ("prepare_transport".into(), true.into()),
     ]))
     .map_err(|e| e.to_string())?;
     for endpoint in 0..shared.endpoints.len() {

@@ -115,6 +115,15 @@ allocates and registers the owner's receive windows; later GETs reuse them acros
 request shapes and target nodes. Lazy clients prepare the windows on their first
 GET. Closing the owner drains transfers and copies before releasing registrations.
 
+The readiness ping also prepares the server's payload window from its existing
+shared `cache_bytes` budget, using the negotiated transfer size. PUT receives and
+GET exports reuse this allocation by changing its slot layout after completion.
+Preparation can retain two slots, one slot, or none when cache credit is unavailable;
+ordinary requests retain the existing uncached path. No additional cache allowance
+is created per connection. This moves allocation and registration into initialization
+and can increase idle resident memory or reduce credit available for other cached
+buffers. Ordinary health pings do not prepare payload memory.
+
 Receive windows share the existing client-wide `TQ_UCX_READ_BYTES` ceiling,
 divided among planned I/O owners. They remain separate from the `cache_bytes`
 payload cache, including when that cache is disabled. Idle resident memory can

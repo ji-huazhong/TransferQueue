@@ -20,6 +20,7 @@ use std::{
 // storage_index's ready-field, schema and row-order validation.
 pub(crate) enum PreparedReply {
     Packet(ResponsePacket),
+    Ready(ResponsePacket),
     Read {
         request: Box<Request>,
         columns: Vec<ColumnReadLease>,
@@ -40,7 +41,7 @@ impl From<ResponsePacket> for PreparedReply {
 impl PreparedReply {
     pub(crate) fn into_frames(self, buffers: Option<&BufferPool>) -> Result<ResponsePacket> {
         let (mut request, columns) = match self {
-            Self::Packet(packet) => return Ok(packet),
+            Self::Packet(packet) | Self::Ready(packet) => return Ok(packet),
             Self::Read { request, columns } => (request, columns),
             Self::Snapshot { .. } => {
                 return Err("snapshot requires negotiated RMA transport".into());
@@ -276,14 +277,18 @@ impl Service {
             .into());
         }
         if request.op == "ping" {
-            return Ok(protocol::reply(
+            let packet = protocol::reply(
                 Response {
                     data: Value::from(protocol::VERSION),
                     ..Default::default()
                 },
                 vec![],
-            )
-            .into());
+            );
+            return Ok(if request.prepare_transport {
+                PreparedReply::Ready(packet)
+            } else {
+                packet.into()
+            });
         }
         if request.op == "list" {
             let partitions = self.partitions.read().map_err(|e| e.to_string())?;
@@ -723,6 +728,23 @@ mod tests {
         service
             .dispatch(put, Frame::split_payload(slab, &[4, 4]).unwrap())
             .unwrap();
+    }
+
+    #[test]
+    fn readiness_preserves_ping_response_and_leaves_preparation_to_transport() {
+        let service = Service::default();
+        for prepare_transport in [false, true] {
+            let mut ping = request("ping", &[]);
+            ping.prepare_transport = prepare_transport;
+            let reply = service.dispatch(ping, vec![]).unwrap();
+            assert_eq!(matches!(reply, PreparedReply::Ready(_)), prepare_transport);
+            let packet = reply.into_frames(None).unwrap();
+            assert_eq!(packet.len(), 1);
+            let response: Response = rmp_serde::from_slice(&packet[0]).unwrap();
+            assert_eq!(response.data.as_u64(), Some(protocol::VERSION as u64));
+            assert!(response.error.is_none());
+        }
+        assert!(service.partitions.read().unwrap().is_empty());
     }
 
     #[test]

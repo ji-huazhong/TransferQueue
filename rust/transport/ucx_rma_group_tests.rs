@@ -275,6 +275,104 @@ fn receive_registration_survives_changing_shapes_credits_and_peers() {
 }
 
 #[test]
+fn readiness_reuses_bounded_server_window_across_put_and_get() {
+    for capacity in [0, BYTES, 2 * BYTES] {
+        let _reset = ResetGate;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let worker = thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            let mut connection = Connection::finish_handshake(
+                Channel::open_mode(true).unwrap(),
+                socket,
+                TIMEOUT,
+                true,
+                BYTES,
+            )
+            .unwrap();
+            let service = Service::default();
+            let cache = Arc::new(BufferPool::new("test.pool", capacity));
+            connection.payload_cache = Some(Arc::clone(&cache));
+            let mut address = None;
+            for index in 0..7 {
+                let packet = connection.receive_shared(TIMEOUT).unwrap().unwrap();
+                connection.reply(&service, packet, &cache).unwrap();
+                if index == 0 || (index < 3 && capacity == 0) {
+                    assert!(connection.payload_window.is_none());
+                } else if capacity == 2 * BYTES {
+                    let window = connection.payload_window.as_ref().unwrap();
+                    assert_eq!(*address.get_or_insert(window.address()), window.address());
+                    assert_eq!(
+                        window.slots,
+                        if index >= 4 && index % 2 == 0 { 1 } else { 2 }
+                    );
+                    assert!(cache.reserve(1).is_none());
+                } else if index < 3 {
+                    assert_eq!(connection.payload_window.as_ref().unwrap().slots, 1);
+                    assert!(cache.reserve(1).is_none());
+                }
+            }
+            drop(connection);
+            assert_eq!(cache.reserve(capacity).is_some(), capacity > 0);
+        });
+        let socket = TcpStream::connect(address).unwrap();
+        let mut connection = Connection::finish_handshake(
+            Channel::open_mode(true).unwrap(),
+            socket,
+            TIMEOUT,
+            false,
+            BYTES,
+        )
+        .unwrap();
+        connection.rma_budget = Some(Budget::new(2 * BYTES).unwrap());
+        let request = |op: &str, keys: Vec<String>| Request {
+            version: protocol::VERSION,
+            op: op.into(),
+            partition: "test".into(),
+            keys,
+            finalize: true,
+            ..Default::default()
+        };
+        let frame = |request: &Request| Frame::Owned(rmp_serde::to_vec_named(request).unwrap());
+        for prepare_transport in [false, true, true] {
+            let mut ping = request("ping", vec![]);
+            ping.prepare_transport = prepare_transport;
+            let reply = connection.call(vec![frame(&ping)], None).unwrap();
+            let response: Response = rmp_serde::from_slice(&reply[0]).unwrap();
+            assert!(response.error.is_none());
+            assert_eq!(response.data.as_u64(), Some(protocol::VERSION as u64));
+        }
+        let keys = vec!["first".into(), "second".into()];
+        let copies = CopyExecutor::new(2).unwrap();
+        let mut retained = vec![];
+        for value in [7, 11] {
+            let mut put = request("put", keys.clone());
+            put.fields = vec![field(2)];
+            let reply = connection
+                .call(vec![frame(&put), vec![value; 2 * BYTES].into()], None)
+                .unwrap();
+            let response: Response = rmp_serde::from_slice(&reply[0]).unwrap();
+            assert!(response.error.is_none());
+            let output =
+                Arc::new(BatchOutput::new(keys.clone(), vec![field(2)], vec![(0, 2)]).unwrap());
+            connection
+                .call_rma(
+                    vec![frame(&request("get_rma", keys.clone()))],
+                    None,
+                    output.begin(0, &keys).unwrap(),
+                    &copies,
+                )
+                .unwrap();
+            retained.push((output.finish().unwrap(), value));
+        }
+        worker.join().unwrap();
+        for (output, value) in retained {
+            assert_eq!(output, vec![vec![value; 2 * BYTES]]);
+        }
+    }
+}
+
+#[test]
 fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
     for capacity in [0, BYTES, 2 * BYTES] {
         let _reset = ResetGate;
