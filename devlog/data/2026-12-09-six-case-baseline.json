@@ -1,0 +1,382 @@
+{
+  "verification": {
+    "source": "505f39a727f029f52973d76623ae02de12566082",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": false,
+    "acceptance_passed": false,
+    "matrix_task_status": "failed",
+    "case_artifacts_verified": 6,
+    "both_archive_checksums_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "profiling_disabled_on_both_nodes": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "rounds_per_case": 4
+  },
+  "cases": [
+    {
+      "case": "normal-small",
+      "valid": true,
+      "returncode": 0,
+      "parameters": {
+        "batch": 1024,
+        "fields": 9,
+        "seq": 8192
+      },
+      "payload_bytes": 301989888,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.05860161315649748,
+          "get_seconds": 0.034637127071619034,
+          "put_gbps": 41.22615357956463,
+          "get_gbps": 69.7494078826057,
+          "e2e_gbps": 51.82221677575755
+        },
+        {
+          "round": 2,
+          "put_seconds": 0.04548553470522165,
+          "get_seconds": 0.03064557071775198,
+          "put_gbps": 53.11400909447058,
+          "get_gbps": 78.83420172692482,
+          "e2e_gbps": 63.467332848446
+        },
+        {
+          "round": 3,
+          "put_seconds": 0.04642810486257076,
+          "get_seconds": 0.02813415415585041,
+          "put_gbps": 52.035703614248895,
+          "get_gbps": 85.87139640370589,
+          "e2e_gbps": 64.80273360288425
+        },
+        {
+          "round": 4,
+          "put_seconds": 0.04115739930421114,
+          "get_seconds": 0.03025755751878023,
+          "put_gbps": 58.69950834704,
+          "get_gbps": 79.84514620852954,
+          "e2e_gbps": 67.6586309500426
+        }
+      ],
+      "average": {
+        "put_seconds": 0.04791816300712526,
+        "get_seconds": 0.030918602366000414,
+        "put_gbps": 51.26884365883103,
+        "get_gbps": 78.57503805544148,
+        "e2e_gbps": 61.9377285442826
+      }
+    },
+    {
+      "case": "normal-medium",
+      "valid": true,
+      "returncode": 0,
+      "parameters": {
+        "batch": 4096,
+        "fields": 15,
+        "seq": 32768
+      },
+      "payload_bytes": 8053063680,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.5028574438765645,
+          "get_seconds": 0.3733675926923752,
+          "put_gbps": 128.11684548874683,
+          "get_gbps": 172.54981605508704,
+          "e2e_gbps": 147.05014522814588
+        },
+        {
+          "round": 2,
+          "put_seconds": 0.5824915487319231,
+          "get_seconds": 0.382643417455256,
+          "put_gbps": 110.60162088231384,
+          "get_gbps": 168.36696125194266,
+          "e2e_gbps": 133.50362736211437
+        },
+        {
+          "round": 3,
+          "put_seconds": 0.4710440393537283,
+          "get_seconds": 0.3755998993292451,
+          "put_gbps": 136.76960975536454,
+          "get_gbps": 171.524299008202,
+          "e2e_gbps": 152.18796591213493
+        },
+        {
+          "round": 4,
+          "put_seconds": 0.5642292592674494,
+          "get_seconds": 0.35834173019975424,
+          "put_gbps": 114.18144022457057,
+          "get_gbps": 179.78511574436826,
+          "e2e_gbps": 139.66298566835698
+        }
+      ],
+      "average": {
+        "put_seconds": 0.5301555728074163,
+        "get_seconds": 0.3724881599191576,
+        "put_gbps": 122.41737908774894,
+        "get_gbps": 173.0565480149,
+        "e2e_gbps": 143.10118104268804
+      }
+    },
+    {
+      "case": "normal-large",
+      "valid": true,
+      "returncode": 0,
+      "parameters": {
+        "batch": 8192,
+        "fields": 18,
+        "seq": 100000
+      },
+      "payload_bytes": 58982400000,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 2.57248246204108,
+          "get_seconds": 3.7396850427612662,
+          "put_gbps": 183.42562367776597,
+          "get_gbps": 126.17618719345252,
+          "e2e_gbps": 149.50781950605898
+        },
+        {
+          "round": 2,
+          "put_seconds": 3.7459154753014445,
+          "get_seconds": 3.114523658528924,
+          "put_gbps": 125.96632334904145,
+          "get_gbps": 151.50284657746738,
+          "e2e_gbps": 137.55947419550918
+        },
+        {
+          "round": 3,
+          "put_seconds": 2.879510847851634,
+          "get_seconds": 2.471733651123941,
+          "put_gbps": 163.86783204933855,
+          "get_gbps": 190.9021223971431,
+          "e2e_gbps": 176.354939524939
+        },
+        {
+          "round": 4,
+          "put_seconds": 2.674018614925444,
+          "get_seconds": 3.0435354644432664,
+          "put_gbps": 176.460701270457,
+          "get_gbps": 155.03653744554413,
+          "e2e_gbps": 165.0563137487977
+        }
+      ],
+      "average": {
+        "put_seconds": 2.9679818500299007,
+        "get_seconds": 3.0923694542143494,
+        "put_gbps": 162.43012008665073,
+        "get_gbps": 155.90442340340178,
+        "e2e_gbps": 157.11963674382622
+      }
+    },
+    {
+      "case": "complex-small",
+      "valid": true,
+      "returncode": 0,
+      "parameters": {
+        "batch": 1024,
+        "fields": 9,
+        "seq": 8192
+      },
+      "payload_bytes": 251664384,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.26895108073949814,
+          "get_seconds": 0.10518147982656956,
+          "put_gbps": 7.485803985112318,
+          "get_gbps": 19.14134575135938,
+          "e2e_gbps": 10.762576071720817
+        },
+        {
+          "round": 2,
+          "put_seconds": 0.24858886282891035,
+          "get_seconds": 0.17399368155747652,
+          "put_gbps": 8.09897534864887,
+          "get_gbps": 11.57119645942389,
+          "e2e_gbps": 9.528623928011246
+        },
+        {
+          "round": 3,
+          "put_seconds": 0.24492293782532215,
+          "get_seconds": 0.10172342043370008,
+          "put_gbps": 8.22019811568603,
+          "get_gbps": 19.792050477817067,
+          "e2e_gbps": 11.615959747054974
+        },
+        {
+          "round": 4,
+          "put_seconds": 0.24656317383050919,
+          "get_seconds": 0.12370357569307089,
+          "put_gbps": 8.165514098159605,
+          "get_gbps": 16.275318322207347,
+          "e2e_gbps": 10.874943940229684
+        }
+      ],
+      "average": {
+        "put_seconds": 0.25225651380605996,
+        "get_seconds": 0.12615053937770426,
+        "put_gbps": 7.992622886901705,
+        "get_gbps": 16.69497775270192,
+        "e2e_gbps": 10.69552592175418
+      }
+    },
+    {
+      "case": "complex-medium",
+      "valid": false,
+      "returncode": 1,
+      "parameters": {
+        "batch": 4096,
+        "fields": 15,
+        "seq": 32768
+      },
+      "payload_bytes": 6710927360,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 2.025860176421702,
+          "get_seconds": 0.9913408905267715,
+          "put_gbps": 26.50104854463779,
+          "get_gbps": 54.156364771226144,
+          "e2e_gbps": 35.58756455982445
+        },
+        {
+          "round": 2,
+          "put_seconds": 2.3243726398795843,
+          "get_seconds": 0.8830329747870564,
+          "put_gbps": 23.097595436668588,
+          "get_gbps": 60.79888340856889,
+          "e2e_gbps": 33.47716212411754
+        },
+        {
+          "round": 3,
+          "put_seconds": 2.10711513645947,
+          "get_seconds": 0.8618023963645101,
+          "put_gbps": 25.47911025413142,
+          "get_gbps": 62.29666929040685,
+          "e2e_gbps": 36.166325461343156
+        },
+        {
+          "round": 4,
+          "put_seconds": 1.8266424657776952,
+          "get_seconds": 0.733163976110518,
+          "put_gbps": 29.39131214008129,
+          "get_gbps": 73.22702782645597,
+          "e2e_gbps": 41.946467515253275
+        }
+      ],
+      "average": {
+        "put_seconds": 2.070997604634613,
+        "get_seconds": 0.867335059447214,
+        "put_gbps": 26.117266593879773,
+        "get_gbps": 62.619736324164464,
+        "e2e_gbps": 36.794379915134606
+      }
+    },
+    {
+      "case": "complex-large",
+      "valid": true,
+      "returncode": 0,
+      "parameters": {
+        "batch": 8192,
+        "fields": 18,
+        "seq": 100000
+      },
+      "payload_bytes": 49152098304,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 11.155110193416476,
+          "get_seconds": 6.283082388341427,
+          "put_gbps": 35.24992399125458,
+          "get_gbps": 62.583420386406736,
+          "e2e_gbps": 45.09834199713383
+        },
+        {
+          "round": 2,
+          "put_seconds": 11.566580380313098,
+          "get_seconds": 5.033679869025946,
+          "put_gbps": 33.99594119462264,
+          "get_gbps": 78.11716212856626,
+          "e2e_gbps": 47.374773711473146
+        },
+        {
+          "round": 3,
+          "put_seconds": 10.179147395305336,
+          "get_seconds": 6.26671900972724,
+          "put_gbps": 38.629638727242835,
+          "get_gbps": 62.746835436796594,
+          "e2e_gbps": 47.81952823253779
+        },
+        {
+          "round": 4,
+          "put_seconds": 9.389999702572823,
+          "get_seconds": 6.542743122205138,
+          "put_gbps": 41.87612341715625,
+          "get_gbps": 60.09968282225207,
+          "e2e_gbps": 49.35958494484516
+        }
+      ],
+      "average": {
+        "put_seconds": 10.572709417901933,
+        "get_seconds": 6.031556097324938,
+        "put_gbps": 37.43790683256908,
+        "get_gbps": 65.88677519350541,
+        "e2e_gbps": 47.41305722149748
+      }
+    }
+  ],
+  "hardware": {
+    "hardware": [
+      {
+        "role": "client",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      },
+      {
+        "role": "storage",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    ],
+    "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+  },
+  "conditions": {
+    "connection_mode": "ready",
+    "storage_units": 16,
+    "all_payloads_remote": true,
+    "rounds": 4,
+    "profiling": false,
+    "timing_scope": "Original public API benchmark including complete GET output destruction",
+    "architecture": "x86_64",
+    "base_page_bytes": 4096,
+    "thp": "madvise",
+    "thp_defrag": "never",
+    "ucx_version": "1.23.0",
+    "reachability_override": false,
+    "runtime_limits_unchanged": true
+  },
+  "failure": {
+    "case": "complex-medium",
+    "phase": "close after all four measured rounds",
+    "component": "UCX mlx5 memory-domain registration cache cleanup",
+    "message": "Assertion kh_size(&md->lru_rkeys.hash) == 0 failed: 4 LRU cache entries are leaked",
+    "root_cause_confirmed": false
+  }
+}
