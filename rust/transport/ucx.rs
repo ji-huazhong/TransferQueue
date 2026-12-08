@@ -455,14 +455,7 @@ impl Connection {
             .map(|buffer| buffer.length)
             .collect::<Vec<_>>();
         let layout = Layout::new(lengths.clone(), lengths)?;
-        self.send_layout(&layout)?;
         self.send_buffers(&layout, &buffers)
-    }
-
-    fn send_layout(&self, layout: &Layout) -> Result<()> {
-        let _span = trace::Span::new("ucx.layout_send", 0);
-        self.send_bytes(&layout.counts())?;
-        self.send_bytes(&layout.encoded_lengths())
     }
 
     fn send_buffers(&self, layout: &Layout, buffers: &[Buffer]) -> Result<()> {
@@ -478,6 +471,8 @@ impl Connection {
         {
             return Err("UCX message buffers do not match wire layout".into());
         }
+        self.send_bytes(&layout.counts())?;
+        self.send_bytes(&layout.encoded_lengths())?;
         // The send routine only reads these buffers and drains every operation
         // before returning; packet ownership covers success and cancellation.
         let mut diagnostic = TransferTrace::new(buffers.len());
@@ -516,9 +511,6 @@ impl Connection {
                 ],
             );
         }
-        // Let the peer prepare its receive allocation while we map the owned
-        // snapshot. A later error closes this exchange without replaying it.
-        self.send_layout(&layout)?;
         // Map adjacent/overlapping views once. Never pin unrelated columns in
         // gaps: the total mapped range is bounded by this packet's payload.
         let mut spans = std::collections::BTreeMap::new();
