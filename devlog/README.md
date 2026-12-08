@@ -6,6 +6,12 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **200 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 200 Gb/s 对应每方向 2.359296 秒，历史目标和测量保持原归属。
+最新[ready 窗口与 PUT 调用合并后的首轮诊断](2026-12-08-first-round-ready-windows.md)
+已完成双端核验，源码 `2e0614e`，profiling 开启。Small PUT / GET / E2E 为
+**32.98 / 39.15 / 35.80 Gb/s**，Large 为 **104.97 / 74.71 / 87.29 Gb/s**，
+均未达标。Small 首轮 GET 已无接收和源端注册；Large 完整输出释放增至
+3.288 秒，采样显示大量回收调用中的写锁等待。当前为新的 PF 环境及批准的
+可达性兼容配置，不能将与旧 VF 环境的差异全部归因于代码。
 最新[按请求调整窗口并按复制完成顺序回收](2026-12-08-scaled-receive-windows.md)
 已完成普通 Small 四轮及双端核验，源码 `567e86e`，profiling 关闭。
 PUT / GET / E2E 为 **40.81 / 46.34 / 41.73 Gb/s**；GET 四轮速率平均超过
