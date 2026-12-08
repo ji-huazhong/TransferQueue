@@ -85,6 +85,16 @@ build fails if its dependencies are unavailable. The direct Cargo invocation is
 `cargo build --release --features ucx`. Payloads use RC with peer
 error handling; there is no TCP fallback in UCX mode.
 
+The backend configures UCX RoCE reachability as `all` by default. Container
+network namespaces may omit RDMA routes or expose subnet masks that do not
+describe the fabric, so local route/subnet checks can reject reachable peers.
+This context-local default requires no environment variable and leaves the
+process environment unchanged. Explicit `UCX_IB_ROCE_REACHABILITY_MODE` values
+retain UCX's behavior; its legacy `UCX_IB_ROCE_LOCAL_SUBNET` option also applies.
+Device selection remains under UCX configuration. Skipping the precheck does
+not establish connectivity: `connection_mode: ready` still requires every
+planned connection to complete a protocol ping, and real failures still raise.
+
 UCX always uses the reference implementation's direct RMA path. No separate
 CLI flag or environment variable is required. The native client's
 `startup_metrics["direct_rma"]` records the selected execution path.

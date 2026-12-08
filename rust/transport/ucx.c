@@ -412,6 +412,11 @@ static tq_context *open_context(const char **error, int tracing, int rma, int sh
     if (status != UCS_OK) goto fail;
     // Keep payloads on host RC even when UCX_TLS is unset or a config file enables TCP.
     status = ucp_config_modify(config, "TLS", "rc,self");
+    // Container routes and subnet masks may not describe the RDMA fabric.
+    // Let the protocol handshake check reachability; retain explicit UCX overrides.
+    if (status == UCS_OK && getenv("UCX_IB_ROCE_REACHABILITY_MODE") == NULL) {
+        status = ucp_config_modify(config, "IB_ROCE_REACHABILITY_MODE", "all");
+    }
     if (status != UCS_OK) { ucp_config_release(config); goto fail; }
     ucp_params_t params;
     memset(&params, 0, sizeof(params));
