@@ -98,5 +98,6 @@ profiling 关闭，GET 包含完整结果释放。前版与候选在同一节点
 此前另一节点对的前版 GET 均值为 77.85 Gb/s，本次为 129.04 Gb/s，不能将
 跨节点差异计为代码收益。接下来仍需在当前 Large 完整 API 中区分发送快照、
 存储接收、Read、输出复制和释放；历史 Medium 采样不能替代这组数据。
-独立 profiling 诊断尚未获批，未提交，正式验收继续关闭 profiling。
+后续已获得优化阶段的 profiling 许可，将以保留源码进行独立 Large 阶段诊断；
+不改写本轮无采集结果，正式验收继续关闭 profiling。
 Small 已有 GET 四轮平均 46.34 Gb/s 的结果；Large 未达标前不提前运行普通三组或 complex。
