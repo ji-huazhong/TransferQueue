@@ -6,6 +6,16 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
+最新[共享 UCX 注册与关闭诊断](2026-12-09-registration-close.md) `cbc68fd`
+已完成双端 UCX 回归、三组首轮 profiling 和完整产物核验。普通 Small / Large
+的 PUT / GET / E2E 分别为 **28.84 / 65.27 / 40.00** 和 **176.32 / 192.81 /
+184.20 Gb/s**；Complex Medium 为 **23.40 / 53.43 / 32.54 Gb/s**。三组关闭
+均正常，尚不能证明偶发崩溃已完全消除。每端 **8 × 200 Gb/s ConnectX-7 PF，
+RoCE v2**，THP=`madvise`。Large 首轮超过当前 170 Gb/s 门槛，四轮稳定性仍待
+验证；Complex GET 的 Python 解码与组装占 0.658 秒，继续优化重复包装与
+传输后串行解码。不能把跨节点任务差值当成锁调整的收益。完整本地 Python
+1,066 项、Rust 182 项及双端真实 UCX 回归均通过。
+
 [六组四轮无采集复测](2026-12-09-six-case-baseline.md)已执行并核验两端产物，
 源码 `505f39a`，同节点对、16 SU、全远端、ready、原预算、GET 包含完整输出释放。
 普通 Small / Medium / Large 的平均 PUT / GET 分别为 **51.27 / 78.58**、
@@ -16,9 +26,6 @@
 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**，THP=`madvise`、defrag=`never`。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标；优先定位
 关闭崩溃，再采集 Large 与 complex 的内部阶段。尚未验证的 PUT 流水线不在本轮中。
-[共享 UCX 注册与关闭候选](2026-12-09-registration-close.md) `cbc68fd`
-已通过本地 Python 1,066 项、Rust 182 项及 UCX 路径类型检查；双节点真实
-UCX 回归与首轮 profiling 已提交，尚无关闭稳定性或性能收益结论。
 
 [Read 接收窗口大页对照](2026-12-09-read-window-pages.md) `5e094a8` 已完成
 同节点三组首轮及双端核验。Small PUT / GET / E2E 为 **36.30 / 67.35 /
