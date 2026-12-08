@@ -1,6 +1,6 @@
 # 透明大页提示与批量冷目标复制
 
-状态：候选待验证。前一轮[流式复制](2026-12-08-streaming-private-copy.md)没有
+状态：候选 `6944878` 待 E2E 验证。前一轮[流式复制](2026-12-08-streaming-private-copy.md)没有
 证明 E2E 收益，已撤回。该轮 Large GET 输出复制的 minor fault 为 1,215,390，
 完整回收 0.365 秒；`MADV_HUGEPAGE` 成功不能保证所有目标页都使用大页。
 
@@ -26,3 +26,11 @@
 `process_vm_writev` 调用，需记录实际覆盖变化；不能用少了用户态 minor fault
 或内核样本占比替代完整 API 耗时，缺页工作可能只是移到 syscall 内部。
 普通 Large 双向 200 Gb/s 后再运行同版本、同节点对的六组四轮无采集矩阵。
+
+本地 Rust 初次为 **177 passed、1 failed、4 ignored**，失败为 ZMQ 超过
+packet 上限的既有用例返回 `Resource temporarily unavailable`。未改源码、
+超时或 fixture，原用例单独复跑 **1 passed**，完整原样复跑为 **178 passed、
+4 ignored**。保留初次失败，原因尚未确定；这不是一次全绿的初始运行。
+Clippy、扩展重建、导入产物哈希、compileall、格式及差异检查通过。
+完整 Python 回归为 **1,066 passed、30 skipped、4 条既有 warning**，
+678.86 秒。双端 Linux／UCX 构建及回归已返回成功，完整远端产物待核验。
