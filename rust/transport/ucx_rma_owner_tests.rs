@@ -243,7 +243,9 @@ fn publish(job: PreparedReads, output: &BatchOutput, expected: &[u8]) {
             );
         }
     }
-    targets.unmap().unwrap();
+    for target in &mut targets.windows {
+        target.unmap().unwrap();
+    }
     drop(targets);
     // SAFETY: all windows completed and were checked; no key/registration or
     // extra lease remains. This self-peer fixture has no source ACK protocol.

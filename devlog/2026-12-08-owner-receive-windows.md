@@ -45,3 +45,7 @@ Small 和 Large 各前两轮，profiling 开启；其余条件不变。
 完整 Python 和实际 Linux UCX 验证进行中。本地严格 Clippy 遇到原有的非 UCX
 构建 unused function 与单元素 range vector 提示；未修改这些无关代码，另行
 保留排除这两类既有提示的检查结果。
+
+首次 Linux 门槛中生产库构建成功，但 owner 回归夹具仍调用已删除的
+`Targets::unmap`，测试编译失败，未执行性能用例。夹具改为逐槽检查注销结果，
+保留原清理断言；重新提交后再记录 UCX 回归及吞吐，失败任务不产生性能结论。
