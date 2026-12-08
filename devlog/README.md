@@ -16,6 +16,9 @@
 200 Gb/s NVIDIA ConnectX-7 PF，RoCE v2**，THP=`madvise`、defrag=`never`。
 以本次普通数据同规模、同方向的 0.9 倍作为后续 complex 优化目标；优先定位
 关闭崩溃，再采集 Large 与 complex 的内部阶段。尚未验证的 PUT 流水线不在本轮中。
+[共享 UCX 注册与关闭候选](2026-12-09-registration-close.md) `cbc68fd`
+已通过本地 Python 1,066 项、Rust 182 项及 UCX 路径类型检查；双节点真实
+UCX 回归与首轮 profiling 已提交，尚无关闭稳定性或性能收益结论。
 
 [Read 接收窗口大页对照](2026-12-09-read-window-pages.md) `5e094a8` 已完成
 同节点三组首轮及双端核验。Small PUT / GET / E2E 为 **36.30 / 67.35 /
