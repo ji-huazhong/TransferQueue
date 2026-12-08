@@ -74,7 +74,11 @@ Small 没有执行新源页读取路径。候选 GET 的 Read 区间并集为 **
 
 该用例客户端自适应重传、存储端重复请求计数各增加 **1**，基线各为 0。
 计数覆盖预检、初始化、整个用例及可能的宿主其他流量，不能直接认定某个
-Read 丢包。两版启动前可见的 PD、CQ、QP、MR 等总数相同，没有由这些快照
+Read 丢包。按 group-member 映射定位的 owner 在 88.689 ms 区间内执行
+159,226 次成功取得 worker 锁的 progress 调用，sleep、yield 均为 0；最慢
+单次为 16.844 μs，最大调用外间隔约 3.370 ms。该 owner 还处理其他 Read，
+这些累计观测不能单独等同于慢 Read，但没有一段 82 ms 的停止推进区间。
+两版启动前可见的 PD、CQ、QP、MR 等总数相同，没有由这些快照
 建立前版连接残留的证据。继续定位提交后的完成等待，不把失败当作稳定达标。
 
 Large GET 输出复制并集为 **2.209 / 2.166 秒**，完整释放为 **0.172 /
@@ -92,6 +96,7 @@ Large GET 输出复制并集为 **2.209 / 2.166 秒**，完整释放为 **0.172 
 
 候选本地 Rust **181 passed、4 ignored**；正确重建 Python 扩展并核对
 实际导入产物后，完整 Python 回归为 **1,066 passed、30 skipped、1 warning**。
-恢复版 Rust、Clippy、格式、compileall 和扩展重建检查通过；恢复版完整
-Python 回归正在运行。Clippy 沿用既有 `dead_code` 和
+恢复版 `b69daae` Rust **181 passed、4 ignored**，Clippy、格式、compileall、
+扩展重建及实际导入产物核对通过。恢复版完整 Python 回归为 **1,066 passed、
+30 skipped、1 warning**，618.00 秒。Clippy 沿用既有 `dead_code` 和
 `single_range_in_vec_init` 豁免。Linux 专属路径没有在 macOS 上获得运行验证。

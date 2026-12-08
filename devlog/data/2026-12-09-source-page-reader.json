@@ -32192,6 +32192,103 @@
           }
         ],
         "scope": "Sampled first/middle/last pages of one rotating copy task in the first and each eighth copy call. Not payload weighted. Execution NUMA is sampled at task start. Missing or masked PFNs remain unknown. Query cost is summed across threads, not API wall time. No affinity or memory policy changes."
+      },
+      "slow_read_owner_progress": {
+        "source": "badafff1a6067d3c215d28d2d84f40a21468efb6",
+        "events": {
+          "ucx.rma.group_readv": [
+            {
+              "d": 88688170,
+              "b": 33554432,
+              "s": 0,
+              "v": [
+                0,
+                0,
+                87075000,
+                1090000
+              ]
+            }
+          ],
+          "ucx.progress": [
+            {
+              "d": 88689380,
+              "b": 0,
+              "s": 0,
+              "v": [
+                159226,
+                34,
+                0,
+                0
+              ]
+            }
+          ],
+          "ucx.progress_breakdown": [
+            {
+              "d": 88689380,
+              "b": 0,
+              "s": 0,
+              "v": [
+                4705109,
+                22165451,
+                159226,
+                34
+              ]
+            }
+          ],
+          "ucx.progress_calls": [
+            {
+              "d": 88689380,
+              "b": 0,
+              "s": 0,
+              "v": [
+                31057410,
+                16844,
+                1396,
+                37755
+              ]
+            }
+          ],
+          "ucx.progress_slowest_call": [
+            {
+              "d": 16844,
+              "b": 0,
+              "s": 0,
+              "v": [
+                21428,
+                0,
+                1,
+                0
+              ]
+            }
+          ],
+          "ucx.progress_gaps": [
+            {
+              "d": 88689380,
+              "b": 0,
+              "s": 0,
+              "v": [
+                3370715,
+                0,
+                1,
+                4
+              ]
+            }
+          ],
+          "ucx.progress_longest_outside": [
+            {
+              "d": 3369976,
+              "b": 0,
+              "s": 0,
+              "v": [
+                1,
+                1,
+                4,
+                0
+              ]
+            }
+          ]
+        },
+        "scope": "Owner mapped from the slow Read through group_member. The scope covers other reads and shared-worker progress, not this single Read alone."
       }
     }
   ],
