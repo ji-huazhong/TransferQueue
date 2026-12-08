@@ -25,7 +25,7 @@ const TASKS_PER_WORKER: usize = 4;
 /// the kernel can fault and copy pages in one call; denied or partial calls
 /// fall back to the ordinary complete copy before any bytes are published.
 pub(crate) fn copy_cold(source: &[u8], target: &mut [MaybeUninit<u8>]) {
-    copy_scatter(&mut [(source, target)]);
+    copy_scatter(&mut [(source, target)], true);
 }
 
 fn copy_iov_limit() -> usize {
@@ -44,7 +44,9 @@ fn copy_iov_limit() -> usize {
     }
 }
 
-fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
+fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])], cold_output: bool) {
+    #[cfg(not(target_os = "linux"))]
+    let _ = cold_output;
     assert!(
         parts
             .iter()
@@ -69,20 +71,36 @@ fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
                         iov_len: target.len(),
                     })
                     .collect();
-                // Pin the private destination, including reused backing pages,
-                // without pinning every new borrowed source range.
-                let span = trace::Span::new("copy.page_copy", bytes as u64);
+                // Prepare missing destinations on first use; reused buffers
+                // instead gather source pages through the kernel's read path.
+                let stage = if cold_output {
+                    "copy.page_copy"
+                } else {
+                    "copy.page_read"
+                };
+                let span = trace::Span::new(stage, bytes as u64);
                 // SAFETY: matched lengths and exclusive, disjoint output slices.
                 // All borrows remain live until this synchronous self-copy ends.
                 let copied = unsafe {
-                    libc::process_vm_writev(
-                        libc::getpid(),
-                        sources.as_ptr(),
-                        sources.len() as _,
-                        targets.as_ptr(),
-                        targets.len() as _,
-                        0,
-                    )
+                    if cold_output {
+                        libc::process_vm_writev(
+                            libc::getpid(),
+                            sources.as_ptr(),
+                            sources.len() as _,
+                            targets.as_ptr(),
+                            targets.len() as _,
+                            0,
+                        )
+                    } else {
+                        libc::process_vm_readv(
+                            libc::getpid(),
+                            targets.as_ptr(),
+                            targets.len() as _,
+                            sources.as_ptr(),
+                            sources.len() as _,
+                            0,
+                        )
+                    }
                 };
                 let complete = copied >= 0 && copied as usize == bytes;
                 span.finish(i32::from(!complete));
@@ -105,7 +123,10 @@ fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])]) {
     }
 }
 
-fn copy_planned_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)]) {
+fn copy_planned_ranges(
+    ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'_>)],
+    cold_output: bool,
+) {
     let mut parts = Vec::new();
     let limit = copy_iov_limit();
     for (destination, start, plan) in ranges {
@@ -131,7 +152,7 @@ fn copy_planned_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'
                 parts.push((source, target));
             }
             if parts.len() == limit {
-                copy_scatter(&mut parts);
+                copy_scatter(&mut parts, cold_output);
                 parts.clear();
             }
             offset += source.len();
@@ -139,7 +160,7 @@ fn copy_planned_ranges(ranges: &mut [(&mut [MaybeUninit<u8>], usize, &CopyPlan<'
         }
     }
     if !parts.is_empty() {
-        copy_scatter(&mut parts);
+        copy_scatter(&mut parts, cold_output);
     }
 }
 
@@ -537,7 +558,7 @@ impl CopyExecutor {
                             bytes += destination.len();
                             ranges.push((destination, start, plan));
                         }
-                        copy_planned_ranges(&mut ranges);
+                        copy_planned_ranges(&mut ranges, cold_output);
                         span.set_bytes(bytes as u64);
                         drop(span);
                         if let Some(source) = source {
@@ -564,8 +585,8 @@ impl CopyExecutor {
         {
             return Err("snapshot buffers must have sufficient capacity".into());
         }
-        // Keep page-span task boundaries for destinations that may still need
-        // backing pages; initialized buffers retain ordinary byte balancing.
+        // Reused buffers retain their backing pages; their copy can gather
+        // sources instead of preparing destination pages again.
         let cold_output = destinations
             .iter()
             .zip(plans)
@@ -662,11 +683,14 @@ mod tests {
         for length in [0, 1, 65535, 65536, 65537, 1024 * 1024 + 13] {
             let mut source: Vec<u8> = (0..length + 7).map(|i| (i % 251) as u8).collect();
             let mut bytes = vec![MaybeUninit::new(252u8); length + 11];
-            for _ in 0..4 {
+            for cold_output in [true, false, true, false] {
                 source
                     .iter_mut()
                     .for_each(|byte| *byte = byte.wrapping_add(1));
-                copy_scatter(&mut [(&source[7..], &mut bytes[3..3 + length])]);
+                copy_scatter(
+                    &mut [(&source[7..], &mut bytes[3..3 + length])],
+                    cold_output,
+                );
                 assert!(
                     bytes[..3]
                         .iter()
