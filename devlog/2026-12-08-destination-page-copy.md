@@ -1,7 +1,9 @@
 # 统一对私有目标做批量页复制
 
-状态：候选已实现，Rust **178 passed、4 ignored**、Clippy、格式、扩展重建
-和 compileall 通过，完整 Python 回归进行中。**尚无此候选的 E2E 结果**。
+状态：候选 `cf0700e` 已通过本地 Rust **178 passed、4 ignored**、Clippy、
+格式、扩展重建、实际导入产物哈希核对和 compileall。完整 Python 回归为
+**1,066 passed、30 skipped、4 条既有 warning**，680.03 秒。
+**尚无此候选的 E2E 结果**，Linux/UCX 回归及同节点对照待执行。
 
 [最近同节点对照](2026-12-08-pooled-hugepages.md)的前版 Large PUT 中，
 热目标复制处理 57,492,000,000 字节，累计 CPU 为 13.976 秒。已有内核
