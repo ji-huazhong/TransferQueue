@@ -1,7 +1,9 @@
 # 在窗口内的复制任务结束后归还接收缓冲
 
 状态：候选已实现，本地 Rust **180 passed、4 ignored**，格式、Clippy、
-扩展重建和 compileall 通过；完整 Python 和 Linux/UCX 回归及 E2E 尚待完成。
+扩展重建、实际导入产物哈希核对和 compileall 通过。完整 Python 为
+**1,066 passed、30 skipped、1 条既有 warning**，585.01 秒；Linux/UCX
+回归及同节点 E2E 对照已提交，尚待完成。
 Clippy 沿用现有非 UCX 构建的 dead-code 豁免及工具链已有的
 single-range-in-Vec 提示豁免，未为本次改动新增源内 lint 豁免。
 没有新吞吐结果，不认定性能目标已完成。
