@@ -7,22 +7,21 @@ use std::mem::MaybeUninit;
 
 pub(crate) struct ColdOutput<'a> {
     bytes: &'a mut [MaybeUninit<u8>],
+    pages: PageFill,
 }
 
 impl<'a> ColdOutput<'a> {
     pub(crate) fn new(bytes: &'a mut [MaybeUninit<u8>]) -> Self {
-        #[cfg(target_os = "linux")]
-        if let Some((pages, _)) = linux::private_pages(bytes.as_mut_ptr() as usize, bytes.len()) {
-            linux::advise_hugepages(pages.start, pages.end);
-        }
-        Self { bytes }
+        // SAFETY: the exclusive borrow prevents access until page management ends.
+        let pages = unsafe { PageFill::new(&[(bytes.as_mut_ptr() as usize, bytes.len())]) };
+        Self { bytes, pages }
     }
 
     pub(crate) fn copy(&mut self, offset: usize, source: &[u8]) {
         let target = &mut self.bytes[offset..offset + source.len()];
-        // A huge-page hint may still leave base pages. Batch first-touch work
-        // for the contiguous receive instead of faulting each page in memcpy.
-        super::copy_cold(source, target);
+        if !self.pages.try_copy(source, target) {
+            super::copy_cold(source, target);
+        }
     }
 }
 
@@ -102,20 +101,7 @@ mod linux {
         ) -> libc::ssize_t;
     }
 
-    pub(super) fn private_pages(
-        address: usize,
-        length: usize,
-    ) -> Option<(std::ops::Range<usize>, usize)> {
-        let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
-        if !page.is_power_of_two() {
-            return None;
-        }
-        let start = address.checked_add(page - 1)? & !(page - 1);
-        let end = address.checked_add(length)? & !(page - 1);
-        (start < end).then_some((start..end, page))
-    }
-
-    pub(super) fn advise_hugepages(start: usize, end: usize) -> Option<usize> {
+    fn advise_hugepages(start: usize, end: usize) -> Option<usize> {
         let size = super::super::page_table_span()?;
         let aligned = start.checked_next_multiple_of(size)?;
         if end.saturating_sub(aligned) < size {
@@ -149,9 +135,13 @@ mod linux {
 
     impl Region {
         pub(super) fn new(address: usize, length: usize) -> Option<Self> {
-            let (pages, page) = private_pages(address, length)?;
+            let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
+            if !page.is_power_of_two() {
+                return None;
+            }
             let allocation = address..address.checked_add(length)?;
-            let (start, end) = (pages.start, pages.end);
+            let start = address.checked_add(page - 1)? & !(page - 1);
+            let end = allocation.end & !(page - 1);
             if end.saturating_sub(start) < 64 * 1024 {
                 return None;
             }
@@ -350,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn resident_and_overlapping_receives_preserve_latest_bytes() {
+    fn resident_and_overlapping_writes_fall_back_without_losing_data() {
         let mut storage = vec![MaybeUninit::new(93); 256 * 1024 + 31];
         {
             let mut output = ColdOutput::new(&mut storage);
@@ -370,7 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn abandoned_receive_keeps_untouched_bytes_writable() {
+    fn abandoned_receive_removes_page_management_before_owner_reuse() {
         let length = 6 * 1024 * 1024;
         let mut storage = Vec::<u8>::with_capacity(length);
         let target = &mut storage.spare_capacity_mut()[..length];
