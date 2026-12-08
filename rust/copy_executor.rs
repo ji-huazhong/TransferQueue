@@ -356,37 +356,25 @@ impl CopyExecutor {
             if length == 0 {
                 return;
             }
-            // Preserve huge-page boundaries between workers too; splitting a
-            // live huge page during reclaim creates avoidable base-page work.
-            let alignment = page_table_span().unwrap_or(page).max(page);
-            let width = length.div_ceil(self.limit).next_multiple_of(alignment);
             let interior = &mut bytes[edge..edge + length];
-            let first = copy_fragment(interior.as_ptr() as usize, length, width, Some(alignment));
-            let (first, rest) = interior.split_at_mut(first);
-            let parts: Vec<_> = std::iter::once(first)
-                .chain(rest.chunks_mut(width))
-                .collect();
             let span = trace::Span::new("output.discard_pages", length as u64);
             let context = trace::context();
-            let failures: usize = pool.install(|| {
-                parts
-                    .into_par_iter()
-                    .map(|part| {
-                        let _context = trace::enter(context);
-                        let worker = trace::Span::new("output.discard_worker", part.len() as u64);
-                        // SAFETY: these whole pages lie inside an exclusively owned
-                        // allocation with no live DMA, registration owners or user aliases.
-                        // Edge pages may contain allocator metadata and remain untouched.
-                        let status = unsafe {
-                            libc::madvise(part.as_mut_ptr().cast(), part.len(), libc::MADV_DONTNEED)
-                        };
-                        worker.finish(status);
-                        usize::from(status != 0)
-                    })
-                    .sum()
+            // One allocation needs one VM operation. Parallel subranges can
+            // contend on the same kernel mapping lock without freeing sooner.
+            let status = pool.install(|| {
+                let _context = trace::enter(context);
+                let worker = trace::Span::new("output.discard_worker", length as u64);
+                // SAFETY: these whole pages lie inside an exclusively owned
+                // allocation with no live DMA, registration owners or user aliases.
+                // Edge pages may contain allocator metadata and remain untouched.
+                let status = unsafe {
+                    libc::madvise(interior.as_mut_ptr().cast(), length, libc::MADV_DONTNEED)
+                };
+                worker.finish(status);
+                status
             });
             // A failed hint is harmless: the normal allocator release follows.
-            span.finish(i32::from(failures != 0));
+            span.finish(status);
         }
         #[cfg(not(target_os = "linux"))]
         let _ = bytes;
