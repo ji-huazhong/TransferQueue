@@ -41,10 +41,12 @@ Small 和 Large 各前两轮，profiling 开启；其余条件不变。
 同时核对构造时间、注册量、逐轮 PUT/GET/E2E，不能仅凭移出 GET 的初始化工作
 宣称整个工作流加速。
 
-候选提交前，本地 Rust 为 177 passed、4 ignored，compileall 与格式检查通过。
-完整 Python 和实际 Linux UCX 验证进行中。本地严格 Clippy 遇到原有的非 UCX
-构建 unused function 与单元素 range vector 提示；未修改这些无关代码，另行
-保留排除这两类既有提示的检查结果。
+本地 Rust 为 177 passed、4 ignored，compileall 与格式检查通过。
+完整 Python 为 1,066 passed、30 skipped；随后重建本地扩展，原生存储相关
+Python 回归为 31 passed、8 skipped。实际 Linux UCX 验证仍待完成，不能用
+本地跳过 UCX 的结果代替。本地严格 Clippy 遇到原有的非 UCX 构建 unused
+function 与单元素 range vector 提示；未修改这些无关代码，排除这两类既有
+提示后检查通过。
 
 首次 Linux 门槛中生产库构建成功，但 owner 回归夹具仍调用已删除的
 `Targets::unmap`，测试编译失败，未执行性能用例。夹具改为逐槽检查注销结果，
