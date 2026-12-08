@@ -176,24 +176,25 @@ impl BufferPool {
     /// consumers use take(), which never exposes bytes from a previous request.
     pub(crate) fn take_initialized(&self, length: usize) -> Vec<u8> {
         let trace = crate::trace::Span::new(self.trace_stage, length as u64);
-        if length > 0 && length <= self.max_bytes {
-            let mut idle = self.idle.lock().unwrap();
-            let best = idle
-                .by_capacity
-                .range(length..=length.saturating_mul(2))
-                .next()
-                .map(|(&capacity, _)| capacity);
-            if let Some(capacity) = best {
-                let mut result = idle.remove(capacity);
-                result.truncate(length);
-                trace.finish(0);
-                return result;
-            }
+        if length == 0 || length > self.max_bytes {
+            let result = Vec::with_capacity(length);
+            trace.finish(1);
+            return result;
         }
-        #[allow(unused_mut)]
-        let mut result = Vec::with_capacity(length);
-        #[cfg(any(feature = "ucx", test))]
-        crate::copy_executor::page_copy::advise_hugepages(result.spare_capacity_mut());
+        let mut idle = self.idle.lock().unwrap();
+        let best = idle
+            .by_capacity
+            .range(length..=length.saturating_mul(2))
+            .next()
+            .map(|(&capacity, _)| capacity);
+        if let Some(capacity) = best {
+            let mut result = idle.remove(capacity);
+            result.truncate(length);
+            trace.finish(0);
+            return result;
+        }
+        drop(idle);
+        let result = Vec::with_capacity(length);
         trace.finish(1); // 0=pool hit, 1=allocation miss (not a request failure)
         result
     }
@@ -339,27 +340,20 @@ mod tests {
 
     #[test]
     fn private_overwrites_retain_only_the_initialized_prefix() {
-        for capacity in [1024, 6 * 1024 * 1024 + 19] {
-            let buffers = BufferPool::new("test.pool", capacity * 4);
-            let mut original = buffers.take_initialized(capacity);
-            assert!(original.is_empty());
-            let prefix = capacity * 7 / 10;
-            let requested = capacity * 4 / 5;
-            let short = capacity * 3 / 5;
-            original.resize(prefix, 37);
-            let address = original.as_ptr();
-            buffers.recycle(original);
-            let initialized = buffers.take_initialized(requested);
-            assert_eq!(initialized.as_ptr(), address);
-            assert_eq!(initialized.len(), prefix);
-            assert!(initialized.iter().all(|&byte| byte == 37));
-            assert!(buffers.take_initialized(requested).is_empty());
-            buffers.recycle(initialized);
-            let shorter = buffers.take_initialized(short);
-            assert_eq!(shorter.len(), short);
-            buffers.recycle(shorter);
-            assert!(buffers.take(short).is_empty());
-        }
+        let buffers = BufferPool::new("test.pool", 4096);
+        let mut original = Vec::with_capacity(1024);
+        original.extend_from_slice(&[37; 700]);
+        let address = original.as_ptr();
+        buffers.recycle(original);
+        let initialized = buffers.take_initialized(800);
+        assert_eq!(initialized.as_ptr(), address);
+        assert_eq!(initialized, [37; 700]);
+        assert!(buffers.take_initialized(800).is_empty());
+        buffers.recycle(initialized);
+        let shorter = buffers.take_initialized(600);
+        assert_eq!(shorter.len(), 600);
+        buffers.recycle(shorter);
+        assert!(buffers.take(600).is_empty());
     }
 
     #[test]

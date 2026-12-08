@@ -5,21 +5,6 @@
 //! Page preparation belongs to private allocations, not individual copies.
 use std::mem::MaybeUninit;
 
-/// Hint only fully owned page spans before a pooled buffer's first write.
-/// Cached buffers keep their allocation policy when returned to the pool.
-pub(crate) fn advise_hugepages(bytes: &mut [MaybeUninit<u8>]) {
-    #[cfg(target_os = "linux")]
-    if let Some(size) = super::page_table_span() {
-        let address = bytes.as_mut_ptr() as usize;
-        if let Some(start) = address.checked_next_multiple_of(size) {
-            let end = (address + bytes.len()) & !(size - 1);
-            let _ = linux::advise_hugepages(start, end);
-        }
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = bytes;
-}
-
 pub(crate) struct ColdOutput<'a> {
     bytes: &'a mut [MaybeUninit<u8>],
     pages: PageFill,
@@ -116,7 +101,7 @@ mod linux {
         ) -> libc::ssize_t;
     }
 
-    pub(super) fn advise_hugepages(start: usize, end: usize) -> Option<usize> {
+    fn advise_hugepages(start: usize, end: usize) -> Option<usize> {
         let size = super::super::page_table_span()?;
         let aligned = start.checked_next_multiple_of(size)?;
         if end.saturating_sub(aligned) < size {

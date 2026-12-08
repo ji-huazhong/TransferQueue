@@ -273,9 +273,9 @@ host's deployment or boot configuration for persistent use. Containers generally
 share the host policy, so configure the hosts running the clients and storage
 services.
 
-TQ automatically requests huge pages for eligible private receive, output and
-pooled transfer buffers when the system and process allow them; **no additional
-TQ option is needed**. `madvise` lets applications opt in to THP. TQ also honors an existing
+TQ automatically requests huge pages for eligible private receive and output
+buffers when the system and process allow them; **no additional TQ option is
+needed**. `madvise` lets applications opt in to THP. TQ also honors an existing
 `always` policy and leaves the host's THP and defragmentation settings unchanged.
 If THP is disabled, unsupported or the hint fails, TQ retains its existing copy
 path. An accepted hint does not guarantee huge-page allocation: memory
