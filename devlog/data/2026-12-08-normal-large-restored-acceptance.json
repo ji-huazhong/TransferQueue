@@ -1,0 +1,173 @@
+{
+  "date": "2026-12-08",
+  "source": "0d25a0543dcb3c5597066113451407bfdc61f4c6",
+  "verification": {
+    "source": "0d25a0543dcb3c5597066113451407bfdc61f4c6",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "cases_verified": 1,
+    "both_archive_checksums_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "profiling_disabled_on_both_nodes": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "rounds_per_case": 4,
+    "both_roce_reachability_settings_match": "local_subnet"
+  },
+  "cases": [
+    {
+      "case": "normal-large",
+      "parameters": {
+        "batch": 8192,
+        "fields": 18,
+        "seq": 100000
+      },
+      "payload_bytes": 58982400000,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 2.7331638196483254,
+          "get_seconds": 2.495215078815818,
+          "put_gbps": 172.6421214154349,
+          "get_gbps": 189.10562219908334,
+          "e2e_gbps": 180.4992366328349
+        },
+        {
+          "round": 2,
+          "put_seconds": 2.9136921148747206,
+          "get_seconds": 2.4534335415810347,
+          "put_gbps": 161.94545662223766,
+          "get_gbps": 192.3260573408179,
+          "e2e_gbps": 175.8331107573128
+        },
+        {
+          "round": 3,
+          "put_seconds": 2.5812328532338142,
+          "get_seconds": 2.4070863174274564,
+          "put_gbps": 182.8038099735351,
+          "get_gbps": 196.02919786619606,
+          "e2e_gbps": 189.18564905599195
+        },
+        {
+          "round": 4,
+          "put_seconds": 2.5957928774878383,
+          "get_seconds": 2.5116616506129503,
+          "put_gbps": 181.77844776916749,
+          "get_gbps": 187.8673426752551,
+          "e2e_gbps": 184.7727463470776
+        }
+      ],
+      "average": {
+        "put_seconds": 2.7059704163111746,
+        "get_seconds": 2.466849147109315,
+        "put_gbps": 174.79245894509378,
+        "get_gbps": 191.3320550203381,
+        "e2e_gbps": 182.57268569830433
+      }
+    }
+  ],
+  "hardware": {
+    "hardware": [
+      {
+        "role": "client",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      },
+      {
+        "role": "storage",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    ],
+    "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+  },
+  "environments": [
+    {
+      "role": "client",
+      "architecture": "x86_64",
+      "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+      "base_page_bytes": 4096,
+      "transparent_hugepage": "always [madvise] never",
+      "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]",
+      "transport_settings": {
+        "UCX_TLS": "rc,self",
+        "UCX_MAX_RMA_RAILS": "8",
+        "UCX_MAX_RNDV_RAILS": "8",
+        "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+        "UCX_REG_NONBLOCK_MEM_TYPES": "",
+        "UCX_IB_ROCE_REACHABILITY_MODE": "local_subnet"
+      }
+    },
+    {
+      "role": "storage",
+      "architecture": "x86_64",
+      "platform": "Linux-5.10.134-19.103.al8.x86_64-x86_64-with-glibc2.39",
+      "base_page_bytes": 4096,
+      "transparent_hugepage": "always [madvise] never",
+      "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]",
+      "transport_settings": {
+        "UCX_TLS": "rc,self",
+        "UCX_MAX_RMA_RAILS": "8",
+        "UCX_MAX_RNDV_RAILS": "8",
+        "UCX_MIN_RMA_CHUNK_SIZE": "1024",
+        "UCX_REG_NONBLOCK_MEM_TYPES": "",
+        "UCX_IB_ROCE_REACHABILITY_MODE": "local_subnet"
+      }
+    }
+  ],
+  "software": {
+    "python": "3.13.12",
+    "torch": "2.15.0+cpu",
+    "ray": "2.61.0",
+    "tensordict": "0.14.3"
+  },
+  "runtime_archive_sha256": "f30cafc6dbb4751a2a84afba1015a7d9d00b38ea762b89a679dc0f55adf87f09",
+  "requested_resources_per_node": {
+    "cpu": 6400,
+    "gpu": 800,
+    "memory": 512000
+  },
+  "requested_resource_units": "Scheduler units: CPU and GPU each use 100 units per resource; memory uses MiB.",
+  "conditions": {
+    "script": "scripts/performance_test/perftest.py",
+    "storage_units": 16,
+    "physical_nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "profiling": false,
+    "rounds_per_case": 4,
+    "includes_first_round": true,
+    "get_includes_complete_output_destruction": true
+  },
+  "statistic": "Arithmetic mean of all four per-round rates. Individual rounds remain in the report.",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "metric_unit": "Decimal Gb/s",
+  "isolation": "All requested cases use one allocated node pair and one source. Each case starts fresh Ray, storage and client processes without additional warmup.",
+  "full_six_case_matrix": false,
+  "targets": {
+    "ordinary_large_each_direction_gbps": 200,
+    "ordinary_small_get_gbps_exclusive": 40,
+    "complex_to_matching_ordinary_ratio": 0.9
+  },
+  "baseline_comparisons": [],
+  "notes": [
+    "Environment and dependency values come from this run, not an older report.",
+    "Reported adapter capabilities do not establish active payload rail usage.",
+    "Only a complete six-case matrix establishes the fresh baseline for complex optimization; individual slow rounds remain visible."
+  ]
+}
