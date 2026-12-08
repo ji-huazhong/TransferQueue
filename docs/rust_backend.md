@@ -110,10 +110,19 @@ admitting requests. An implicit attach on the first request still pays this cost
 Initialization logs report `connection_mode`, `prepared_connections`, pool limits
 and `seconds` from the native client's `startup_metrics`. Preparation failure
 closes the partially prepared pools and raises; it does not silently use lazy mode.
-Ready clients occupy connection slots even while idle. Readiness excludes payload
-allocation, first buffer registration and data copies. Measure initialization,
-first request and their combined latency separately: preinitialization moves
-connection work to startup and does not eliminate that work.
+Ready clients occupy connection slots even while idle. For UCX, readiness also
+allocates and registers the owner's receive windows; later GETs reuse them across
+request shapes and target nodes. Lazy clients prepare the windows on their first
+GET. Closing the owner drains transfers and copies before releasing registrations.
+
+Receive windows share the existing client-wide `TQ_UCX_READ_BYTES` ceiling,
+divided among planned I/O owners. They remain separate from the `cache_bytes`
+payload cache, including when that cache is disabled. Idle resident memory can
+therefore increase after initialization without raising either configured ceiling.
+Final output tensors, source exports and data copies still belong to the request.
+Measure initialization, first request and their combined latency separately:
+preinitialization moves connection and receive-window preparation to startup and
+does not eliminate that work.
 
 Current limits inherited from the native data plane:
 
