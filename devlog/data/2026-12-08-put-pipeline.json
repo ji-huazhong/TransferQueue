@@ -93,5 +93,85 @@
     "receive_copy_overlap_union_seconds": 0.477833154,
     "between_copy_intervals_sum_seconds": 0.224146487,
     "scope": "Storage-host-only observed receive callbacks and copies matched to client PUT request identities. Callback observation may require progress and is not isolated DMA. Cross-thread unions overlap and cannot be added; frame adjacency excludes per-request startup and final response."
+  },
+  "put_request_boundaries": {
+    "source": "0d25a0543dcb3c5597066113451407bfdc61f4c6",
+    "payload_bytes": 58982400000,
+    "connections": 8,
+    "requests": 912,
+    "boundaries": 904,
+    "boundary_sum_seconds": 4.917903748,
+    "boundary_union_seconds": 2.505097679,
+    "boundary_median_seconds": 0.0047613395,
+    "boundary_p95_seconds": 0.009762302,
+    "between_frame_sum_seconds": 0.224146487,
+    "accounted_boundary_sum_seconds": 4.799897701,
+    "stages": {
+      "server.prepare": {
+        "sum_seconds": 0.484375219,
+        "union_seconds": 0.441788478
+      },
+      "ucx.packet_send": {
+        "sum_seconds": 0.032012632,
+        "union_seconds": 0.031962788
+      },
+      "ucx.recv.metadata": {
+        "sum_seconds": 3.691831895,
+        "union_seconds": 2.230574189
+      },
+      "ucx.receive_alloc_init": {
+        "sum_seconds": 0.233372319,
+        "union_seconds": 0.233345414
+      },
+      "copy.hugepage_advice": {
+        "sum_seconds": 0.242047385,
+        "union_seconds": 0.242046218
+      },
+      "copy.page_fill_prepare": {
+        "sum_seconds": 0.0,
+        "union_seconds": 0.0
+      },
+      "copy.page_fill_release": {
+        "sum_seconds": 0.0,
+        "union_seconds": 0.0
+      },
+      "ucx.region_map": {
+        "sum_seconds": 0.0,
+        "union_seconds": 0.0
+      },
+      "ucx.region_unmap": {
+        "sum_seconds": 0.0,
+        "union_seconds": 0.0
+      },
+      "ucx.recv.payload": {
+        "sum_seconds": 0.090792958,
+        "union_seconds": 0.09049254
+      },
+      "trace.ucx_emit": {
+        "sum_seconds": 0.044817192,
+        "union_seconds": 0.044448906
+      }
+    },
+    "scope": "Same-connection intervals from the final payload copy of one measured request to the first copy of the next. Excludes first/last connection startup/tail. Receive callback intervals include software progress, observation and waiting for the sender; they are not isolated network time. Stage rows overlap; sums across threads are not API wall savings. No cross-host clock subtraction."
+  },
+  "whole_put_server_preparation": {
+    "ucx.receive_alloc_init": {
+      "count": 912,
+      "seconds": 0.234332184,
+      "union_seconds": 0.23398187663406134,
+      "cpu_seconds": 0.030379318
+    },
+    "copy.hugepage_advice": {
+      "count": 912,
+      "seconds": 0.242302943,
+      "union_seconds": 0.2422954337671399,
+      "cpu_seconds": 0.01818233
+    },
+    "server.prepare": {
+      "count": 912,
+      "seconds": 0.485887907,
+      "union_seconds": 0.4430542681366205,
+      "cpu_seconds": 0.160524946
+    }
   }
 }
