@@ -13,6 +13,8 @@ thread_local! {
     static FIRST_WINDOW: RefCell<Option<CompletionGate>> = const { RefCell::new(None) };
     static COMPLETION: RefCell<Option<(usize, usize, usize)>> = const { RefCell::new(None) };
     static MAPPINGS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    static UNMAPPINGS: Cell<usize> = const { Cell::new(0) };
+    static FAIL_MAP: Cell<Option<usize>> = const { Cell::new(None) };
     static COPY_GATE: RefCell<Option<CopyGate>> = const { RefCell::new(None) };
     static READ_ERROR: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
     static COPYING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
@@ -89,6 +91,7 @@ pub(super) fn read_failed() {
 }
 
 pub(super) fn before_unmap() {
+    UNMAPPINGS.set(UNMAPPINGS.get() + 1);
     COPYING.with(|slot| {
         if let Some(active) = &*slot.borrow() {
             assert!(
@@ -99,8 +102,12 @@ pub(super) fn before_unmap() {
     });
 }
 
-pub(super) fn mapped_target(bytes: usize) {
+pub(super) fn mapped_target(bytes: usize) -> Result<()> {
+    if FAIL_MAP.get() == Some(MAPPINGS.with(|m| m.borrow().len())) {
+        return Err("injected target registration failure".into());
+    }
     MAPPINGS.with(|m| m.borrow_mut().push(bytes));
+    Ok(())
 }
 
 pub(super) fn record_completion(limit: usize, peak: usize, bytes: usize) {
@@ -122,6 +129,8 @@ impl Drop for ResetGate {
         FIRST_WINDOW.with(|slot| slot.borrow_mut().take());
         COMPLETION.with(|slot| slot.borrow_mut().take());
         MAPPINGS.with(|slot| slot.borrow_mut().clear());
+        UNMAPPINGS.set(0);
+        FAIL_MAP.set(None);
         COPY_GATE.with(|slot| slot.borrow_mut().take());
         READ_ERROR.with(|slot| slot.borrow_mut().take());
         COPYING.with(|slot| slot.borrow_mut().take());
@@ -133,6 +142,137 @@ impl Drop for ResetGate {
 
 const BYTES: usize = 65537;
 const TIMEOUT: Duration = Duration::from_secs(10);
+
+#[test]
+fn prepared_receive_windows_follow_owner_credit_and_release_partial_registration() {
+    for credit in [1, 73, 2 * BYTES] {
+        for fail in [false, true] {
+            let _reset = ResetGate;
+            let mut group =
+                PeerGroup::connect(&["ucx://127.0.0.1:1".into()], TIMEOUT, credit).unwrap();
+            assert!(MAPPINGS.with(|slot| slot.borrow().is_empty()));
+            if fail {
+                FAIL_MAP.set(Some(usize::from(credit > 1)));
+                assert!(group.prepare_receive().is_err());
+            } else {
+                group.prepare_receive().unwrap();
+                group.prepare_receive().unwrap();
+                assert_eq!(
+                    MAPPINGS.with(|slot| slot.borrow().iter().sum::<usize>()),
+                    credit
+                );
+            }
+            assert_eq!(UNMAPPINGS.get(), 0);
+            drop(group);
+            assert_eq!(UNMAPPINGS.get(), MAPPINGS.with(|slot| slot.borrow().len()));
+        }
+    }
+}
+
+#[test]
+fn receive_registration_survives_changing_shapes_credits_and_peers() {
+    const CREDIT: usize = 2 * BYTES + 1;
+    for ready in [false, true] {
+        let _reset = ResetGate;
+        let service = Arc::new(Service::default());
+        let sizes = [0, 7, BYTES + 1, 2 * BYTES];
+        let stored: Vec<_> = (0..sizes.len()).map(|i| format!("row-{i}")).collect();
+        let field = |rows: &[usize]| Field {
+            shapes: rows.iter().map(|&i| vec![sizes[i]]).collect(),
+            sizes: rows.iter().map(|&i| sizes[i]).collect(),
+            ..field(rows.len())
+        };
+        let request = |op: &str, keys: Vec<String>| Request {
+            version: protocol::VERSION,
+            op: op.into(),
+            partition: "test".into(),
+            keys,
+            finalize: true,
+            ..Default::default()
+        };
+        let frame = |request: &Request| Frame::Owned(rmp_serde::to_vec_named(request).unwrap());
+        let mut put = request("put", stored.clone());
+        put.fields = vec![field(&[0, 1, 2, 3])];
+        let expected = |rows: &[usize]| -> Vec<u8> {
+            rows.iter()
+                .flat_map(|&i| vec![7 + i as u8; sizes[i]])
+                .collect()
+        };
+        service
+            .prepare_frames(vec![frame(&put), Frame::Owned(expected(&[0, 1, 2, 3]))])
+            .unwrap();
+        let mut endpoints = vec![];
+        let mut workers = vec![];
+        for _ in 0..2 {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            endpoints.push(format!("ucx://{}", listener.local_addr().unwrap()));
+            let service = Arc::clone(&service);
+            workers.push(thread::spawn(move || {
+                let (socket, _) = listener.accept().unwrap();
+                let mut connection =
+                    Connection::handshake_mode(socket, TIMEOUT, true, true).unwrap();
+                let cache = BufferPool::new("test.pool", CREDIT);
+                for _ in 0..4 {
+                    let packet = connection.receive_shared(TIMEOUT).unwrap().unwrap();
+                    connection.reply(&service, packet, &cache).unwrap();
+                }
+            }));
+        }
+        let mut group = PeerGroup::connect(&endpoints, TIMEOUT, CREDIT).unwrap();
+        if ready {
+            group.prepare_receive().unwrap();
+        }
+        let copies = CopyExecutor::new(2).unwrap();
+        let mut retained = vec![];
+        for (index, (rows, credit)) in [
+            (vec![0, 1, 2, 3], CREDIT),
+            (vec![1], 1),
+            (vec![2, 0, 2], CREDIT - 1),
+            (vec![0], 1),
+            (vec![3, 1], CREDIT),
+            (vec![1, 0], 3),
+            (vec![3, 2, 0, 1], CREDIT),
+            (vec![2], CREDIT / 2),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let keys: Vec<_> = rows.iter().map(|&i| stored[i].clone()).collect();
+            let output = Arc::new(
+                BatchOutput::new(keys.clone(), vec![field(&rows)], vec![(0, rows.len())]).unwrap(),
+            );
+            group
+                .call_into(
+                    vec![OutputRequest {
+                        endpoint: index % 2,
+                        packet: vec![frame(&request("get_rma", keys.clone()))],
+                        grant: output.begin(0, &keys).unwrap(),
+                        context: trace::context(),
+                        read_bytes: std::num::NonZeroUsize::new(credit),
+                    }],
+                    None,
+                    &copies,
+                )
+                .unwrap();
+            assert_eq!(
+                MAPPINGS.with(|slot| slot.borrow().iter().sum::<usize>()),
+                CREDIT
+            );
+            assert_eq!(UNMAPPINGS.get(), 0);
+            let result = output.finish().unwrap();
+            assert_eq!(result[0], expected(&rows));
+            retained.push((result, rows));
+        }
+        drop(group);
+        assert_eq!(UNMAPPINGS.get(), 2);
+        for worker in workers {
+            worker.join().unwrap();
+        }
+        for (result, rows) in retained {
+            assert_eq!(result[0], expected(&rows));
+        }
+    }
+}
 
 #[test]
 fn cached_source_windows_preserve_snapshot_rows_across_clear_and_reuse() {
@@ -469,8 +609,7 @@ fn first_read_posts_before_second_window_registration_and_failure_drains() {
             result.unwrap();
             assert_eq!(output.finish().unwrap(), vec![vec![7; BYTES]]);
         }
-        // Error return drains the posted Read before registrations or scratch
-        // ownership are returned. The two original slots remain reclaimable.
+        // Receive storage does not consume the payload cache, even on failure.
         let reclaimed = [cache.take(CREDIT / 2), cache.take(CREDIT - CREDIT / 2)];
         assert_eq!(
             reclaimed.each_ref().map(|buffer| buffer.as_ptr()),
@@ -483,9 +622,10 @@ fn first_read_posts_before_second_window_registration_and_failure_drains() {
 }
 
 #[test]
-fn staged_reads_recycle_windows_after_success_and_late_failure() {
+fn staged_reads_retain_windows_until_owner_close_after_success_and_late_failure() {
     const CREDIT: usize = 32768;
     for malformed in [false, true] {
+        let _reset = ResetGate;
         let (endpoint, release, worker) = server(0, None, malformed, 2);
         let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, CREDIT).unwrap();
         let cache = Arc::new(BufferPool::new("test.pool", CREDIT));
@@ -516,8 +656,10 @@ fn staged_reads_recycle_windows_after_success_and_late_failure() {
                 assert_eq!(result[0], vec![index as u8 + 7; BYTES]);
                 retained.push(result);
             }
-            // Both scratch owners returned only after the native/copy scope
-            // ended, while earlier user results remain independently readable.
+            assert_eq!(MAPPINGS.with(|slot| slot.borrow().len()), 2);
+            assert_eq!(UNMAPPINGS.get(), 0);
+            // PUT can still recycle its payload cache while receive windows
+            // remain registered and user results remain independently readable.
             let buffers = [cache.take(CREDIT / 2), cache.take(CREDIT / 2)];
             let mut pointers: Vec<_> = buffers.iter().map(|b| b.as_ptr() as usize).collect();
             pointers.sort_unstable();
@@ -528,6 +670,7 @@ fn staged_reads_recycle_windows_after_success_and_late_failure() {
             }
         }
         drop(group);
+        assert_eq!(UNMAPPINGS.get(), 2);
         release.send(()).unwrap();
         worker.join().unwrap();
         for (index, result) in retained.iter().enumerate() {
@@ -538,7 +681,7 @@ fn staged_reads_recycle_windows_after_success_and_late_failure() {
 
 #[test]
 fn outputs_reuse_receive_windows_without_registering_final_allocations() {
-    for (row_bytes, receive_bytes) in [(0, 0), (BYTES, 2 * BYTES)] {
+    for row_bytes in [0, BYTES] {
         let _reset = ResetGate;
         let total = 4 * row_bytes;
         let field = |rows| Field {
@@ -577,9 +720,9 @@ fn outputs_reuse_receive_windows_without_registering_final_allocations() {
         let mut group = PeerGroup::connect(&[endpoint], TIMEOUT, 2 * total.max(1)).unwrap();
         let copies = CopyExecutor::new(2).unwrap();
         let mut retained = vec![];
+        let mut registered = 0;
         for order in [vec![0, 1, 2, 3], vec![2, 0, 3, 1]] {
             let cache = Arc::new(BufferPool::new("test.pool", total));
-            let mut addresses = None;
             for _ in 0..2 {
                 let output = Arc::new(
                     BatchOutput::mapped(
@@ -605,24 +748,16 @@ fn outputs_reuse_receive_windows_without_registering_final_allocations() {
                     )
                     .unwrap();
                 let mapped = MAPPINGS.with(|slot| std::mem::take(&mut *slot.borrow_mut()));
-                assert_eq!(
-                    mapped,
-                    [receive_bytes / 2, receive_bytes - receive_bytes / 2]
-                        .into_iter()
-                        .filter(|&n| n > 0)
-                        .collect::<Vec<_>>()
-                );
-                let buffers = [cache.take(receive_bytes / 2), cache.take(receive_bytes / 2)];
-                let mut pointers: Vec<_> = buffers.iter().map(|b| b.as_ptr() as usize).collect();
-                pointers.sort_unstable();
-                assert_eq!(*addresses.get_or_insert(pointers.clone()), pointers);
-                for buffer in buffers {
-                    cache.recycle(buffer);
-                }
+                assert!(mapped.iter().all(|&bytes| bytes == total));
+                registered += mapped.len();
+                assert!(registered <= 2);
+                assert_eq!(UNMAPPINGS.get(), 0);
                 retained.push(output.finish().unwrap());
             }
         }
         drop(group);
+        assert_eq!(registered, if total == 0 { 0 } else { 2 });
+        assert_eq!(UNMAPPINGS.get(), registered);
         worker.join().unwrap();
         for result in retained {
             assert_eq!(result, vec![expected.clone()]);
@@ -904,7 +1039,7 @@ fn repeated_peer_reads_share_registration_and_fail_atomically() {
         release.send(()).unwrap();
         worker.join().unwrap();
         MAPPINGS.with(|slot| {
-            let bytes = credit.min(128 * 1024);
+            let bytes = credit;
             let expected: Vec<_> = [bytes / 2, bytes - bytes / 2]
                 .into_iter()
                 .filter(|&n| n > 0)

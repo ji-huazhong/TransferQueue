@@ -11,7 +11,8 @@ pub(crate) struct PeerGroup {
     // they must not escape to independently scheduled RPC threads.
     peers: Vec<Option<Connection>>,
     endpoints: Vec<String>,
-    channel: Channel,
+    channel: Arc<Channel>,
+    targets: Option<std::rc::Rc<rma::Targets>>,
     timeout: Duration,
     target: usize,
     budget: rma::Budget,
@@ -43,12 +44,17 @@ impl PeerGroup {
             endpoints: endpoints.to_vec(),
             // A native owner handle without an endpoint. All actual peer
             // channels share this worker; no spare network connection exists.
-            channel: context.open_channel()?,
+            channel: Arc::new(context.open_channel()?),
+            targets: None,
             timeout,
             target,
             budget,
             trace_id: trace::id(),
         })
+    }
+
+    pub fn prepare_receive(&mut self) -> Result<()> {
+        rma::Targets::get_or_create(&mut self.targets, &self.channel, self.budget)?.map_all()
     }
 
     fn prepare_peer(&mut self, index: usize) -> Result<()> {
@@ -119,6 +125,14 @@ impl PeerGroup {
             .filter(|(index, _)| indexes.binary_search(index).is_ok())
             .map(|(_, slot)| slot.as_mut().unwrap())
             .collect();
-        rma::call_group(&mut peers, requests, buffers, self.trace_id, copies)
+        let targets = rma::Targets::get_or_create(&mut self.targets, &self.channel, self.budget)?;
+        rma::call_group(
+            &mut peers,
+            requests,
+            buffers,
+            targets,
+            self.trace_id,
+            copies,
+        )
     }
 }

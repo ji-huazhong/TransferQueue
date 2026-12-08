@@ -74,6 +74,14 @@ impl OwnerContext {
 }
 
 impl RpcOwner {
+    pub fn prepare_receive(&mut self) -> Result<()> {
+        #[cfg(feature = "ucx")]
+        if let Self::Group(group) = self {
+            group.prepare_receive()?;
+        }
+        Ok(())
+    }
+
     pub fn connect(
         backend: &str,
         endpoints: &[String],

@@ -555,7 +555,7 @@ class Client:
 
     @property
     def startup_metrics(self):
-        """Constructor time and prepared owners; excludes payload allocation and first touch."""
+        """Constructor time and prepared owners, including UCX receive windows in ready mode."""
         return dict(self._startup_metrics)
 
     def _run_chunks(self, ranges, schema, call, consume, *, submitted=False):

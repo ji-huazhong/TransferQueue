@@ -144,6 +144,7 @@ pub struct Connection {
     send_target: usize,
     receive_target: usize,
     rma_budget: Option<rma::Budget>,
+    rma_targets: Option<std::rc::Rc<rma::Targets>>,
     read_snapshots: Option<crate::read_snapshot::Session>,
 }
 // A connection has exclusive Rust ownership. C serializes worker API calls;
@@ -335,6 +336,7 @@ impl Connection {
             send_target: 0,
             receive_target,
             rma_budget: None,
+            rma_targets: None,
             read_snapshots: None,
         };
         let mut address = std::ptr::null_mut();

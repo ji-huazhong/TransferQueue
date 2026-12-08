@@ -376,7 +376,7 @@ impl Target {
             return Ok(());
         }
         #[cfg(test)]
-        group_tests::mapped_target(owner.len());
+        group_tests::mapped_target(owner.len())?;
         let mut handle = std::ptr::null_mut();
         let span = trace::Span::new("ucx.rma.output_map", owner.len() as u64);
         check(unsafe {
@@ -421,40 +421,41 @@ impl Drop for Target {
     }
 }
 
-struct Targets {
+pub(super) struct Targets {
     windows: Vec<Target>,
 }
 
 impl Targets {
-    fn new(
+    pub(super) fn get_or_create(
+        cached: &mut Option<Rc<Self>>,
         channel: &Arc<Channel>,
-        bytes: usize,
-        buffers: Option<&Arc<BufferPool>>,
-    ) -> Result<Self> {
-        let mut windows = vec![];
-        // Only these bounded scratch allocations are registered. They return
-        // to the cache after all DMA and copies drain; user outputs never alias them.
-        for length in [bytes / 2, bytes - bytes / 2]
+        budget: Budget,
+    ) -> Result<Rc<Self>> {
+        if cached.is_none() {
+            let windows = Self::lengths(budget.bytes)
+                .map(|length| {
+                    Ok(Target::retain(
+                        channel,
+                        OutputAllocation::scratch(length, None)?,
+                    ))
+                })
+                .collect::<Result<_>>()?;
+            // The existing owner Read budget bounds transport storage across
+            // all peers. Keep the payload cache available for PUT and outputs.
+            *cached = Some(Rc::new(Self { windows }));
+        }
+        Ok(Rc::clone(cached.as_ref().unwrap()))
+    }
+
+    fn lengths(bytes: usize) -> impl Iterator<Item = usize> {
+        [bytes / 2, bytes - bytes / 2]
             .into_iter()
             .filter(|&n| n > 0)
-        {
-            windows.push(Target::retain(
-                channel,
-                OutputAllocation::scratch(length, buffers)?,
-            ));
-        }
-        Ok(Self { windows })
     }
 
-    fn map(&mut self) -> Result<()> {
-        // Prepare one slot alongside remote source preparation; register the
-        // second only after the first Reads have been posted.
-        self.windows.first().map_or(Ok(()), Target::map)
-    }
-
-    fn unmap(&mut self) -> Result<()> {
-        for target in &mut self.windows {
-            target.unmap()?;
+    pub(super) fn map_all(&self) -> Result<()> {
+        for target in &self.windows {
+            target.map()?;
         }
         Ok(())
     }
@@ -528,6 +529,7 @@ struct PendingCopy {
 // copy finishes, even when a later wave has already started reading.
 struct CopyCompletions {
     available: Vec<usize>,
+    lengths: Vec<usize>,
     pending: Vec<PendingCopy>,
     notify: std::sync::mpsc::Sender<(usize, Result<()>)>,
     ready: std::sync::mpsc::Receiver<(usize, Result<()>)>,
@@ -657,7 +659,7 @@ impl PeerRead {
         &mut self,
         engine: &mut ReadEngine,
         operations: usize,
-        available: &mut Vec<usize>,
+        copying: &mut CopyCompletions,
     ) -> Result<()> {
         // At most one bounded plan window per owner turn for this peer.
         if self.tickets.len() < PEER_WINDOWS
@@ -668,11 +670,11 @@ impl PeerRead {
                 self.metadata = None;
                 return Ok(());
             }
-            let Some(slot) = available.pop() else {
+            let Some(slot) = copying.available.pop() else {
                 return Ok(());
             };
             let target = &self.lease.targets.windows[slot];
-            let destinations = plan.window(operations, target.owner.as_ref().unwrap().len())?;
+            let destinations = plan.window(operations, copying.lengths[slot])?;
             let mut reads: Vec<Read> = Vec::with_capacity(destinations.len());
             if target.handle.get().is_none() {
                 engine.poll()?;
@@ -743,7 +745,7 @@ impl PeerRead {
                     destinations,
                 });
             } else {
-                available.push(slot);
+                copying.available.push(slot);
             }
             if plan.exhausted() {
                 self.plan = None;
@@ -763,6 +765,7 @@ pub(super) fn call_group(
     peers: &mut [&mut Connection],
     requests: Vec<crate::transport::OutputRequest>,
     buffers: Option<&Arc<BufferPool>>,
+    targets: Rc<Targets>,
     owner_id: u64,
     copies: &CopyExecutor,
 ) -> std::result::Result<(), ReadError> {
@@ -806,12 +809,12 @@ pub(super) fn call_group(
         .iter()
         .try_fold(0usize, |n, (_, covered, _)| n.checked_add(*covered))
         .ok_or("output byte overflow".to_string())?;
-    // Reuse slots within a short transfer instead of registering its whole
-    // payload. Keep a 64 KiB copy block per slot to avoid fragmenting tiny reads.
+    // Keep the same request-sized pipeline inside the persistent allocations.
+    // A shorter request never borrows more admission credit from another owner.
     let window_bytes = total
         .min(budget.bytes)
         .min(total.div_ceil(2).max(128 * 1024));
-    let mut targets = Targets::new(&peers[0].channel, window_bytes, buffers)?;
+    let lengths: Vec<_> = Targets::lengths(window_bytes).collect();
     let metadata = control_receive::MetadataBudget::new();
     let receiving = queued
         .iter_mut()
@@ -825,8 +828,9 @@ pub(super) fn call_group(
         })
         .collect::<Result<Vec<_>>>()?;
     // Remote preparation overlaps registration of the first usable target.
-    targets.map()?;
-    let targets = Rc::new(targets);
+    if !lengths.is_empty() {
+        targets.windows[0].map()?;
+    }
     // SAFETY: disjoint grants cover each selected column completely. Only
     // scoped copies write them; this guard drops before outputs can publish.
     let pages = unsafe { PageFill::new(&whole_columns) };
@@ -836,7 +840,8 @@ pub(super) fn call_group(
     let mut completed = vec![];
     let (notify, ready) = std::sync::mpsc::channel();
     let mut copying = CopyCompletions {
-        available: (0..targets.windows.len()).rev().collect(),
+        available: (0..lengths.len()).rev().collect(),
+        lengths,
         pending: vec![],
         notify,
         ready,
@@ -881,9 +886,6 @@ pub(super) fn call_group(
             reads: peer.ordinal,
         });
     }
-    let mut targets =
-        Rc::try_unwrap(targets).map_err(|_| "RMA registration still retained".to_string())?;
-    targets.unmap()?;
     drop(targets);
     for output in outputs {
         let _context = trace::enter(output.context);
@@ -895,8 +897,8 @@ pub(super) fn call_group(
             0,
             [output.reads as u64, output.reads as u64, 0, 0],
         );
-        // Every request is acknowledged and drained, and registrations are
-        // released. A later request error instead drops all grants as failed.
+        // Every request is acknowledged and drained. Only scratch storage is
+        // retained; a later request error instead drops all grants as failed.
         unsafe { output.write.complete() };
     }
     Ok(())
@@ -977,7 +979,7 @@ fn read_requests<'scope>(
             }
             for offset in 0..active.len() {
                 let index = (first_peer + offset) % active.len();
-                active[index].advance(&mut engine, budget.operations, &mut copying.available)?;
+                active[index].advance(&mut engine, budget.operations, copying)?;
             }
             first_peer = (first_peer + 1) % active.len().max(1);
             let mut ready = None;
@@ -1286,6 +1288,18 @@ impl Connection {
             read_bytes: None,
         };
         let owner_id = self.trace_id;
-        call_group(&mut [self], vec![request], buffers, owner_id, copies)
+        let targets = Targets::get_or_create(
+            &mut self.rma_targets,
+            &self.channel,
+            self.rma_budget.ok_or("missing RMA budget".to_string())?,
+        )?;
+        call_group(
+            &mut [self],
+            vec![request],
+            buffers,
+            targets,
+            owner_id,
+            copies,
+        )
     }
 }
