@@ -15,6 +15,7 @@ pub enum Frame {
     Shared {
         owner: Arc<Vec<u8>>,
         range: Range<usize>,
+        registration_end: Option<usize>,
     },
 }
 
@@ -28,7 +29,7 @@ impl AsRef<[u8]> for Frame {
     fn as_ref(&self) -> &[u8] {
         match self {
             Self::Owned(bytes) => bytes,
-            Self::Shared { owner, range } => &owner[range.clone()],
+            Self::Shared { owner, range, .. } => &owner[range.clone()],
         }
     }
 }
@@ -41,6 +42,32 @@ impl Deref for Frame {
 }
 
 impl Frame {
+    pub fn shared(owner: Arc<Vec<u8>>, range: Range<usize>) -> Self {
+        Self::Shared {
+            owner,
+            range,
+            registration_end: None,
+        }
+    }
+
+    /// Only the final view may map spare capacity already charged at admission.
+    /// Earlier shards keep disjoint ranges; no spare byte becomes sendable.
+    pub(crate) fn register_spare(&mut self, reserved_capacity: usize) -> crate::Result<()> {
+        let Self::Shared {
+            owner,
+            range,
+            registration_end,
+        } = self
+        else {
+            return Err("registration padding requires a shared snapshot".into());
+        };
+        if range.is_empty() || range.end != owner.len() || owner.capacity() > reserved_capacity {
+            return Err("registration padding exceeds admitted snapshot".into());
+        }
+        *registration_end = Some(owner.capacity());
+        Ok(())
+    }
+
     /// Split one initialized snapshot without another payload copy. Empty
     /// columns never keep an otherwise unused allocation alive.
     pub fn split_payload(bytes: Vec<u8>, lengths: &[usize]) -> crate::Result<Vec<Self>> {
@@ -61,10 +88,7 @@ impl Frame {
                 if length == 0 {
                     Self::Owned(vec![])
                 } else {
-                    Self::Shared {
-                        owner: Arc::clone(&owner),
-                        range,
-                    }
+                    Self::shared(Arc::clone(&owner), range)
                 }
             })
             .collect())
@@ -77,7 +101,7 @@ impl Frame {
                 let range = 0..bytes.len();
                 (Arc::new(bytes), range)
             }
-            Self::Shared { owner, range } => (owner, range),
+            Self::Shared { owner, range, .. } => (owner, range),
         }
     }
 
@@ -85,7 +109,7 @@ impl Frame {
     pub fn into_owned(self) -> Vec<u8> {
         match self {
             Self::Owned(bytes) => bytes,
-            Self::Shared { owner, range } => owner[range].to_vec(),
+            Self::Shared { owner, range, .. } => owner[range].to_vec(),
         }
     }
 
@@ -323,6 +347,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn snapshot_registration_padding_requires_final_range_and_capacity_credit() {
+        let mut bytes = Vec::with_capacity(64);
+        bytes.extend(0..24);
+        let mut frames = Frame::split_payload(bytes, &[8, 16, 0]).unwrap();
+        assert!(frames[0].register_spare(64).is_err());
+        assert!(frames[2].register_spare(64).is_err());
+        assert!(frames[1].register_spare(63).is_err());
+        frames[1].register_spare(64).unwrap();
+        let Frame::Shared {
+            owner,
+            range,
+            registration_end,
+        } = &frames[1]
+        else {
+            panic!("expected shared snapshot");
+        };
+        assert_eq!(*registration_end, Some(64));
+        assert_eq!(range, &(8..24));
+        assert_eq!(owner.len(), 24);
+        assert_eq!(frames[1].as_ref(), &(8..24).collect::<Vec<_>>());
+        assert!(
+            Frame::shared(Arc::clone(owner), 24..24)
+                .register_spare(64)
+                .is_err()
+        );
+        assert!(Frame::Owned(vec![1]).register_spare(64).is_err());
+    }
+
+    #[test]
     fn registered_windows_share_cache_credit_and_survive_pool_close() {
         let pool = Arc::new(BufferPool::new("test.pool", 128));
         pool.recycle(Vec::with_capacity(96));
@@ -356,7 +409,7 @@ mod tests {
             frame.recycle(&pool);
         }
         assert_eq!(pool.idle.lock().unwrap().entries, 0);
-        Frame::Shared { owner, range: 0..4 }.recycle(&pool);
+        Frame::shared(owner, 0..4).recycle(&pool);
         assert_eq!(pool.idle.lock().unwrap().entries, 1);
         let reused = pool.take(16);
         assert_eq!(reused.as_ptr(), pointer);

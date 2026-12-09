@@ -59,10 +59,10 @@ fn source_inputs(
         let mut offset = 0;
         for &column in groups.iter().flatten() {
             for _ in 0..count {
-                leases[column].ranges.push(Frame::Shared {
-                    owner: Arc::clone(&slab),
-                    range: offset..offset + row_bytes,
-                });
+                leases[column].ranges.push(Frame::shared(
+                    Arc::clone(&slab),
+                    offset..offset + row_bytes,
+                ));
                 offset += row_bytes;
             }
         }
@@ -180,7 +180,7 @@ fn prepare_owner(
         if let Input::Source { columns, .. } = &input {
             for column in columns {
                 for frame in &column.ranges {
-                    let Frame::Shared { owner, range } = frame else { unreachable!() };
+                    let Frame::Shared { owner, range, .. } = frame else { unreachable!() };
                     if owner[range.clone()].iter().any(|&byte| byte != 0x5a) {
                         return Err("source bytes changed during registration".into());
                     }
@@ -287,7 +287,7 @@ fn source_model_covers_exact_bytes_and_shares_slabs_between_owners() {
         for column in columns {
             assert_eq!(column.ranges.len(), 5);
             for frame in column.ranges {
-                let Frame::Shared { owner, range } = frame else {
+                let Frame::Shared { owner, range, .. } = frame else {
                     unreachable!()
                 };
                 assert!(owner[range.clone()].iter().all(|&b| b == 0x5a));

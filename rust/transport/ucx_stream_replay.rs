@@ -119,10 +119,7 @@ pub(super) fn execute(
                 let source = source.as_ref().unwrap();
                 let mut frames = vec![Frame::Owned(vec![header_byte; lengths[0]])];
                 for &length in lengths.iter().skip(1) {
-                    frames.push(Frame::Shared {
-                        owner: Arc::clone(source),
-                        range: offset..offset + length,
-                    });
+                    frames.push(Frame::shared(Arc::clone(source), offset..offset + length));
                     offset += length;
                 }
                 // Real per-packet mapping, batched tag send, drain and unmap.

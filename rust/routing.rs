@@ -530,8 +530,8 @@ impl Client {
             });
             spans.push(span);
         }
-        // A single slab bounds total allocated capacity independently of the
-        // shard count. Each packet still maps and sends only its own byte ranges.
+        // A single slab bounds allocation and registration independently of
+        // shard count. Each packet sends only its initialized byte ranges.
         let mut data = if let Some(pool) = &self.send_buffers {
             let combined = CopyPlan::new(
                 plans
@@ -568,7 +568,7 @@ impl Client {
             span.finish(i32::from(copied.is_err()));
         }
         copied?;
-        let frames = if self.send_buffers.is_some() {
+        let mut frames = if self.send_buffers.is_some() {
             Frame::split_payload(
                 data.remove(0),
                 &lengths.iter().flatten().copied().collect::<Vec<_>>(),
@@ -576,6 +576,11 @@ impl Client {
         } else {
             data.into_iter().map(Frame::Owned).collect()
         };
+        if let Some(capacity) = reserved_capacity
+            && let Some(last) = frames.iter_mut().rev().find(|frame| !frame.is_empty())
+        {
+            last.register_spare(capacity)?;
+        }
         let mut frames = frames.into_iter();
         for (shard, lengths) in shards.iter_mut().zip(lengths) {
             shard.packet.extend(frames.by_ref().take(lengths.len()));
@@ -1591,10 +1596,7 @@ mod tests {
                                 sizes: lengths.into(),
                             },
                             ranges: (0..payload_bytes)
-                                .map(|n| Frame::Shared {
-                                    owner: Arc::clone(&owner),
-                                    range: n..n + 1,
-                                })
+                                .map(|n| Frame::shared(Arc::clone(&owner), n..n + 1))
                                 .collect(),
                             payload_bytes,
                         };
@@ -2166,9 +2168,15 @@ mod tests {
                 assert_eq!(fields["x"].as_ref(), a);
                 assert_eq!(fields["ragged"].as_ref(), b);
                 assert!(matches!(fields["empty"], Frame::Owned(bytes) if bytes.is_empty()));
-                let Frame::Shared { owner, range } = fields["x"] else {
+                let Frame::Shared {
+                    owner,
+                    range,
+                    registration_end,
+                } = fields["x"]
+                else {
                     panic!("snapshot must be shared ranges")
                 };
+                assert!(registration_end.is_none());
                 let dense_start = offset + if units == 1 { 0 } else { b.len() };
                 assert_eq!(range, &(dense_start..dense_start + a.len()));
                 assert_eq!(owner.len(), 184);
@@ -2179,6 +2187,7 @@ mod tests {
                     let Frame::Shared {
                         owner: second,
                         range,
+                        ..
                     } = fields["ragged"]
                     else {
                         panic!("ragged column lost its range")
@@ -2208,7 +2217,7 @@ mod tests {
         for backend in ["zmq", "ucx"] {
             for callback in [false, true] {
                 request.callback = callback.then(|| Value::Binary(vec![7]));
-                for units in [1, 3, 8] {
+                for units in [1, 3, 8, 16] {
                     let client = client_backend(units, backend);
                     let mut source: Vec<Vec<u8>> = (1..=3).map(|n| vec![n; 64]).collect();
                     let prepared = client
@@ -2225,6 +2234,8 @@ mod tests {
                     };
                     assert_eq!(original.fields, request.fields);
                     let mut shared_owner = None;
+                    let mut registered_end = 0;
+                    let mut padded_frames = 0;
                     for shard in shards {
                         let part: Request =
                             rmp_serde::from_slice(shard.packet[0].as_ref()).unwrap();
@@ -2253,10 +2264,20 @@ mod tests {
                                 bytes.as_ref(),
                                 vec![original as u8 + 1; shard.positions.len() * 4]
                             );
+                            if let Frame::Shared {
+                                range,
+                                registration_end,
+                                ..
+                            } = bytes
+                            {
+                                assert_eq!(range.start, registered_end);
+                                registered_end = registration_end.unwrap_or(range.end);
+                                padded_frames += usize::from(registration_end.is_some());
+                            }
                         }
                         if canonical {
                             let frame = |index: usize| match &shard.packet[index] {
-                                Frame::Shared { owner, range } => (owner, range),
+                                Frame::Shared { owner, range, .. } => (owner, range),
                                 _ => panic!("expected shared payload"),
                             };
                             let (owner, a) = frame(1);
@@ -2273,6 +2294,8 @@ mod tests {
                             }
                         }
                     }
+                    assert_eq!(registered_end, if backend == "ucx" { 256 } else { 0 });
+                    assert_eq!(padded_frames, usize::from(backend == "ucx"));
                 }
             }
         }

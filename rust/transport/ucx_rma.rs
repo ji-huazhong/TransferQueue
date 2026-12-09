@@ -153,7 +153,7 @@ fn export(
     let mut owners = BTreeMap::<usize, (Arc<Vec<u8>>, Vec<Range<usize>>)>::new();
     for column in columns {
         for frame in &column.ranges {
-            let Frame::Shared { owner, range } = frame else {
+            let Frame::Shared { owner, range, .. } = frame else {
                 return Err("RMA source must retain its original slab".into());
             };
             let entry = owners
@@ -183,7 +183,7 @@ fn export(
     for column in columns {
         let mut parts = vec![];
         for frame in &column.ranges {
-            let Frame::Shared { owner, range } = frame else {
+            let Frame::Shared { owner, range, .. } = frame else {
                 unreachable!()
             };
             let (span, index) = spans[&(Arc::as_ptr(owner) as usize)]

@@ -511,18 +511,25 @@ impl Connection {
                 ],
             );
         }
-        // Map adjacent/overlapping views once. Never pin unrelated columns in
-        // gaps: the total mapped range is bounded by this packet's payload.
+        // Map adjacent views once. Only an admitted snapshot's final view may
+        // include spare capacity; shards never duplicate that padding or gaps.
         let mut spans = std::collections::BTreeMap::new();
         for frame in packet.iter().skip(1) {
-            if let Frame::Shared { owner, range } = frame {
+            if let Frame::Shared {
+                owner,
+                range,
+                registration_end,
+            } = frame
+            {
                 if range.is_empty() {
                     continue;
                 }
                 let entry = spans
                     .entry(Arc::as_ptr(owner) as usize)
                     .or_insert_with(|| (Arc::clone(owner), vec![]));
-                entry.1.push(range.clone());
+                entry
+                    .1
+                    .push(range.start..registration_end.unwrap_or(range.end));
             }
         }
         let mut mapped_bytes = 0usize;
@@ -683,10 +690,7 @@ impl Connection {
             if length == 0 {
                 Frame::Owned(vec![])
             } else {
-                Frame::Shared {
-                    owner: Arc::clone(&owner),
-                    range,
-                }
+                Frame::shared(Arc::clone(&owner), range)
             }
         }));
         Ok(packet)
@@ -1013,6 +1017,56 @@ mod tests {
     }
 
     #[test]
+    fn padded_snapshots_recycle_after_send_and_preserve_varying_payload_lengths() {
+        let lengths = [256 * 1024, 384 * 1024, 128 * 1024];
+        let capacity = 512 * 1024;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("ucx://{}", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            let mut connection =
+                Connection::handshake(socket, Duration::from_secs(5), true).unwrap();
+            for (round, length) in lengths.into_iter().enumerate() {
+                let packet = connection
+                    .receive_shared(Duration::from_secs(5))
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(packet[0].as_ref(), b"header");
+                assert_eq!(packet[1].len() + packet[3].len(), length);
+                assert!(packet[2].is_empty());
+                assert!(
+                    packet[1..]
+                        .iter()
+                        .all(|frame| frame.iter().all(|&b| b == round as u8))
+                );
+                connection.send_frames(&packet).unwrap();
+            }
+        });
+        let mut connection = Connection::connect(&endpoint, Duration::from_secs(5)).unwrap();
+        let pool = BufferPool::new("test.pool", capacity);
+        let mut pointer = None;
+        for (round, length) in lengths.into_iter().enumerate() {
+            let mut bytes = pool.take_reserved(capacity);
+            if let Some(previous) = pointer.replace(bytes.as_ptr()) {
+                assert_eq!(previous, bytes.as_ptr());
+            }
+            bytes.resize(length, 0);
+            bytes.fill(round as u8);
+            let mut outbound = vec![Frame::Owned(b"header".to_vec())];
+            outbound.extend(Frame::split_payload(bytes, &[length / 2, 0, length / 2]).unwrap());
+            outbound[3].register_spare(capacity).unwrap();
+            let reply = connection.call(outbound, Some(&pool)).unwrap();
+            assert_eq!(reply[1].len() + reply[3].len(), length);
+            assert!(
+                reply[1..]
+                    .iter()
+                    .all(|frame| frame.iter().all(|&b| b == round as u8))
+            );
+        }
+        server.join().unwrap();
+    }
+
+    #[test]
     fn received_columns_share_one_payload_slab_and_keep_empty_frames_independent() {
         shared_packet(0);
     }
@@ -1047,10 +1101,12 @@ mod tests {
                 Frame::Shared {
                     owner: first,
                     range: a,
+                    ..
                 },
                 Frame::Shared {
                     owner: second,
                     range: b,
+                    ..
                 },
             ) = (&packet[1], &packet[3])
             else {
@@ -1182,10 +1238,7 @@ mod tests {
         let owner = Arc::new(vec![17; 16 * 1024 * 1024]);
         let weak = Arc::downgrade(&owner);
         let frames: Vec<_> = (0..4)
-            .map(|_| crate::buffers::Frame::Shared {
-                owner: Arc::clone(&owner),
-                range: 0..owner.len(),
-            })
+            .map(|_| crate::buffers::Frame::shared(Arc::clone(&owner), 0..owner.len()))
             .collect();
         drop(owner); // Simulate storage clear while transport holds its views.
         let result = connection.send_frames(&frames);

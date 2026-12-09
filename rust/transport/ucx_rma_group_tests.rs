@@ -550,10 +550,7 @@ fn source_exports_merge_adjacent_fields_without_exposing_unselected_bytes() {
                     shapes: vec![vec![2]].into(),
                     sizes: vec![2].into(),
                 },
-                ranges: vec![Frame::Shared {
-                    owner: Arc::clone(&owner),
-                    range,
-                }],
+                ranges: vec![Frame::shared(Arc::clone(&owner), range)],
                 payload_bytes: 2,
             })
             .collect();
@@ -593,10 +590,7 @@ fn failed_source_window_ack_closes_endpoint_before_releasing_cache_credit() {
         connection.payload_cache = Some(Arc::clone(&cache));
         let source = ColumnReadLease {
             field: field(1),
-            ranges: vec![Frame::Shared {
-                owner: Arc::new(vec![7; BYTES]),
-                range: 0..BYTES,
-            }],
+            ranges: vec![Frame::shared(Arc::new(vec![7; BYTES]), 0..BYTES)],
             payload_bytes: BYTES,
         };
         let result = connection.send_export(

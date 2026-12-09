@@ -291,10 +291,7 @@ fn partial_group_keeps_old_values_and_tags_then_publishes_without_copying() {
     group
         .accept(
             0,
-            Frame::Shared {
-                owner: bytes,
-                range: 0..4,
-            },
+            Frame::shared(bytes, 0..4),
         )
         .unwrap();
     let during = read(&service, &original).into_frames(None).unwrap();
@@ -351,14 +348,11 @@ fn shared_capacity_is_charged_once_and_cancellation_releases_frames_before_credi
     group
         .accept(
             0,
-            Frame::Shared {
-                owner: owner.clone(),
-                range: 0..4,
-            },
+            Frame::shared(owner.clone(), 0..4),
         )
         .unwrap();
     group
-        .accept(1, Frame::Shared { owner, range: 4..8 })
+        .accept(1, Frame::shared(owner, 4..8))
         .unwrap();
     assert_eq!(group.retained, 8);
     drop(group);

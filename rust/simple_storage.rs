@@ -112,7 +112,7 @@ impl IndexedColumn {
                     index += 1;
                     continue;
                 }
-                let Frame::Shared { owner, range } = &column.lease.ranges[index] else {
+                let Frame::Shared { owner, range, .. } = &column.lease.ranges[index] else {
                     unreachable!("source frames were validated");
                 };
                 let base = if index == 0 {
@@ -125,16 +125,14 @@ impl IndexedColumn {
                 if let Some(Frame::Shared {
                     owner: previous,
                     range,
+                    ..
                 }) = ranges.last_mut()
                     && Arc::ptr_eq(previous, owner)
                     && range.end == piece.start
                 {
                     range.end = piece.end;
                 } else {
-                    ranges.push(Frame::Shared {
-                        owner: Arc::clone(owner),
-                        range: piece,
-                    });
+                    ranges.push(Frame::shared(Arc::clone(owner), piece));
                 }
                 start = end;
                 index += 1;
@@ -173,17 +171,17 @@ impl ColumnReadLease {
         let mut cursor = 0;
         let mut ranges = vec![];
         for frame in &self.ranges {
-            let Frame::Shared { owner, range } = frame else {
+            let Frame::Shared { owner, range, .. } = frame else {
                 return Err("snapshot must retain its original slab".into());
             };
             let next = cursor + range.len();
             let from = start.max(cursor);
             let to = end.min(next);
             if from < to {
-                ranges.push(Frame::Shared {
-                    owner: Arc::clone(owner),
-                    range: range.start + from - cursor..range.start + to - cursor,
-                });
+                ranges.push(Frame::shared(
+                    Arc::clone(owner),
+                    range.start + from - cursor..range.start + to - cursor,
+                ));
             }
             cursor = next;
             if cursor >= end {
@@ -347,16 +345,13 @@ impl SimpleStorage {
             if cell.range.is_empty() {
                 continue;
             }
-            if let Some(Frame::Shared { owner, range }) = ranges.last_mut()
+            if let Some(Frame::Shared { owner, range, .. }) = ranges.last_mut()
                 && Arc::ptr_eq(owner, &cell.slab)
                 && range.end == cell.range.start
             {
                 range.end = cell.range.end;
             } else {
-                ranges.push(Frame::Shared {
-                    owner: Arc::clone(&cell.slab),
-                    range: cell.range.clone(),
-                });
+                ranges.push(Frame::shared(Arc::clone(&cell.slab), cell.range.clone()));
             }
         }
         Ok(ColumnReadLease {
@@ -488,10 +483,7 @@ mod tests {
                 field: field(sizes),
                 ranges: parts
                     .iter()
-                    .map(|part| Frame::Shared {
-                        owner: Arc::new(part.to_vec()),
-                        range: 0..part.len(),
-                    })
+                    .map(|part| Frame::shared(Arc::new(part.to_vec()), 0..part.len()))
                     .collect(),
                 payload_bytes: sizes.iter().sum(),
             })
@@ -593,10 +585,7 @@ mod tests {
         storage.put(
             &[1, 2, 3],
             &[field(&[2, 2, 2])],
-            vec![Frame::Shared {
-                owner: Arc::clone(&slab),
-                range: 2..8,
-            }],
+            vec![Frame::shared(Arc::clone(&slab), 2..8)],
         );
         storage.put(&[4, 5], &[field(&[1, 0])], vec![vec![7]]);
         let lease = storage
@@ -609,7 +598,7 @@ mod tests {
             [2, 2, 2, 2, 0, 1]
         );
         for (view, expected) in lease.ranges.iter().zip([6..8, 2..6, 4..6]) {
-            let Frame::Shared { owner, range } = view else {
+            let Frame::Shared { owner, range, .. } = view else {
                 panic!("read lease copied source bytes");
             };
             assert!(Arc::ptr_eq(owner, &slab));
@@ -695,10 +684,7 @@ mod tests {
         storage.put(
             &[1, 2],
             &[field(&[2, 2])],
-            vec![Frame::Shared {
-                owner: Arc::clone(&slab),
-                range: 0..4,
-            }],
+            vec![Frame::shared(Arc::clone(&slab), 0..4)],
         );
         let owners = Arc::strong_count(&slab);
         assert!(
@@ -737,14 +723,8 @@ mod tests {
             &[0, 1],
             &[field(&[2, 2]), second],
             vec![
-                Frame::Shared {
-                    owner: Arc::clone(&slab),
-                    range: 2..6,
-                },
-                Frame::Shared {
-                    owner: Arc::clone(&slab),
-                    range: 6..10,
-                },
+                Frame::shared(Arc::clone(&slab), 2..6),
+                Frame::shared(Arc::clone(&slab), 6..10),
             ],
         );
         assert_eq!(storage.usage().slabs, 1);

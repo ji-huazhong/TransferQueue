@@ -760,6 +760,7 @@ mod tests {
         let Frame::Shared {
             owner: first,
             range,
+            ..
         } = &columns[0].ranges[0]
         else {
             panic!("source copied")
@@ -768,6 +769,7 @@ mod tests {
         let Frame::Shared {
             owner: second,
             range,
+            ..
         } = &columns[1].ranges[0]
         else {
             panic!("source copied")

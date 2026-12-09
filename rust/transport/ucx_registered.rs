@@ -73,14 +73,14 @@ impl<'owner> RegisteredRegion<'owner> {
         owner: Arc<Vec<u8>>,
         range: std::ops::Range<usize>,
     ) -> Result<Self> {
-        if range.is_empty() || range.end > owner.len() {
+        if range.is_empty() || range.end > owner.capacity() {
             return Err("invalid registered allocation range".into());
         }
         let mut handle = std::ptr::null_mut();
         let mapping = trace::Span::new("ucx.region_map", range.len() as u64);
         let started = Instant::now();
-        // Mapping does not modify bytes. The Arc keeps this allocation stable;
-        // mutable access is permitted only while it has exactly one owner.
+        // Mapping does not read bytes, including admitted spare capacity. The
+        // Arc pins the allocation; send_buffer separately checks initialization.
         let status = unsafe {
             tq_ucx_region_map(
                 channel.as_ptr(),
@@ -104,7 +104,11 @@ impl<'owner> RegisteredRegion<'owner> {
 
     pub(super) fn send_buffer(&self, range: std::ops::Range<usize>) -> Result<Buffer> {
         let handle = self.handle.ok_or("registered region is closed")?;
-        if range.start < self.range.start || range.end < range.start || range.end > self.range.end {
+        if range.start < self.range.start
+            || range.end < range.start
+            || range.end > self.range.end
+            || range.end > self.owner.len()
+        {
             return Err("buffer lies outside registered range".into());
         }
         Ok(Buffer {
@@ -172,10 +176,12 @@ impl<'owner> RegisteredRegion<'owner> {
         if ranges.is_empty()
             || ranges.iter().any(Vec::is_empty)
             || ranges.iter().map(Vec::len).sum::<usize>() > protocol::MAX_FRAMES
-            || ranges
-                .iter()
-                .flatten()
-                .any(|r| r.start > r.end || r.start < self.range.start || r.end > self.range.end)
+            || ranges.iter().flatten().any(|r| {
+                r.start > r.end
+                    || r.start < self.range.start
+                    || r.end > self.range.end
+                    || r.end > self.owner.len()
+            })
         {
             return Err("invalid scatter receive ranges".into());
         }
@@ -658,6 +664,29 @@ pub(super) fn validate(
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn spare_capacity_can_be_mapped_but_never_sent_or_received_as_payload() {
+        let channel = Channel::open().unwrap();
+        let mut bytes = Vec::with_capacity(4096);
+        bytes.extend_from_slice(&[7; 1024]);
+        let mut region = RegisteredRegion::new(&channel, Arc::new(bytes), 0..4096).unwrap();
+        assert!(region.send_buffer(0..1024).is_ok());
+        assert!(region.send_buffer(1024..4096).is_err());
+        assert!(region.receive_buffers(&[4096]).is_err());
+        assert!(
+            region
+                .receive_plan(
+                    &[vec![0..2048, 2048..4096]],
+                    Duration::from_millis(100),
+                    false
+                )
+                .is_err()
+        );
+        region.unmap().unwrap();
+        assert!(region.send_buffer(0..1024).is_err());
+        assert_eq!(region.bytes_mut().unwrap(), &[7; 1024]);
+    }
 
     #[test]
     fn region_rejects_mutable_receive_while_storage_has_an_alias() {

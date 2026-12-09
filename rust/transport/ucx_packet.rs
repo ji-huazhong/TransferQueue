@@ -177,8 +177,19 @@ pub(super) fn plan(packet: &[Frame], limit: usize) -> Result<(Layout, Vec<Run>)>
         return Err("UCX message target exceeds packet limit".into());
     }
     for frame in packet {
-        if let Frame::Shared { owner, range } = frame
-            && (range.start > range.end || range.end > owner.len())
+        if let Frame::Shared {
+            owner,
+            range,
+            registration_end,
+        } = frame
+            && (range.start > range.end
+                || range.end > owner.len()
+                || registration_end.is_some_and(|end| {
+                    range.is_empty()
+                        || range.end != owner.len()
+                        || end < range.end
+                        || end > owner.capacity()
+                }))
         {
             return Err("invalid shared frame range".into());
         }
@@ -311,6 +322,33 @@ mod tests {
     }
 
     #[test]
+    fn registration_padding_never_changes_wire_lengths_or_exposes_spare_bytes() {
+        let mut bytes = Vec::with_capacity(64);
+        bytes.extend(0..24);
+        let mut packet = vec![Frame::Owned(vec![42])];
+        packet.extend(Frame::split_payload(bytes, &[8, 0, 16, 0]).unwrap());
+        let (original, _) = plan(&packet, 7).unwrap();
+        packet[3].register_spare(64).unwrap();
+        let (padded, runs) = plan(&packet, 7).unwrap();
+        assert_eq!(padded, original);
+        let received: Vec<_> = runs
+            .iter()
+            .skip(1)
+            .flat_map(|run| run.bytes(&packet))
+            .copied()
+            .collect();
+        assert_eq!(received, (0..24).collect::<Vec<_>>());
+        let Frame::Shared {
+            registration_end, ..
+        } = &mut packet[3]
+        else {
+            unreachable!();
+        };
+        *registration_end = Some(65);
+        assert!(plan(&packet, 7).is_err());
+    }
+
+    #[test]
     fn does_not_merge_gaps_overlaps_reordering_or_distinct_allocations() {
         let a = Arc::new((0..32).collect::<Vec<_>>());
         let b = Arc::new((0..32).collect::<Vec<_>>());
@@ -322,10 +360,7 @@ mod tests {
             (&a, 2..6),
             (&b, 6..10),
         ] {
-            packet.push(Frame::Shared {
-                owner: Arc::clone(owner),
-                range,
-            });
+            packet.push(Frame::shared(Arc::clone(owner), range));
         }
         let (layout, runs) = plan(&packet, 16).unwrap();
         assert_eq!(layout.logical, layout.wire);
@@ -365,16 +400,7 @@ mod tests {
         let mut bytes = good.encoded_lengths();
         bytes[8..16].copy_from_slice(&u64::MAX.to_le_bytes());
         assert!(Layout::decode(good.counts(), &bytes).is_err());
-        assert!(
-            plan(
-                &[Frame::Shared {
-                    owner: Arc::new(vec![1]),
-                    range: 0..2
-                }],
-                8
-            )
-            .is_err()
-        );
+        assert!(plan(&[Frame::shared(Arc::new(vec![1]), 0..2)], 8).is_err());
         assert!(plan(&packet(), protocol::MAX_BYTES + 1).is_err());
         let (fallback, _) = plan(
             &[

@@ -6,6 +6,11 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
+[稳定 PUT 发送缓冲的注册范围](2026-12-09-stable-source-registration.md)
+将已按容量计费的快照映射到稳定边界，分片合计范围不超过原分配容量，
+发送仍限于有效字节。完整 Rust **191 passed、4 ignored**，重建扩展后的
+Python 全量 **1,074 passed、35 skipped**；Linux/UCX 性能验证待完成，
+尚无本次修改的 E2E 收益结论。
 [复用相邻容量的 PUT 快照](2026-12-09-neighbor-capacity-reuse.md)继续减少
 较短请求的地址更换，仍按实际容量计入原预算。完整 Rust **189 passed、
 4 ignored**，包含首次失败及重跑的说明；Python 全量 **1,074 passed、
