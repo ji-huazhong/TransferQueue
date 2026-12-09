@@ -27,11 +27,13 @@ ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果�
 默认 Rust **193 passed、4 ignored**，重建扩展后的完整 Python
 **1,081 passed、35 skipped**；两端 UCX 和同节点吞吐验证待完成。
 尚无新增性能收益，需同时检查后续 Tensor 的排队和六组完整 API。
-[在途分块为等待请求让出准入机会](2026-12-09-waiting-payload-admission.md)
-已加入候选：有调用阻塞等待额度时，已有在途工作的调用先排空当前分块。
-本地 Rust **192 passed、4 ignored**，重建扩展后的完整 Python
-**1,081 passed、35 skipped**；同节点吞吐对照待完成，不扩大缓存或在途
-上限，尚不能报告性能收益。
+[六组全流程核对](2026-12-09-global-flow-and-admission.md)已完成，
+[准入让位候选](2026-12-09-waiting-payload-admission.md)撤回：普通 Large
+PUT **149.82 → 166.77 Gb/s**，但 Complex Large PUT **106.85 → 97.44 Gb/s**，
+后者复制、注册区间同时增加。Complex Large GET 最后 payload 复制到
+API 返回仍为 **1.51 秒**，返回后结果释放另占 **0.51 秒**；不把局部
+计数下降或单项改善视为整体收益。完整六组前后结果、顺序边界、波动和
+生命周期证据均保留；待提交旧包作废，对象列候选需重新冻结后验证。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
 [Tensor 行视图按存储所有者复用](2026-12-09-storage-owner-preparation.md)
 已完成同节点首轮对照及双端核验。Complex Medium 准备累计 CPU **75.4 →
