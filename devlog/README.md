@@ -14,7 +14,14 @@ Python 全量 **1,074 passed、35 skipped**；Linux/UCX 性能验证待完成，
 [复用相邻容量的 PUT 快照](2026-12-09-neighbor-capacity-reuse.md)继续减少
 较短请求的地址更换，仍按实际容量计入原预算。完整 Rust **189 passed、
 4 ignored**，包含首次失败及重跑的说明；Python 全量 **1,074 passed、
-35 skipped**，双节点对照已提交，尚无 E2E 收益结论。
+35 skipped**。同节点双版本对照和双端核验完成：Complex Medium 的
+PUT / GET / E2E 为 **40.81 / 69.58 / 51.45 Gb/s**，普通 Medium 为
+**117.54 / 160.74 / 135.78 Gb/s**，complex 双向比例为 **34.7% / 43.3%**。
+Complex PUT 比本轮基线提高 15.7%，新分配 32 → 20、源硬件注册 424 → 280，
+但仍有 120 次注册发生在缓存命中的请求内。普通 Small GET **18.54 Gb/s**，
+Large PUT / GET **158.85 / 194.78 Gb/s**，Small GET 和 Large PUT 未达标。
+Large 的容量计费相同，变慢主要出现在复制；NUMA 采样变化仍需进一步解释。
+每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，首轮 profiling，非最终验收。
 
 [按实际容量计费的 PUT 快照复用](2026-12-09-put-capacity-classes.md)候选
 `2477b40` 已通过完整 Rust **187 passed、4 ignored**。Python 全量
