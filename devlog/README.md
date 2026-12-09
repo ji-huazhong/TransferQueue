@@ -7,12 +7,18 @@
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 按最新要求恢复 0.9 倍门槛；历史记录保留当时的目标与测量。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
-[PUT 只借用当前分块的变长行](2026-12-09-selected-put-rows.md)候选已实现：
-完整初始验证后保留数组所有者，避免逐分块重复解析整列；只在实际快照复制
-期间借用已获额度的行，网络等待前释放借用。完整 Rust **191 passed、
-4 ignored**，候选扩展专项 Python **13 passed、4 skipped**；重建并核对加载
-哈希后，完整 Python **1,079 passed、35 skipped**。同节点 E2E 已提交，
-性能仍待验证，不把预计节省的布局准备时间当作实测吞吐。
+[PUT 只借用当前分块的变长行](2026-12-09-selected-put-rows.md)已完成双端
+Linux/UCX 回归及同节点首轮核验，保留实现。Complex Medium 的源布局准备
+累计 CPU **114.3 → 15.1 ms**；PUT / GET / E2E 为 **58.39 / 67.17 / 62.48
+Gb/s**，PUT 比本轮基线提高 **6.0%**。普通 Small 为 **16.36 / 19.34 / 17.73
+Gb/s**，Medium 为 **103.00 / 163.17 / 126.28 Gb/s**，Large 为 **169.18 /
+196.84 / 181.96 Gb/s**。每节点 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，
+16 SU、双节点全远端、ready，开启 profiling，GET 包含完整结果释放。
+Large PUT、Small GET 及 Complex 的 **0.9 倍**均未达标；Complex 双向比例为
+**56.7% / 41.2%**。普通 PUT 的回退和阶段证据全部保留，顺序对照不能隔离
+所有运行波动。完整本地 Rust **191 passed、4 ignored**，候选扩展专项 Python
+**13 passed、4 skipped**，全量 Python **1,079 passed、35 skipped**。
+六组四轮关闭 profiling 的最终验收仍待完成。
 [页面驻留查询对照](2026-12-09-advised-page-copy.md)已完成双端 Linux/UCX
 回归和同节点首轮四组核验，候选已撤回。两版均未出现 THP fault 回退，
 未验证预期收益；新增查询没有改善 PUT 或 Small、Complex 目标，恢复本轮
