@@ -1,0 +1,400 @@
+{
+  "complete": true,
+  "diagnostic": true,
+  "acceptance_run": false,
+  "same_tq_source": true,
+  "same_nodes": true,
+  "same_resources_and_page_settings": true,
+  "same_runtime_inputs": true,
+  "same_ucx_source_version": true,
+  "same_ucx_binary": false,
+  "date": "2026-12-09",
+  "conditions": {
+    "script": "scripts/performance_test/perftest.py",
+    "storage_units": 16,
+    "physical_nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "rounds": 1,
+    "profiling": true,
+    "get_includes_complete_output_destruction": true,
+    "architecture": "x86_64",
+    "base_page_bytes": 4096,
+    "thp": "madvise",
+    "thp_defrag": "never",
+    "ucx_source_version": "1.23.0",
+    "resources_per_node": {
+      "cpu": 64,
+      "gpu": 8,
+      "memory_mib": 512000
+    }
+  },
+  "hardware": {
+    "hardware": [
+      {
+        "role": "client",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      },
+      {
+        "role": "storage",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    ],
+    "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+  },
+  "variants": [
+    {
+      "label": "original_ucx",
+      "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+      "probe_version": 0,
+      "ucx_libraries_sha256": {
+        "libucm.so.0.0.0": "2acc19053e868c553c6ff4d9bd41646f88beaaf94faa9f79eff81bf48ea530e5",
+        "libucp.so.0.0.0": "29b3b0b78ddc890674727ed992f5873c5ee52acaa1557e231ff9c33af91a7ad3",
+        "libucs.so.0.0.0": "114b90bf138acdc9fc41ac35c722da2a4e4eeb26bcb887d805ed4e7645b71b06",
+        "libuct.so.0.0.0": "c62c89b58c43a49cc2b5b4303bc65ba7786793be259af8d704ab7a4ed171c09b"
+      },
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.14819052442908287,
+              "get_seconds": 0.13070451468229294,
+              "put_gbps": 16.302790703437637,
+              "get_gbps": 18.48382291822468,
+              "e2e_gbps": 17.32493422398389
+            }
+          ],
+          "average": {
+            "put_seconds": 0.14819052442908287,
+            "get_seconds": 0.13070451468229294,
+            "put_gbps": 16.302790703437637,
+            "get_gbps": 18.48382291822468,
+            "e2e_gbps": 17.32493422398389
+          }
+        }
+      ]
+    },
+    {
+      "label": "instrumented_ucx",
+      "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+      "probe_version": 1,
+      "ucx_libraries_sha256": {
+        "libucm.so.0.0.0": "2acc19053e868c553c6ff4d9bd41646f88beaaf94faa9f79eff81bf48ea530e5",
+        "libucp.so.0.0.0": "b378b0a03308bc9814548788eae22da1fc0e3568adb075bd4f3fe03bbacabd05",
+        "libucs.so.0.0.0": "114b90bf138acdc9fc41ac35c722da2a4e4eeb26bcb887d805ed4e7645b71b06",
+        "libuct.so.0.0.0": "c62c89b58c43a49cc2b5b4303bc65ba7786793be259af8d704ab7a4ed171c09b"
+      },
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.14946354739367962,
+              "get_seconds": 0.13314412720501423,
+              "put_gbps": 16.16393526132889,
+              "get_gbps": 18.14514207059233,
+              "e2e_gbps": 17.09733543103975
+            }
+          ],
+          "average": {
+            "put_seconds": 0.14946354739367962,
+            "get_seconds": 0.13314412720501423,
+            "put_gbps": 16.16393526132889,
+            "get_gbps": 18.14514207059233,
+            "e2e_gbps": 17.09733543103975
+          }
+        }
+      ]
+    }
+  ],
+  "trace_validation": [
+    {
+      "all_read_events_within_measured_actor_get": true,
+      "actor_get_seconds": 0.131287305,
+      "recording_failures": 0,
+      "pending_reads_at_export": 0,
+      "dropped_events": 0
+    }
+  ],
+  "reader_protocol": {
+    "complete": true,
+    "ucp_requests": 32,
+    "read_wqes": 256,
+    "uct_calls": 256,
+    "payload_bytes": 301989888,
+    "qp_count": 64,
+    "interface_count": 8,
+    "recorder_allocated_bytes": 16777408,
+    "interface_stats": [
+      {
+        "index": 0,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.059645,
+        "median_ms": 0.109676,
+        "max_ms": 97.803184,
+        "over_10ms": 1,
+        "max_covering_poll_gap_ms": 0.050281
+      },
+      {
+        "index": 1,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.05978,
+        "median_ms": 0.113492,
+        "max_ms": 17.663825,
+        "over_10ms": 1,
+        "max_covering_poll_gap_ms": 0.043601
+      },
+      {
+        "index": 2,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.060353,
+        "median_ms": 0.111627,
+        "max_ms": 48.368278,
+        "over_10ms": 4,
+        "max_covering_poll_gap_ms": 0.044135
+      },
+      {
+        "index": 3,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.060822,
+        "median_ms": 0.108134,
+        "max_ms": 85.924373,
+        "over_10ms": 1,
+        "max_covering_poll_gap_ms": 0.038853
+      },
+      {
+        "index": 4,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.063868,
+        "median_ms": 0.169866,
+        "max_ms": 93.971053,
+        "over_10ms": 7,
+        "max_covering_poll_gap_ms": 0.039938
+      },
+      {
+        "index": 5,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.062789,
+        "median_ms": 0.15062,
+        "max_ms": 100.246218,
+        "over_10ms": 8,
+        "max_covering_poll_gap_ms": 0.040557
+      },
+      {
+        "index": 6,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.064843,
+        "median_ms": 0.170034,
+        "max_ms": 23.698031,
+        "over_10ms": 5,
+        "max_covering_poll_gap_ms": 0.041592
+      },
+      {
+        "index": 7,
+        "reads": 32,
+        "bytes": 37748736,
+        "qps": 8,
+        "min_ms": 0.062391,
+        "median_ms": 0.146765,
+        "max_ms": 89.145283,
+        "over_10ms": 3,
+        "max_covering_poll_gap_ms": 0.042461
+      }
+    ],
+    "longest_request_fragments": [
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 0,
+        "interface_index": 0,
+        "qp_index": 48,
+        "uct_call_to_post_us": 1.132,
+        "post_to_cqe_ms": 0.200564,
+        "cqe_to_callback_us": 0.467,
+        "callback_thread_changed": true,
+        "covering_poll_window_ms": 98.62716,
+        "covering_poll_window_max_gap_ms": 0.050281,
+        "covering_poll_window_polls": 97013
+      },
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 1,
+        "interface_index": 1,
+        "qp_index": 49,
+        "uct_call_to_post_us": 1.65,
+        "post_to_cqe_ms": 0.20958,
+        "cqe_to_callback_us": 0.201,
+        "callback_thread_changed": true,
+        "covering_poll_window_ms": 18.486231,
+        "covering_poll_window_max_gap_ms": 0.043601,
+        "covering_poll_window_polls": 16071
+      },
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 2,
+        "interface_index": 2,
+        "qp_index": 50,
+        "uct_call_to_post_us": 1.647,
+        "post_to_cqe_ms": 0.223428,
+        "cqe_to_callback_us": 1.349,
+        "callback_thread_changed": true,
+        "covering_poll_window_ms": 49.152057,
+        "covering_poll_window_max_gap_ms": 0.044135,
+        "covering_poll_window_polls": 46083
+      },
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 3,
+        "interface_index": 3,
+        "qp_index": 51,
+        "uct_call_to_post_us": 0.57,
+        "post_to_cqe_ms": 0.202962,
+        "cqe_to_callback_us": 0.231,
+        "callback_thread_changed": true,
+        "covering_poll_window_ms": 86.745427,
+        "covering_poll_window_max_gap_ms": 0.038853,
+        "covering_poll_window_polls": 84016
+      },
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 4,
+        "interface_index": 4,
+        "qp_index": 52,
+        "uct_call_to_post_us": 2.957,
+        "post_to_cqe_ms": 18.337354,
+        "cqe_to_callback_us": 0.345,
+        "callback_thread_changed": false,
+        "covering_poll_window_ms": 94.570324,
+        "covering_poll_window_max_gap_ms": 0.039938,
+        "covering_poll_window_polls": 92828
+      },
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 5,
+        "interface_index": 5,
+        "qp_index": 53,
+        "uct_call_to_post_us": 0.886,
+        "post_to_cqe_ms": 100.246218,
+        "cqe_to_callback_us": 0.23,
+        "callback_thread_changed": false,
+        "covering_poll_window_ms": 100.955781,
+        "covering_poll_window_max_gap_ms": 0.040557,
+        "covering_poll_window_polls": 99786
+      },
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 6,
+        "interface_index": 6,
+        "qp_index": 54,
+        "uct_call_to_post_us": 2.096,
+        "post_to_cqe_ms": 23.483322,
+        "cqe_to_callback_us": 0.233,
+        "callback_thread_changed": false,
+        "covering_poll_window_ms": 24.235214,
+        "covering_poll_window_max_gap_ms": 0.041592,
+        "covering_poll_window_polls": 21672
+      },
+      {
+        "request": 11,
+        "bytes": 1048576,
+        "lane": 7,
+        "interface_index": 7,
+        "qp_index": 55,
+        "uct_call_to_post_us": 1.581,
+        "post_to_cqe_ms": 89.145283,
+        "cqe_to_callback_us": 0.233,
+        "callback_thread_changed": true,
+        "covering_poll_window_ms": 89.856546,
+        "covering_poll_window_max_gap_ms": 0.042461,
+        "covering_poll_window_polls": 87467
+      }
+    ]
+  },
+  "longest_request": {
+    "index": 11,
+    "bytes": 8388608,
+    "uct_calls": 8,
+    "wqes": 8,
+    "first_call_to_ucp_done_ms": 100.258188,
+    "first_call_to_first_post_us": 1.132,
+    "first_to_last_post_ms": 0.014733,
+    "last_read_callback_to_ucp_done_us": 0.125,
+    "slowest_wqe": {
+      "request": 11,
+      "bytes": 1048576,
+      "lane": 5,
+      "interface_index": 5,
+      "qp_index": 53,
+      "uct_call_to_post_us": 0.886,
+      "post_to_cqe_ms": 100.246218,
+      "cqe_to_callback_us": 0.23,
+      "callback_thread_changed": false,
+      "covering_poll_window_ms": 100.955781,
+      "covering_poll_window_max_gap_ms": 0.040557,
+      "covering_poll_window_polls": 99786
+    }
+  },
+  "slow_qp_summary": {
+    "first_read_over_10ms": 11,
+    "later_reads_over_10ms": 19,
+    "later_slow_after_prior_reads_completed": 0
+  },
+  "limits": [
+    "Fresh pinned UCX builds are separately identified; the second includes protocol hooks.",
+    "Original API timing and output destruction preserved; trace export follows actor close.",
+    "Only explicit client-actor protocol dumps are complete; do not infer server PUT protocol timing.",
+    "Post-to-CQ includes device/network and CQ observation delay; it is not a wire-only timer.",
+    "Polling gaps cover an interface pending window, not an independently isolated request.",
+    "Protocol instrumentation and a fresh UCX build are diagnostic changes, not acceptance timings.",
+    "Sequential same-node runs do not isolate background load or ordering effects.",
+    "Observed delay is after WQE submission; NIC, PCIe, fabric, firmware and CQ observation are not independently separated.",
+    "QP correlations do not prove that connection warmup would solve the delay."
+  ]
+}
