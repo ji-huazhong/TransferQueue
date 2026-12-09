@@ -12,6 +12,7 @@ use std::{
 struct State {
     bytes: usize,
     live: usize,
+    waiters: usize,
     closed: bool,
 }
 
@@ -80,7 +81,12 @@ impl Budget {
             if state.closed {
                 return Err("client closed".into());
             }
-            if weight <= self.capacity - state.bytes && state.live < self.slots {
+            // A pipelined caller can drain its pending work. Let blocked callers
+            // accumulate credit instead of immediately taking it back each chunk.
+            if (wait || state.waiters == 0)
+                && weight <= self.capacity - state.bytes
+                && state.live < self.slots
+            {
                 state.bytes += weight;
                 state.live += 1;
                 return Ok(Some(Permit {
@@ -95,10 +101,12 @@ impl Budget {
             if remaining.is_zero() {
                 return Err("chunk budget timeout".into());
             }
+            state.waiters += 1;
             (state, _) = self
                 .changed
                 .wait_timeout(state, remaining)
                 .unwrap_or_else(|e| e.into_inner());
+            state.waiters -= 1;
         }
     }
 
@@ -178,6 +186,37 @@ mod tests {
     }
 
     #[test]
+    fn pipelined_producers_leave_released_credit_for_waiting_callers() {
+        let budget = Budget::new(8, 2, 2.0).unwrap();
+        let held = budget.reserve(4, true).unwrap().unwrap();
+        let other = Arc::clone(&budget);
+        let (tx, rx) = mpsc::channel();
+        let waiter = thread::spawn(move || {
+            tx.send(other.reserve(8, true).unwrap().unwrap()).unwrap();
+        });
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while budget.state.lock().unwrap().waiters == 0 {
+            assert!(Instant::now() < deadline);
+            thread::yield_now();
+        }
+        // A producer with work in flight can drain it instead of repeatedly
+        // using spare credit that the larger waiting request needs to accumulate.
+        let admitted = budget.reserve(4, false).unwrap();
+        drop(held);
+        let yielded = admitted.is_none();
+        drop(admitted);
+        let granted = rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        waiter.join().unwrap();
+        assert!(yielded);
+        assert_eq!(budget.usage().unwrap(), (8, 1));
+        assert_eq!(budget.state.lock().unwrap().waiters, 0);
+        drop(granted);
+        let resumed = budget.reserve(4, false).unwrap().unwrap();
+        assert_eq!(budget.usage().unwrap(), (4, 1));
+        drop(resumed);
+    }
+
+    #[test]
     fn close_wakes_waiters_but_keeps_credit_until_owners_release_it() {
         let budget = Budget::new(8, 1, 1.0).unwrap();
         let permit = budget.reserve(8, true).unwrap().unwrap();
@@ -193,6 +232,7 @@ mod tests {
         );
         handle.join().unwrap();
         assert_eq!(budget.usage().unwrap(), (8, 1));
+        assert_eq!(budget.state.lock().unwrap().waiters, 0);
         drop(permit);
         assert_eq!(budget.usage().unwrap(), (0, 0));
         assert!(budget.reserve(1, false).is_err());
@@ -209,6 +249,7 @@ mod tests {
         );
         assert!(budget.reserve(9, true).is_err());
         assert_eq!(budget.usage().unwrap(), (8, 1));
+        assert_eq!(budget.state.lock().unwrap().waiters, 0);
         drop(permit);
         assert_eq!(budget.usage().unwrap(), (0, 0));
     }

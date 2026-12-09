@@ -13,6 +13,11 @@ Small 的 **0.8 倍**。Complex Medium / Large 采用固定门槛，每方向耗
 复制及对象构造。Small / Large 最近完整四轮仍来自
 [六组旧版基线](2026-12-09-six-case-baseline.md)，不能用 Medium 的局部优化
 或首轮诊断代替它们在当前源码下的实测。
+[在途分块为等待请求让出准入机会](2026-12-09-waiting-payload-admission.md)
+已加入候选：有调用阻塞等待额度时，已有在途工作的调用先排空当前分块。
+本地 Rust **192 passed、4 ignored**，重建扩展后的完整 Python
+**1,081 passed、35 skipped**；同节点吞吐对照待完成，不扩大缓存或在途
+上限，尚不能报告性能收益。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
 [Tensor 行视图按存储所有者复用](2026-12-09-storage-owner-preparation.md)
 已完成同节点首轮对照及双端核验。Complex Medium 准备累计 CPU **75.4 →
@@ -21,7 +26,7 @@ Small 的 **0.8 倍**。Complex Medium / Large 采用固定门槛，每方向耗
 161.08 / 133.65**、Large **163.13 / 189.22 / 175.21**、Complex Medium
 **55.28 / 64.45 / 59.51 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，
 16 SU、ready、双节点全远端、首轮 profiling，GET 包含结果释放。Large PUT、
-Small GET、Complex 的 **0.8 倍**及六组四轮无采集验收仍未达标或未完成。
+Small GET、Complex Medium 双向 **80 Gb/s**及六组四轮无采集验收仍未达标或未完成。
 完整 Python **1,081 passed、35 skipped**；双端候选 UCX 专项各 **34 passed**。
 继续检查 PUT 缓冲复用及注册波动，并用同源码对照核实 profiling 的影响。
 [对象物化参与连续列分组](2026-12-09-object-aware-groups.md)已完成同节点
