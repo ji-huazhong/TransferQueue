@@ -14,10 +14,13 @@
 完整本地 Rust **192 passed、4 ignored**，重建扩展后的 Python
 **1,075 passed、35 skipped**；双端 UCX 和同节点性能对照正在运行。
 [按有效数据增长扩展发送注册](2026-12-09-growth-triggered-registration.md)
-仅在复用缓冲承载的数据增长后映射备用容量，避免首次或固定长度请求
-注册未使用的页面。条件依赖缓冲生命周期，不依赖规模或 SU 数量；
-完整 Rust **192 passed、4 ignored**；Python **1,074 passed、35 skipped、
-1 failed**，失败的 Ray 启动用例原样单独重跑通过。双端 UCX 和 E2E 待验证。
+已完成同节点首轮对照和双端核验，候选已撤回。Complex Medium 的缓存命中
+请求重新触发 128 次硬件注册，PUT 从 **47.98 降至 38.21 Gb/s**；普通
+Medium 从 **100.08 降至 75.87 Gb/s**，Large 从 **114.88 降至 106.29 Gb/s**。
+Small PUT 的改善不足以抵消回退，恢复已准入容量的稳定注册范围；后续
+endpoint flush 保留，恢复后的组合尚无新性能结论。每端 **8 × 200 Gb/s
+ConnectX-7 PF，RoCE v2**。恢复后 Rust **191 passed、4 ignored**，Python
+全量回归正在执行；历史失败、GET 波动和未达标结果均保留在记录中。
 [合并字符串列的分配与复制调度](2026-12-09-column-string-materialization.md)
 删除试探性分配和小块循环，复用已有复制池处理最终字符串。完整 Rust
 191 passed、4 ignored；重建扩展后的完整 Python **1,075 passed、35 skipped**。
