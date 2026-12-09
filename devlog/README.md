@@ -6,6 +6,11 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
+[按实际容量计费的 PUT 快照复用](2026-12-09-put-capacity-classes.md)候选
+`2477b40` 已通过完整 Rust **187 passed、4 ignored**。Python 全量验证和
+同节点源码对照进行中；没有新增吞吐结论。对照加入原始普通 Medium 用例，
+以核对同源码下 Complex Medium 与普通数据的比例。
+
 [按后续申请缩小缓存](2026-12-09-demand-cache-shrinking.md)候选 `d7b7480`
 已完成同节点首轮 profiling 和双端核验，保留实现。Complex Medium PUT / GET /
 E2E 为 **44.58 / 67.00 / 53.54 Gb/s**；PUT 比本轮基线提高 **22.9%**，E2E
