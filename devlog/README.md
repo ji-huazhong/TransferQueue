@@ -7,8 +7,9 @@
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
 [按实际容量计费的 PUT 快照复用](2026-12-09-put-capacity-classes.md)候选
-`2477b40` 已通过完整 Rust **187 passed、4 ignored**。Python 全量验证和
-同节点源码对照进行中；没有新增吞吐结论。对照加入原始普通 Medium 用例，
+`2477b40` 已通过完整 Rust **187 passed、4 ignored**。Python 全量
+**1,074 passed、35 skipped**；最终重建扩展的专项 **39 passed、13 skipped**，
+构建时序说明见记录。同节点源码对照运行中，没有新增吞吐结论。对照加入原始普通 Medium 用例，
 以核对同源码下 Complex Medium 与普通数据的比例。
 
 [按后续申请缩小缓存](2026-12-09-demand-cache-shrinking.md)候选 `d7b7480`
