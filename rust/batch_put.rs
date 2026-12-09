@@ -445,12 +445,14 @@ mod tests {
 
     #[test]
     fn capacity_classes_reserve_spare_bytes_without_enlarging_the_budget() {
-        for (capacity, cache_bytes, expected) in [
-            (20, 128, 20),
-            (31, 128, 20),
-            (40, 128, 32),
-            (40, 24, 20),
-            (40, 0, 20),
+        for (capacity, cache_bytes, cached, expected) in [
+            (20, 128, 0, 20),
+            (31, 128, 0, 20),
+            (40, 128, 0, 32),
+            (40, 24, 0, 20),
+            (40, 0, 0, 20),
+            (80, 128, 64, 64),
+            (40, 128, 64, 32),
         ] {
             let client = Arc::new(
                 Client::new(
@@ -464,6 +466,7 @@ mod tests {
                 )
                 .unwrap(),
             );
+            client.receive_buffers().unwrap().recycle(vec![9; cached]);
             let budget = Budget::new(capacity, 2, 1.0).unwrap();
             let plan = PutPlan::new(
                 vec!["a".into(), "b".into()],

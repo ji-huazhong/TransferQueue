@@ -180,6 +180,26 @@ impl BufferPool {
         self.take_matching(length, length.saturating_mul(2))
     }
 
+    /// Charge a nearby cached allocation before borrowing it. The hint may
+    /// race another borrower; take_reserved still enforces the charged capacity.
+    pub(crate) fn reservation_capacity(&self, length: usize, budget: usize) -> usize {
+        let limit = budget.min(self.max_bytes);
+        let capacity = length
+            .checked_next_power_of_two()
+            .filter(|&capacity| capacity <= limit)
+            .unwrap_or(length);
+        if capacity > limit {
+            return capacity;
+        }
+        self.idle
+            .lock()
+            .unwrap()
+            .by_capacity
+            .range(capacity..=capacity.saturating_mul(2).min(limit))
+            .next()
+            .map_or(capacity, |(&cached, _)| cached)
+    }
+
     /// A caller charging capacity to its admission budget cannot reuse a larger
     /// allocation, even when its logical payload would fit that allocation.
     pub(crate) fn take_reserved(&self, capacity: usize) -> Vec<u8> {
@@ -398,6 +418,41 @@ mod tests {
         let narrower = pool.take_reserved(32);
         assert_eq!(narrower.capacity(), 32);
         assert!(narrower.is_empty());
+    }
+
+    #[test]
+    fn reserved_capacity_reuses_nearby_buffers_with_bounded_spare_space() {
+        let pool = BufferPool::new("test.pool", 256);
+        let original = vec![7; 64];
+        let address = original.as_ptr();
+        pool.recycle(original);
+        assert_eq!(pool.reservation_capacity(20, 128), 64);
+        assert_eq!(pool.reservation_capacity(20, 48), 32);
+        assert_eq!(pool.reservation_capacity(8, 128), 8);
+        let reused = pool.take_reserved(pool.reservation_capacity(20, 128));
+        assert_eq!(reused.as_ptr(), address);
+        assert_eq!(reused, vec![7; 64]);
+        pool.recycle(reused);
+        assert_eq!(pool.reservation_capacity(0, 128), 1);
+        assert_eq!(pool.reservation_capacity(257, 512), 257);
+        assert_eq!(
+            pool.reservation_capacity(usize::MAX, usize::MAX),
+            usize::MAX
+        );
+    }
+
+    #[test]
+    fn a_stolen_capacity_hint_cannot_enlarge_the_charged_allocation() {
+        let pool = BufferPool::new("test.pool", 256);
+        pool.recycle(vec![7; 64]);
+        let capacity = pool.reservation_capacity(20, 128);
+        let held = pool.take_reserved(capacity);
+        pool.recycle(vec![9; 128]);
+        let replacement = pool.take_reserved(capacity);
+        assert_eq!(replacement.capacity(), 64);
+        assert!(replacement.is_empty());
+        assert_ne!(replacement.as_ptr(), held.as_ptr());
+        assert_eq!(pool.take_reserved(128), vec![9; 128]);
     }
 
     #[test]

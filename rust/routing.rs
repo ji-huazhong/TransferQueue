@@ -374,15 +374,11 @@ impl Client {
         self.send_buffers.as_ref()
     }
 
-    /// Round only when the allocation fits both admission and idle caching.
-    /// Callers reserve this capacity before copying any payload.
+    /// Callers reserve the selected allocation capacity before copying payload.
     pub(crate) fn snapshot_capacity(&self, bytes: usize, budget: usize) -> Option<usize> {
-        self.send_buffers.as_ref().map(|pool| {
-            bytes
-                .checked_next_power_of_two()
-                .filter(|&capacity| capacity <= budget && capacity <= pool.max_bytes)
-                .unwrap_or(bytes)
-        })
+        self.send_buffers
+            .as_ref()
+            .map(|pool| pool.reservation_capacity(bytes, budget))
     }
 
     pub fn call(&self, packet: &[&[u8]], profile: &mut RequestProfile) -> Result<Packet> {
