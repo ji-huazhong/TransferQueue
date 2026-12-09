@@ -9,8 +9,14 @@
 [字符串复制与行元数据构造](2026-12-09-string-assembly.md)已分别以 `e4c239b`、
 `301305d` 推送，复用批量复制器并使用 TensorDict 的公开批量构造接口。
 完整本地 Python **1,074 passed、35 skipped**，Rust **183 passed、4 ignored**；
-双端同条件源码对照正在执行，尚无这两项改动的 E2E 收益结论。
-最新[合并 GET 分组解码对照](2026-12-09-merged-column-decode.md)已完成同节点
+同节点首轮 profiling 和双端核验已完成。Complex Medium PUT / GET / E2E
+为 **41.29 / 67.06 / 51.11 Gb/s**；GET 比同轮基线提高 **22.3%**，完整 E2E
+提高 **3.6%**。普通 Small 为 **26.86 / 18.54 / 21.94 Gb/s**，普通 Large 为
+**180.72 / 183.38 / 182.04 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，
+THP=`madvise`。对象包装从 378 降至 247 ms，其中包含约 117 ms 的全代 GC；
+字符串复制 CPU 下降，但分配等待增加，完整物化仍约 354 ms。Large 首轮
+双向达标；Small GET、complex 的 0.9 倍目标和六组四轮无采集验收尚未完成。
+此前[合并 GET 分组解码对照](2026-12-09-merged-column-decode.md)已完成同节点
 首轮 profiling 和双端核验，候选 `a62ec67`。Complex Medium PUT / GET / E2E
 为 **39.65 / 56.16 / 46.48 Gb/s**；GET 比本轮基线提高 **10.3%**，首个解码从
 338 提前到 132 ms，与 Read 区间重叠约 176 ms。但解码自身仍耗时 783 ms，
