@@ -6,6 +6,11 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
+[按有效数据增长扩展发送注册](2026-12-09-growth-triggered-registration.md)
+仅在复用缓冲承载的数据增长后映射备用容量，避免首次或固定长度请求
+注册未使用的页面。条件依赖缓冲生命周期，不依赖规模或 SU 数量；
+完整 Rust **192 passed、4 ignored**；Python **1,074 passed、35 skipped、
+1 failed**，失败的 Ray 启动用例原样单独重跑通过。双端 UCX 和 E2E 待验证。
 [合并字符串列的分配与复制调度](2026-12-09-column-string-materialization.md)
 删除试探性分配和小块循环，复用已有复制池处理最终字符串。完整 Rust
 191 passed、4 ignored；重建扩展后的完整 Python **1,075 passed、35 skipped**。

@@ -554,6 +554,13 @@ impl Client {
                 .map(|plan| Vec::with_capacity(plan.len()))
                 .collect()
         };
+        // Avoid faulting unused capacity on first use or fixed-length reuse.
+        // Observed growth justifies stabilizing the admitted range.
+        let registration_capacity = reserved_capacity.filter(|_| {
+            data.iter()
+                .zip(&plans)
+                .any(|(bytes, plan)| !bytes.is_empty() && bytes.len() < plan.len())
+        });
         if let Some(preparing) = preparing {
             preparing.finish(0);
         }
@@ -576,7 +583,7 @@ impl Client {
         } else {
             data.into_iter().map(Frame::Owned).collect()
         };
-        if let Some(capacity) = reserved_capacity
+        if let Some(capacity) = registration_capacity
             && let Some(last) = frames.iter_mut().rev().find(|frame| !frame.is_empty())
         {
             last.register_spare(capacity)?;
@@ -2294,9 +2301,80 @@ mod tests {
                             }
                         }
                     }
-                    assert_eq!(registered_end, if backend == "ucx" { 256 } else { 0 });
-                    assert_eq!(padded_frames, usize::from(backend == "ucx"));
+                    assert_eq!(registered_end, if backend == "ucx" { 192 } else { 0 });
+                    assert_eq!(padded_frames, 0);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn reused_snapshot_expands_registration_only_after_its_payload_grows() {
+        for units in [1, 3, 8, 16] {
+            let client = Client::new(
+                "ucx".into(),
+                (0..units)
+                    .map(|n| format!("ucx://127.0.0.1:{}", n + 1))
+                    .collect(),
+                1,
+                Duration::from_secs(1),
+                1,
+                1,
+                128,
+            )
+            .unwrap();
+            let mut request = request();
+            let mut previous_length = 0;
+            let mut address = None;
+            for width in [3, 3, 2, 4, 4, 2, 5, 1, 1] {
+                request.fields[0].shapes = vec![vec![width]; 16].into();
+                request.fields[0].sizes = vec![width; 16].into();
+                let source: Vec<_> = (0..16 * width).map(|n| n as u8).collect();
+                let prepared = client
+                    .snapshot_put(
+                        &request,
+                        &[&source],
+                        Some(128),
+                        &mut RequestProfile::new(false),
+                    )
+                    .unwrap();
+                let retained = client.retain_put_buffers(&prepared).unwrap();
+                assert_eq!(retained.buffers.len(), 1);
+                let pointer = retained.buffers[0].as_ptr();
+                if let Some(previous) = address.replace(pointer) {
+                    assert_eq!(previous, pointer);
+                }
+                let Prepared::Routed(_, shards) = &prepared.0 else {
+                    panic!("expected routed snapshot");
+                };
+                let growing = previous_length != 0 && previous_length < source.len();
+                let (mut covered, mut padded) = (0, 0);
+                for shard in shards {
+                    let frame = &shard.packet[1];
+                    let expected: Vec<_> = shard
+                        .positions
+                        .iter()
+                        .flat_map(|&row| &source[row * width..(row + 1) * width])
+                        .copied()
+                        .collect();
+                    assert_eq!(frame.as_ref(), expected);
+                    let Frame::Shared {
+                        range,
+                        registration_end,
+                        ..
+                    } = frame
+                    else {
+                        panic!("expected shared payload");
+                    };
+                    assert_eq!(range.start, covered);
+                    covered = registration_end.unwrap_or(range.end);
+                    padded += usize::from(registration_end.is_some());
+                }
+                assert_eq!(covered, if growing { 128 } else { source.len() });
+                assert_eq!(padded, usize::from(growing));
+                previous_length = source.len();
+                drop(prepared);
+                drop(retained);
             }
         }
     }
