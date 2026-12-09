@@ -35,8 +35,10 @@ Linux 回归使用独占匿名分配，并仅为该测试分配设置 `MADV_NOHU
 覆盖未驻留基础页、重复覆盖写、非对齐边缘及边界哨兵。该测试不修改宿主
 策略，且在性能进程启动前结束；并发分片和共享边缘的原有回归继续保留。
 本地完整 Rust 为 **191 passed、4 ignored**，格式和 diff 检查通过；macOS
-不执行新增 Linux 分支。Python 扩展已进入重建，完整 Python 与 Linux/UCX
-检查尚待完成，不把本地通过当作这条页面路径的实际验证。
+不执行新增 Linux 分支。扩展重建并核对加载文件哈希后，完整 Python 为
+**1,075 passed、35 skipped、1 warning**，588.58 秒；compileall 通过。
+双端同节点 E2E 已确认 RUNNING，基线和候选使用同一构建及 Linux/UCX 门禁，
+仍待候选实际执行，不把本地通过当作这条 Linux 页面路径的验证。
 
 保持 16 SU、双节点全远端、ready、原用例、资源、依赖及全部预算，各组
 首轮 profiling 定位。最终六组四轮关闭 profiling 的验收尚未完成：普通
