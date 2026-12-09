@@ -1,6 +1,6 @@
 # 等待 ready 连接完成 endpoint flush
 
-状态：候选实现已加入，性能收益待同节点对照验证。此前的 ready 已完成
+状态：候选 `1073f3b` 已提交，性能收益待同节点对照验证。此前的 ready 已完成
 协议 ping 和接收窗口注册；ping 只证明控制消息可以往返，没有明确等待
 endpoint 所有现存传输通道完成连接准备。
 
@@ -34,10 +34,12 @@ PUT/GET 用例及可能的宿主背景流量，不能直接归到某条 Read 或
 
 - 本地完整 Rust：192 passed、4 ignored；格式和 compileall 检查通过。
 - 本地 UCX Rust 类型检查通过，不覆盖 C shim 编译、链接及 RDMA 执行。
-- 扩展已重建，Python 全量测试正在运行。
+- 扩展重建后的 Python 全量为 **1,075 passed、35 skipped**，耗时 582.26 s。
+  跳过项不算作实际 UCX/RDMA 验证。
 - 原共享 worker 并发测试加入重复 flush，验证后续不同大小消息仍正确往返。
   新 UCX 回归检查未连接 endpoint、无效超时，以及远端不 progress 时的
   wireup 超时和清理；这两类测试需要实际 Linux/UCX 环境执行。
-- 同节点首轮对照及双端 UCX 验证待运行；最终六组四轮关闭 profiling
+- 与 `7b2d73f` 的同节点首轮对照及双端 UCX 验证已提交，任务状态确认
+  为 RUNNING，尚无本次候选性能结果；最终六组四轮关闭 profiling
   的验收尚未完成。普通 Large 双向 170 Gb/s、Small GET 超过 40 Gb/s、
   complex 同方向达到普通的 0.8 倍仍是验收目标。
