@@ -6,6 +6,11 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
+[及时回收已完成 PUT 快照](2026-12-09-completed-put-recycling.md)候选 `43e1757`
+已推送：在下一个块准入前非阻塞消费最早已完成的响应，减少缓冲滞留与重复
+分配，保持线程、连接、块大小和预算。完整 Python **1,074 passed、35 skipped**，
+Rust **184 passed、4 ignored**；同节点首轮 profiling 对照待完成，尚不声称
+吞吐收益。以下仍是最新已完成并核验的性能数据。
 [字符串复制与行元数据构造](2026-12-09-string-assembly.md)已分别以 `e4c239b`、
 `301305d` 推送，复用批量复制器并使用 TensorDict 的公开批量构造接口。
 完整本地 Python **1,074 passed、35 skipped**，Rust **183 passed、4 ignored**；
