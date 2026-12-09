@@ -74,8 +74,9 @@ Large 仍有额外复制成本：源复制区间由 **1.934 增至 2.869 秒**�
 
 [完整测量、注册关联及核验状态](data/2026-12-09-growth-triggered-registration.json)。
 数据保留采集时的目标字段，当前验收以 [约束](constraints.md) 的 0.9 倍为准。
-恢复后的完整本地 Rust 为 **191 passed、4 ignored**；扩展已重建，Python
-全量回归正在执行，尚不计为通过。
+恢复后的完整本地 Rust 为 **191 passed、4 ignored**；扩展重建后的 Python
+全量回归为 **1,075 passed、35 skipped、1 warning**，581.62 秒。格式和
+compileall 通过；恢复后的组合仍需实际 Linux/UCX 与 E2E 检查。
 
 后续仍保持原始负载、16 SU、双节点全远端、ready、线程、连接、缓存与
 在途预算。首轮 profiling 用于定位；最终六组四轮含首轮、关闭 profiling
