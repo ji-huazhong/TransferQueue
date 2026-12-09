@@ -489,8 +489,9 @@ impl Client {
         request: &Request,
         payload: &[CopyPlan<'_>],
         groups: Vec<(usize, Vec<usize>)>,
-        reserved_capacity: Option<usize>,
+        reserved_buffer: Option<Vec<u8>>,
     ) -> Result<Vec<ShardRequest>> {
+        let reserved_capacity = reserved_buffer.as_ref().map(Vec::capacity);
         let observing = crate::copy_observation::enabled();
         let preparing = observing.then(|| crate::trace::Span::new("copy.routing_prepare", 0));
         let mut shards = vec![];
@@ -539,11 +540,11 @@ impl Client {
                     .flat_map(|plan| plan.pieces().iter().copied())
                     .collect(),
             )?;
-            let bytes = match reserved_capacity {
-                Some(capacity) if capacity < combined.len() => {
+            let bytes = match reserved_buffer {
+                Some(bytes) if bytes.capacity() < combined.len() => {
                     return Err("snapshot allocation exceeds reserved capacity".into());
                 }
-                Some(capacity) => pool.take_reserved(capacity),
+                Some(bytes) => bytes,
                 None => pool.take_initialized(combined.len()),
             };
             plans = vec![combined];
@@ -595,21 +596,21 @@ impl Client {
         &self,
         request: &Request,
         payload: &[&[u8]],
-        reserved_capacity: Option<usize>,
+        reserved_buffer: Option<Vec<u8>>,
         profile: &mut RequestProfile,
     ) -> Result<PreparedRequest> {
         let plans = payload
             .iter()
             .map(|bytes| CopyPlan::new(vec![*bytes]))
             .collect::<Result<Vec<_>>>()?;
-        self.snapshot_put_sources(request, &plans, reserved_capacity, profile)
+        self.snapshot_put_sources(request, &plans, reserved_buffer, profile)
     }
 
     pub(crate) fn snapshot_put_sources(
         &self,
         request: &Request,
         payload: &[CopyPlan<'_>],
-        reserved_capacity: Option<usize>,
+        reserved_buffer: Option<Vec<u8>>,
         profile: &mut RequestProfile,
     ) -> Result<PreparedRequest> {
         self.check_process()?;
@@ -641,7 +642,7 @@ impl Client {
         if let Some(validating) = validating {
             validating.finish(0);
         }
-        let packets = self.copy_groups(request, payload, groups, reserved_capacity)?;
+        let packets = self.copy_groups(request, payload, groups, reserved_buffer)?;
         profile.record("scatter_snapshot");
         Ok(PreparedRequest(Prepared::Routed(
             Box::new(request.clone()),
@@ -2224,7 +2225,7 @@ mod tests {
                         .snapshot_put(
                             &request,
                             &source.iter().map(Vec::as_slice).collect::<Vec<_>>(),
-                            (backend == "ucx").then_some(256),
+                            (backend == "ucx").then(|| Vec::with_capacity(256)),
                             &mut RequestProfile::new(false),
                         )
                         .unwrap();

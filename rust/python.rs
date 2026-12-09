@@ -531,7 +531,7 @@ impl Client {
         );
         let result = (|| -> PyResult<_> {
             let mut next = detach_request(py, || run.advance()).map_err(PyRuntimeError::new_err)?;
-            while let Some(work) = next {
+            while let Some(mut work) = next {
                 let _context = crate::trace::enter(work.context);
                 let submit = crate::trace::Span::new("ffi.request_submit", 0);
                 let prepared = {
@@ -649,7 +649,7 @@ impl Client {
                         planning.finish(0);
                     }
                     encoding.finish(0);
-                    run.snapshot_sources(&work, &plans)
+                    run.snapshot_sources(&mut work, &plans)
                         .map_err(PyRuntimeError::new_err)?
                 };
                 // No Python input is borrowed between submitting this snapshot

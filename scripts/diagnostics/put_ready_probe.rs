@@ -223,9 +223,9 @@ fn run(config: Config, backend: &str, endpoints: Vec<String>) -> serde_json::Val
                     pending.push_back(Pending { reply, work });
                 };
                 if mode == "serial" {
-                    let (index, work, payload) = window.pop().unwrap();
+                    let (index, mut work, payload) = window.pop().unwrap();
                     let prepared = client
-                        .snapshot_put(&work.request, &payload, work.snapshot_capacity, &mut RequestProfile::new(false))
+                        .snapshot_put(&work.request, &payload, work.snapshot.take(), &mut RequestProfile::new(false))
                         .unwrap();
                     submit(
                         (index, work, prepared, start.elapsed().as_secs_f64()),
@@ -240,14 +240,14 @@ fn run(config: Config, backend: &str, endpoints: Vec<String>) -> serde_json::Val
                     client
                         .copies
                         .scope(|scope| {
-                            for (index, work, payload) in window {
+                            for (index, mut work, payload) in window {
                                 let sender = sender.clone();
                                 let client = &client;
                                 scope.spawn(move |_| {
                                     let prepared = client.snapshot_put(
                                         &work.request,
                                         &payload,
-                                        work.snapshot_capacity,
+                                        work.snapshot.take(),
                                         &mut RequestProfile::new(false),
                                     );
                                     assert!(

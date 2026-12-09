@@ -226,13 +226,14 @@ impl PutPlan {
     }
 }
 
-/// Contains metadata and credit, never borrowed input or a registered pointer.
+/// Owns admitted destination capacity without borrowing input. Field order
+/// releases any unused destination before returning its budget credit.
 pub struct Work {
     pub request: Request,
     pub ranges: Vec<Range<usize>>,
     pub rows: Range<usize>,
     pub context: trace::Context,
-    pub(crate) snapshot_capacity: Option<usize>,
+    pub(crate) snapshot: Option<Vec<u8>>,
     index: usize,
     permit: Permit,
 }
@@ -329,13 +330,22 @@ impl PutRun {
                 ranges.len() + 1,
                 std::iter::once(header.len()).chain(ranges.iter().map(Range::len)),
             )?;
+            // Claim the charged buffer before returning to Python. Waiting for
+            // the GIL must not strand reusable bytes in a full idle cache.
+            let snapshot = {
+                let _context = trace::enter(context);
+                self.client
+                    .receive_buffers()
+                    .zip(snapshot_capacity)
+                    .map(|(pool, capacity)| pool.take_reserved(capacity))
+            };
             self.next += 1;
             return Ok(Some(Work {
                 request,
                 ranges,
                 rows: rows.clone(),
                 context,
-                snapshot_capacity,
+                snapshot,
                 index,
                 permit,
             }));
@@ -343,24 +353,24 @@ impl PutRun {
     }
 
     #[cfg(test)]
-    pub fn snapshot(&mut self, work: &Work, payload: &[&[u8]]) -> Result<PreparedRequest> {
+    pub fn snapshot(&mut self, work: &mut Work, payload: &[&[u8]]) -> Result<PreparedRequest> {
         self.client.snapshot_put(
             &work.request,
             payload,
-            work.snapshot_capacity,
+            work.snapshot.take(),
             &mut self.profile,
         )
     }
 
     pub fn snapshot_sources(
         &mut self,
-        work: &Work,
+        work: &mut Work,
         payload: &[crate::copy_executor::CopyPlan<'_>],
     ) -> Result<PreparedRequest> {
         self.client.snapshot_put_sources(
             &work.request,
             payload,
-            work.snapshot_capacity,
+            work.snapshot.take(),
             &mut self.profile,
         )
     }
@@ -483,8 +493,8 @@ mod tests {
                 budget.clone(),
                 RequestProfile::new(false),
             );
-            let work = run.advance().unwrap().unwrap();
-            assert_eq!(work.snapshot_capacity, Some(expected));
+            let mut work = run.advance().unwrap().unwrap();
+            assert_eq!(work.snapshot.as_ref().map(Vec::capacity), Some(expected));
             assert_eq!(budget.usage().unwrap(), (expected, 1));
             assert!(
                 budget
@@ -492,12 +502,66 @@ mod tests {
                     .unwrap()
                     .is_none()
             );
-            let prepared = run.snapshot(&work, &[&[7; 20]]).unwrap();
+            let prepared = run.snapshot(&mut work, &[&[7; 20]]).unwrap();
             drop(prepared);
             drop(work);
             assert_eq!(budget.usage().unwrap(), (0, 0));
             client.close();
         }
+    }
+
+    #[test]
+    fn admitted_work_claims_reusable_buffers_before_other_producers_return() {
+        let client = Arc::new(
+            Client::new(
+                "ucx".into(),
+                vec!["tcp://127.0.0.1:6000".into()],
+                1,
+                Duration::from_secs(1),
+                1,
+                1,
+                64,
+            )
+            .unwrap(),
+        );
+        let pool = client.receive_buffers().unwrap();
+        let first = vec![7; 64];
+        let second = vec![9; 64];
+        let addresses = [first.as_ptr(), second.as_ptr()];
+        let budget = Budget::new(128, 2, 1.0).unwrap();
+        let mut runs: Vec<_> = (0..2)
+            .map(|index| {
+                PutRun::new(
+                    client.clone(),
+                    PutPlan::new(
+                        vec![format!("k{index}")],
+                        "p".into(),
+                        vec![dense(64)],
+                        None,
+                        None,
+                        64,
+                    )
+                    .unwrap(),
+                    budget.clone(),
+                    RequestProfile::new(false),
+                )
+            })
+            .collect();
+        pool.recycle(first);
+        let first = runs[0].advance().unwrap().unwrap();
+        // Simulate another completion while the first producer waits for Python.
+        // The idle cache can retain one buffer; the budget admits both requests.
+        pool.recycle(second);
+        let second = runs[1].advance().unwrap().unwrap();
+        for (work, address) in [&first, &second].into_iter().zip(addresses) {
+            assert_eq!(work.snapshot.as_ref().unwrap().as_ptr(), address);
+        }
+        assert_eq!(budget.usage().unwrap(), (128, 2));
+        drop(first);
+        assert_eq!(budget.usage().unwrap(), (64, 1));
+        drop(second);
+        assert_eq!(budget.usage().unwrap(), (0, 0));
+        client.close();
     }
 
     #[test]
@@ -548,8 +612,8 @@ mod tests {
                 budget.clone(),
                 RequestProfile::new(false),
             );
-            let first = run.advance().unwrap().unwrap();
-            let prepared = run.snapshot(&first, &[&vec![7; bytes]]).unwrap();
+            let mut first = run.advance().unwrap().unwrap();
+            let prepared = run.snapshot(&mut first, &[&vec![7; bytes]]).unwrap();
             run.submit(first, prepared).unwrap();
             let deadline = std::time::Instant::now() + Duration::from_secs(5);
             while !run.pending[0].request.probe_ready() {
@@ -557,16 +621,15 @@ mod tests {
                 thread::yield_now();
             }
             assert_eq!(budget.usage().unwrap(), (bytes, 1));
-            let second = run.advance().unwrap().unwrap();
+            let mut second = run.advance().unwrap().unwrap();
             assert_eq!(run.consumed, 1);
             assert!(run.pending.is_empty());
             assert_eq!(budget.usage().unwrap(), (bytes, 1));
-            if let Some(pool) = pool {
-                let buffer = pool.take(bytes);
-                assert_eq!(Some(buffer.as_ptr()), address);
-                pool.recycle(buffer);
-            }
-            let prepared = run.snapshot(&second, &[&vec![9; bytes]]).unwrap();
+            assert_eq!(
+                second.snapshot.as_ref().map(|buffer| buffer.as_ptr()),
+                address
+            );
+            let prepared = run.snapshot(&mut second, &[&vec![9; bytes]]).unwrap();
             run.submit(second, prepared).unwrap();
             assert!(run.advance().unwrap().is_none());
             let (tags, names) = run.finish().unwrap();
@@ -618,9 +681,9 @@ mod tests {
                 let seed = pool.take(bytes);
                 addresses.push(seed.as_ptr());
                 pool.recycle(seed);
-                let work = run.advance().unwrap().unwrap();
+                let mut work = run.advance().unwrap().unwrap();
                 let mut source = vec![value; bytes];
-                let prepared = run.snapshot(&work, &[&source]).unwrap();
+                let prepared = run.snapshot(&mut work, &[&source]).unwrap();
                 source.fill(99);
                 run.submit(work, prepared).unwrap();
             }
@@ -838,10 +901,9 @@ mod tests {
         let worker = thread::spawn(move || {
             let mut source: Vec<_> = (1..=4).flat_map(|value| [value; 4]).collect();
             for _ in 0..2 {
-                let work = run.advance().unwrap().unwrap();
-                let prepared = run
-                    .snapshot(&work, &[&source[work.ranges[0].clone()]])
-                    .unwrap();
+                let mut work = run.advance().unwrap().unwrap();
+                let selected = &source[work.ranges[0].clone()];
+                let prepared = run.snapshot(&mut work, &[selected]).unwrap();
                 run.submit(work, prepared).unwrap();
             }
             source.fill(0); // The network must own completed snapshots.
@@ -958,10 +1020,9 @@ mod tests {
         let worker = thread::spawn(move || {
             let mut source = [1, 2, 3, 4, 5, 6, 7, 8];
             for _ in 0..2 {
-                let work = run.advance().unwrap().unwrap();
-                let prepared = run
-                    .snapshot(&work, &[&source[work.ranges[0].clone()]])
-                    .unwrap();
+                let mut work = run.advance().unwrap().unwrap();
+                let selected = &source[work.ranges[0].clone()];
+                let prepared = run.snapshot(&mut work, &[selected]).unwrap();
                 run.submit(work, prepared).unwrap();
             }
             both_submitted_tx.send(()).unwrap();
