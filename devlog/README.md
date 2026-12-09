@@ -40,7 +40,9 @@ ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果�
 [六组旧版基线](2026-12-09-six-case-baseline.md)，不能用 Medium 的局部优化
 或首轮诊断代替它们在当前源码下的实测。
 [对象列独立完成候选](2026-12-09-independent-object-columns.md)拆开对象列
-的接收与解码边界，已决定撤回，保留两次完整对照。纯 Tensor 分组不变；
+的接收与解码边界，现已撤回，保留两次完整对照。恢复后的完整 Rust
+**191 passed、4 ignored**，Python **1,099 passed、35 skipped**，扩展已重建；
+恢复组合的六组 E2E 仍待验证。纯 Tensor 分组不变；
 六组同节点首轮 profiling 已完整核验，双端 UCX 专项各 **34 passed**。
 Complex Large PUT / GET / E2E 为 **99.79 / 103.47 / 101.60 Gb/s**，
 但 Complex Medium 为 **56.84 / 63.07 / 59.79 Gb/s**，低于基线。
