@@ -32,9 +32,12 @@
 ## 后续测试与结论约束
 
 当前目标为普通 Large 的 PUT、GET 各 **170 Gb/s**，普通 Small 的 GET **超过
-40 Gb/s**，complex 各规模、各方向的吞吐达到同规模普通数据的 **0.9 倍**。
+40 Gb/s**，Complex Medium 的 PUT、GET 各 **80 Gb/s**，Complex Large 的
+PUT、GET 各 **100 Gb/s**。Complex Small 纳入联合诊断和回归，当前没有单独
+指定硬门槛；此前按普通数据比例判定的要求保留在历史记录中。
 普通 Large 每方向 58,982,400,000 字节，170 Gb/s 对应 2.775642 秒；普通
-Small 每方向 301,989,888 字节，40 Gb/s 对应 60.398 毫秒。
+Small 每方向 301,989,888 字节，40 Gb/s 对应 60.398 毫秒。Complex Medium / Large
+每方向耗时分别应不超过 0.671093 / 3.932168 秒。
 此前 Medium 各 100 Gb/s、Large 各 2 秒及各 200 Gb/s 的要求保留在对应历史测量中；当前
 验收按上述吞吐目标判断，不改写既有测量或把目标调整写成性能提升。
 
@@ -43,8 +46,8 @@ Small 每方向 301,989,888 字节，40 Gb/s 对应 60.398 毫秒。
 代替首轮达标。当前同时诊断普通 Small 首轮与普通 Large 双向吞吐。
 普通 Large 达标后，在同一源码和同一节点对上重新运行普通与 complex 的
 Small、Medium、Large 六组，关闭 profiling，每组四轮且包含首轮。
-这次完整矩阵同时核对普通 Small 首轮是否超过 40 Gb/s，建立 complex 优化前基线；
-再用本次普通数据同规模、同方向吞吐 × 0.9 作为 complex 的优化目标。
+这次完整矩阵同时核对普通 Small 首轮是否超过 40 Gb/s，并按上述独立吞吐
+目标验收 Complex Medium / Large；Complex Small 的变化也一并报告。
 Medium 的历史 100 Gb/s 要求不再作为推进 Large 的门槛，旧六组记录不能直接充当
 后续 complex 的新基线。已有基线的[完整六组四轮无采集验证](2026-12-09-six-case-baseline.md)已执行，
 普通 Large 仍不稳定，Complex Medium 关闭失败；任务失败不能记为验收通过。
@@ -107,7 +110,7 @@ Small 一轮、普通 Large 一轮 PUT/GET，均开启 profiling。Small 第二�
    E2E 使用原脚本的 `2 × payload / (PUT + GET)` 定义并明确单位；
    不把本地/远端总量当远端吞吐，不把 API 吞吐当链路带宽，不用热态或最好一轮替代均值。
 6. **分别核对耗时与速率目标。** 普通 Large 为每方向 170 Gb/s，普通 Small GET
-   超过 40 Gb/s，complex 按同规模、同方向的 Gb/s 与普通数据比较，达到 0.9 倍。
+   超过 40 Gb/s，Complex Medium 双向 80 Gb/s，Complex Large 双向 100 Gb/s。
    仍使用固定的双节点全远端条件，包含首轮和完整结果释放；E2E 合计不能代替
    任一方向，四轮均值不能掩盖单轮波动。报告逐轮速率的算术平均，不能用平均
    耗时的倒数替代。历史旧目标保持原样，不回写为已达标。
