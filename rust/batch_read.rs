@@ -103,6 +103,28 @@ fn column_groups(sizes: &[usize], owners: usize) -> Result<Vec<Range<usize>>> {
     Ok(groups)
 }
 
+fn output_groups(fields: &[Field], sizes: &[usize], owners: usize) -> Result<Vec<Range<usize>>> {
+    let mut groups = Vec::new();
+    for range in column_groups(sizes, owners)? {
+        let mut start = range.start;
+        // Object materialization can overlap other reads as soon as one column
+        // completes. Tensor neighbors retain their contiguous transfer groups.
+        for index in range.clone() {
+            if fields[index].kind == "object" {
+                if start < index {
+                    groups.push(start..index);
+                }
+                groups.push(index..index + 1);
+                start = index + 1;
+            }
+        }
+        if start < range.end {
+            groups.push(start..range.end);
+        }
+    }
+    Ok(groups)
+}
+
 pub struct ReadBatch {
     pid: u32,
     request: Request,
@@ -139,7 +161,7 @@ impl ReadBatch {
             .iter()
             .map(|field| field.validate_rows(keys.len()))
             .collect::<Result<Vec<_>>>()?;
-        let groups = column_groups(&sizes, client.read_parallelism())?;
+        let groups = output_groups(&fields, &sizes, client.read_parallelism())?;
         let sources = batches
             .iter()
             .zip(positions)
@@ -401,7 +423,7 @@ impl ReadBatch {
         request.select_fields = Some(fields.iter().map(|f| f.name.clone()).collect());
         let (order, ranges, destination) = if client.direct_rma {
             let count = request.keys.len();
-            let groups: Vec<_> = column_groups(&field_bytes, client.read_parallelism())?
+            let groups: Vec<_> = output_groups(&fields, &field_bytes, client.read_parallelism())?
                 .into_iter()
                 .map(|fields| ColumnGroup {
                     fields,
@@ -1258,5 +1280,50 @@ mod tests {
             column_groups(&[usize::MAX - 2, 1, 1], 2).unwrap(),
             vec![0..1, 1..3]
         );
+    }
+
+    #[test]
+    fn object_columns_complete_independently_without_changing_tensor_only_groups() {
+        let sizes = [8, 0, 3, 2, 7, 4];
+        let mut fields: Vec<_> = sizes
+            .iter()
+            .enumerate()
+            .map(|(index, &size)| Field {
+                name: index.to_string(),
+                kind: "tensor".into(),
+                dtype: "uint8".into(),
+                shapes: vec![vec![size]].into(),
+                sizes: vec![size].into(),
+            })
+            .collect();
+        for owners in 1..=sizes.len() + 1 {
+            assert_eq!(
+                output_groups(&fields, &sizes, owners).unwrap(),
+                column_groups(&sizes, owners).unwrap()
+            );
+        }
+        for mask in 1..1 << fields.len() {
+            for (index, field) in fields.iter_mut().enumerate() {
+                field.kind = if mask & (1 << index) == 0 {
+                    "tensor"
+                } else {
+                    "object"
+                }
+                .into();
+            }
+            for owners in 1..=sizes.len() + 1 {
+                let groups = output_groups(&fields, &sizes, owners).unwrap();
+                assert_eq!(
+                    groups.iter().flat_map(|g| g.clone()).collect::<Vec<_>>(),
+                    (0..fields.len()).collect::<Vec<_>>()
+                );
+                for group in groups {
+                    assert!(!group.is_empty());
+                    if fields[group.clone()].iter().any(|f| f.kind == "object") {
+                        assert_eq!(group.len(), 1);
+                    }
+                }
+            }
+        }
     }
 }

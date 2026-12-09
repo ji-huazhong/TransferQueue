@@ -645,8 +645,13 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
                 )
             )
         values = [torch.arange(32 * 4096).reshape(32, 4096) + i * 1_000_000 for i in range(3)]
+        labels = {
+            "z_label": [f"row-{row}" for row in range(32)],
+            "z_note": [f"数据-{row}" * (row + 1) for row in range(32)],
+            "z_empty": [""] * 32,
+        }
         for store, value in zip(stores, values, strict=True):
-            store.put_data({"x": value, "z_label": [f"row-{row}" for row in range(32)]}, list(range(32)))
+            store.put_data({"x": value, **labels}, list(range(32)))
         client = Client(
             first.server.endpoint,
             backend="ucx",
@@ -659,10 +664,11 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
         assert [field["name"] for field in layout["fields"]] == ["x", "z_label"]
         rows = list(range(32)) + [7]
         plans = [
-            client._native.prepare_get([str(i) for i in rows], store.partition, ["z_label", "x"], client._chunk_bytes)
+            client._native.prepare_get([str(i) for i in rows], store.partition, [*labels, "x"], client._chunk_bytes)
             for store in stores
         ]
         output = _rust.ReadBatch.from_batches(plans, [[row * 3 + unit for row in range(33)] for unit in range(3)])
+        assert len(output.plans()) > 2  # Completed groups must release credit for later columns.
         del plans  # The merged plan must retain every snapshot itself.
         with pytest.raises(RuntimeError, match="incomplete"):
             output.finish()
@@ -685,7 +691,8 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             fields = {name: value for group in groups for name, value in group.items()}
             actual = fields["x"]
             torch.testing.assert_close(actual, torch.stack([values[unit][row] for row in rows for unit in range(3)]))
-            assert fields["z_label"].tolist() == [f"row-{row}" for row in rows for _ in range(3)]
+            for name, column in labels.items():
+                assert fields[name].tolist() == [column[row] for row in rows for _ in range(3)]
             actual[7 * 3].fill_(-1)
             torch.testing.assert_close(actual[32 * 3], values[0][7])
         assert client._chunk_budget._native.usage() == (0, 0)
@@ -713,10 +720,16 @@ def test_decoded_string_columns_keep_row_metadata_independent(transport):
     order = [3, 0, 4, 1, 2, 3]
     expected = [values[index] for index in order]
     owner = NativeStorageData(8, {"transport": transport})
-    client = Client(owner.server.endpoint, backend=transport)
+    client = Client(owner.server.endpoint, backend=transport, concurrency=1)
     try:
-        client._put_columns([str(i) for i in range(len(values))], owner.partition, {"label": values})
+        client._put_columns(
+            [str(i) for i in range(len(values))],
+            owner.partition,
+            {"label": values, "note": list(reversed(values)), "index": torch.arange(len(values))},
+        )
         actual = client.kv_batch_get([str(i) for i in order], owner.partition)
+        assert actual.get("note").tolist() == [values[-1 - index] for index in order]
+        torch.testing.assert_close(actual.get("index"), torch.tensor(order))
         column = actual.get("label")
         assert type(column) is NonTensorStack
         assert column.batch_size == torch.Size([len(order)])

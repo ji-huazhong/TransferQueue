@@ -22,6 +22,11 @@ ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果�
 复制及对象构造。Small / Large 最近完整四轮仍来自
 [六组旧版基线](2026-12-09-six-case-baseline.md)，不能用 Medium 的局部优化
 或首轮诊断代替它们在当前源码下的实测。
+[对象列独立完成候选](2026-12-09-independent-object-columns.md)拆开对象列
+的接收与解码边界，保留原线程、连接和准入额度。纯 Tensor 分组不变；
+默认 Rust **193 passed、4 ignored**，重建扩展后的完整 Python
+**1,081 passed、35 skipped**；两端 UCX 和同节点吞吐验证待完成。
+尚无新增性能收益，需同时检查后续 Tensor 的排队和六组完整 API。
 [在途分块为等待请求让出准入机会](2026-12-09-waiting-payload-admission.md)
 已加入候选：有调用阻塞等待额度时，已有在途工作的调用先排空当前分块。
 本地 Rust **192 passed、4 ignored**，重建扩展后的完整 Python
