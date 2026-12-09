@@ -248,7 +248,7 @@ impl Config {
                 &source[start..start + self.row_bytes],
             ])?);
         }
-        executor.copy(targets, &plans, "stream.output_copy_worker")
+        executor.copy(targets, &plans, false, "stream.output_copy_worker")
     }
 }
 

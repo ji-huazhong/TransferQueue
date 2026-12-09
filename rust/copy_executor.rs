@@ -644,6 +644,7 @@ impl CopyExecutor {
         &self,
         destinations: Vec<&mut [MaybeUninit<u8>]>,
         plans: &[CopyPlan<'_>],
+        cold_output: bool,
         stage: &'static str,
     ) -> Result<()> {
         if destinations.len() != plans.len()
@@ -660,7 +661,7 @@ impl CopyExecutor {
                 .zip(plans)
                 .map(|(out, plan)| (out, 0, plan))
                 .collect(),
-            false,
+            cold_output,
             stage,
         )
     }
@@ -1268,7 +1269,7 @@ mod tests {
         let mut canary = [MaybeUninit::new(71); 63];
         assert!(
             executor
-                .copy(vec![&mut canary], &plans, "test.copy")
+                .copy(vec![&mut canary], &plans, false, "test.copy")
                 .is_err()
         );
         // SAFETY: the entire array was initialized and rejection writes nothing.

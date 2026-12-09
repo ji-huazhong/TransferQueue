@@ -238,7 +238,7 @@ fn window_round(
         let start = Instant::now();
         let calls = if window {
             copies
-                .copy(destinations, &plans, "probe.put_copy_window")
+                .copy(destinations, &plans, false, "probe.put_copy_window")
                 .unwrap();
             1
         } else {
@@ -250,6 +250,7 @@ fn window_round(
                     .copy(
                         destinations.by_ref().take(count).collect(),
                         &plans[offset..offset + count],
+                        false,
                         "probe.put_copy_window",
                     )
                     .unwrap();
@@ -406,7 +407,7 @@ fn run(config: Config) -> serde_json::Value {
                 let start = Instant::now();
                 client
                     .copies
-                    .copy(destinations, &chunk.plans, "probe.put_copy_layout")
+                    .copy(destinations, &chunk.plans, false, "probe.put_copy_layout")
                     .unwrap();
                 let seconds = start.elapsed().as_secs_f64();
                 let after = usage();

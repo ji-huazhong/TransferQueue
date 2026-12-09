@@ -21,9 +21,6 @@ use std::mem::MaybeUninit;
 // CPython's fused decoder because per-row pool plans cost more than their copy.
 const PARALLEL_STRING_MIN: usize = 8 * 1024;
 const PARALLEL_COLUMN_MIN: usize = 256 * 1024;
-// Bound speculative ASCII storage for non-ASCII inputs, independently of the
-// complete column size. This is temporary host memory, not a wire size limit.
-const SPECULATIVE_TILE_BYTES: usize = 64 * 1024 * 1024;
 
 fn header(length: usize) -> PyResult<([u8; 5], usize)> {
     let mut bytes = [0u8; 5];
@@ -354,140 +351,9 @@ fn materialize_pooled<'py>(
     rows: &[&[u8]],
     copies: &CopyExecutor,
 ) -> PyResult<Bound<'py, PyList>> {
-    let mut output = Vec::with_capacity(rows.len());
-    let mut start = 0;
-    while start < rows.len() {
-        let mut stop = start + 1;
-        let mut bytes = rows[start].len();
-        while stop < rows.len() && rows[stop].len() <= SPECULATIVE_TILE_BYTES.saturating_sub(bytes)
-        {
-            bytes += rows[stop].len();
-            stop += 1;
-        }
-        let tile = &rows[start..stop];
-        let eligible = tile
-            .iter()
-            .filter(|row| row.len() >= PARALLEL_STRING_MIN)
-            .count();
-        // A few giant rows need byte-balanced copies. Keep the classified path
-        // rather than assigning a giant row to just one worker. It also avoids
-        // speculative allocations larger than the transient memory cap.
-        let owners = if bytes > SPECULATIVE_TILE_BYTES || eligible < copies.limit() {
-            materialize_classified(py, tile, copies)?
-        } else {
-            materialize_tile(py, tile, copies)?
-        };
-        output.extend(owners);
-        start = stop;
-    }
-    let _publish = crate::trace::Span::new(
-        "strings.decode.publish",
-        rows.iter().map(|row| row.len() as u64).sum(),
-    );
-    PyList::new(py, output)
-}
-
-/// Allocate private candidates, then classify and fill each row while it is
-/// local to one worker. No non-ASCII candidate is ever published as a str.
-/// The GIL/input/owner guarantees of materialize_pooled still apply here.
-fn materialize_tile<'py>(
-    py: Python<'py>,
-    rows: &[&[u8]],
-    copies: &CopyExecutor,
-) -> PyResult<Vec<Bound<'py, PyAny>>> {
     let total: usize = rows.iter().map(|row| row.len()).sum();
-    let allocation = crate::trace::Span::new("strings.decode.allocate", total as u64);
-    let mut owners: Vec<Option<Bound<'py, PyAny>>> = Vec::with_capacity(rows.len());
-    let mut destinations = Vec::new();
-    let mut indices = Vec::new();
-    for (index, row) in rows.iter().enumerate() {
-        if row.len() < PARALLEL_STRING_MIN {
-            owners.push(None);
-            continue;
-        }
-        let length = row
-            .len()
-            .try_into()
-            .map_err(|_| PyValueError::new_err("string too large"))?;
-        // SAFETY: a fresh, private allocation with a CPython-initialized header
-        // and terminator. Its content stays unobserved until ASCII validation
-        // and complete filling. Failed candidates are only decref'd.
-        let owner = unsafe {
-            Bound::<PyAny>::from_owned_ptr_or_err(py, pyo3::ffi::PyUnicode_New(length, 127))?
-        };
-        let destination = unsafe {
-            std::slice::from_raw_parts_mut(
-                pyo3::ffi::PyUnicode_1BYTE_DATA(owner.as_ptr()).cast::<MaybeUninit<u8>>(),
-                row.len(),
-            )
-        };
-        owners.push(Some(owner));
-        destinations.push(destination);
-        indices.push(index);
-    }
-    allocation.finish(0);
-    let execution = crate::trace::Span::new("strings.decode.classify_copy", total as u64);
-    let mut ascii = vec![false; indices.len()];
-    let grain = indices.len().div_ceil(copies.limit()).max(1);
-    let context = crate::trace::context();
-    copies
-        .run(|| {
-            destinations
-                .par_chunks_mut(grain)
-                .zip(indices.par_chunks(grain))
-                .zip(ascii.par_chunks_mut(grain))
-                .for_each(|((destinations, indices), flags)| {
-                    let _context = crate::trace::enter(context);
-                    let mut span =
-                        crate::trace::Span::new("strings.decode.classify_copy_worker", 0);
-                    let mut copied = 0;
-                    let mut parts = Vec::new();
-                    for ((destination, &index), flag) in
-                        destinations.iter_mut().zip(indices).zip(flags)
-                    {
-                        let row = rows[index];
-                        *flag = row.is_ascii();
-                        if *flag {
-                            parts.push((row, &mut **destination));
-                            copied += row.len();
-                        }
-                    }
-                    // Batch first-touch copies across private string allocations.
-                    // The existing copier fully overwrites denied/partial calls.
-                    crate::copy_executor::copy_scatter(&mut parts, true);
-                    span.set_bytes(copied as u64);
-                });
-        })
-        .map_err(PyRuntimeError::new_err)?;
-    execution.finish(0);
-    drop(destinations); // All workers joined before any candidate is released.
-    for (&index, valid) in indices.iter().zip(ascii) {
-        if !valid {
-            owners[index] = None;
-        }
-    }
-    let fallback_bytes = rows
-        .iter()
-        .zip(&owners)
-        .filter(|(_, owner)| owner.is_none())
-        .map(|(row, _)| row.len() as u64)
-        .sum();
-    let _fallback = crate::trace::Span::new("strings.decode.fallback", fallback_bytes);
-    // Strict decoders run in original row order, including short inputs. This
-    // preserves the first Unicode error even if a later row was classified
-    // earlier. No partial result list escapes on any failure.
-    rows.iter()
-        .zip(owners)
-        .map(|(row, owner)| owner.map_or_else(|| decode_utf8(py, row), Ok))
-        .collect()
-}
-
-fn materialize_classified<'py>(
-    py: Python<'py>,
-    rows: &[&[u8]],
-    copies: &CopyExecutor,
-) -> PyResult<Vec<Bound<'py, PyAny>>> {
-    let total: usize = rows.iter().map(|row| row.len()).sum();
+    // Classify before allocating so every parallel destination is final output.
+    // One byte-balanced copy admits all rows to the existing shared pool.
     let classification = crate::trace::Span::new("strings.decode.classify", total as u64);
     let ascii: Vec<bool> = copies
         .run(|| {
@@ -543,8 +409,9 @@ fn materialize_classified<'py>(
     // every destination borrow, including the pool's synchronous join.
     let execution = crate::trace::Span::new("strings.decode.execute", total as u64);
     copies
-        .copy(destinations, &plans, "strings.decode.copy")
+        .copy(destinations, &plans, true, "strings.decode.copy")
         .map_err(PyRuntimeError::new_err)?;
     execution.finish(0);
-    Ok(owners)
+    let _publish = crate::trace::Span::new("strings.decode.publish", total as u64);
+    PyList::new(py, owners)
 }

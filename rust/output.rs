@@ -819,7 +819,7 @@ impl WriteGrant {
         let plans = plans?;
         let bytes: usize = plans.iter().map(CopyPlan::len).sum();
         let copy = trace::Span::new("output.copy", bytes as u64);
-        let result = executor.copy(self.destinations(), &plans, "output.copy_worker");
+        let result = executor.copy(self.destinations(), &plans, false, "output.copy_worker");
         copy.finish(i32::from(result.is_err()));
         result?;
         self.completed = true;

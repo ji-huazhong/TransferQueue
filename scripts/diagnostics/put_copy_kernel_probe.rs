@@ -125,7 +125,7 @@ fn run_kernels(config: Config) -> serde_json::Value {
                 let start = Instant::now();
                 client
                     .copies
-                    .copy(destinations, &chunk.plans, "probe.copy_kernel")
+                    .copy(destinations, &chunk.plans, false, "probe.copy_kernel")
                     .unwrap();
                 let seconds = start.elapsed().as_secs_f64();
                 let after = usage();
