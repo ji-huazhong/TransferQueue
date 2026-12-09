@@ -232,6 +232,7 @@ pub struct Work {
     pub ranges: Vec<Range<usize>>,
     pub rows: Range<usize>,
     pub context: trace::Context,
+    pub(crate) snapshot_capacity: Option<usize>,
     index: usize,
     permit: Permit,
 }
@@ -300,9 +301,14 @@ impl PutRun {
             {
                 self.consume()?;
             }
+            let bytes = self.plan.weights[self.next];
+            // Charge the allocation, including spare capacity, before copying.
+            // Capacity classes keep nearby variable-length chunks on the same
+            // cached addresses without changing their rows or wire lengths.
+            let snapshot_capacity = self.client.snapshot_capacity(bytes, self.budget.capacity);
             let permit = self
                 .budget
-                .reserve(self.plan.weights[self.next], self.pending.is_empty())?;
+                .reserve(snapshot_capacity.unwrap_or(bytes), self.pending.is_empty())?;
             let Some(permit) = permit else {
                 self.consume()?;
                 continue;
@@ -329,6 +335,7 @@ impl PutRun {
                 ranges,
                 rows: rows.clone(),
                 context,
+                snapshot_capacity,
                 index,
                 permit,
             }));
@@ -337,8 +344,12 @@ impl PutRun {
 
     #[cfg(test)]
     pub fn snapshot(&mut self, work: &Work, payload: &[&[u8]]) -> Result<PreparedRequest> {
-        self.client
-            .snapshot_put(&work.request, payload, &mut self.profile)
+        self.client.snapshot_put(
+            &work.request,
+            payload,
+            work.snapshot_capacity,
+            &mut self.profile,
+        )
     }
 
     pub fn snapshot_sources(
@@ -346,8 +357,12 @@ impl PutRun {
         work: &Work,
         payload: &[crate::copy_executor::CopyPlan<'_>],
     ) -> Result<PreparedRequest> {
-        self.client
-            .snapshot_put_sources(&work.request, payload, &mut self.profile)
+        self.client.snapshot_put_sources(
+            &work.request,
+            payload,
+            work.snapshot_capacity,
+            &mut self.profile,
+        )
     }
 
     /// Submission or error draining may wait for I/O. Run outside the GIL.
@@ -425,6 +440,60 @@ mod tests {
                 shape: vec![size],
                 size,
             },
+        }
+    }
+
+    #[test]
+    fn capacity_classes_reserve_spare_bytes_without_enlarging_the_budget() {
+        for (capacity, cache_bytes, expected) in [
+            (20, 128, 20),
+            (31, 128, 20),
+            (40, 128, 32),
+            (40, 24, 20),
+            (40, 0, 20),
+        ] {
+            let client = Arc::new(
+                Client::new(
+                    "ucx".into(),
+                    vec!["tcp://127.0.0.1:6000".into()],
+                    1,
+                    Duration::from_secs(1),
+                    1,
+                    1,
+                    cache_bytes,
+                )
+                .unwrap(),
+            );
+            let budget = Budget::new(capacity, 2, 1.0).unwrap();
+            let plan = PutPlan::new(
+                vec!["a".into(), "b".into()],
+                "p".into(),
+                vec![dense(10)],
+                None,
+                None,
+                20,
+            )
+            .unwrap();
+            let mut run = PutRun::new(
+                client.clone(),
+                plan,
+                budget.clone(),
+                RequestProfile::new(false),
+            );
+            let work = run.advance().unwrap().unwrap();
+            assert_eq!(work.snapshot_capacity, Some(expected));
+            assert_eq!(budget.usage().unwrap(), (expected, 1));
+            assert!(
+                budget
+                    .reserve(capacity - expected + 1, false)
+                    .unwrap()
+                    .is_none()
+            );
+            let prepared = run.snapshot(&work, &[&[7; 20]]).unwrap();
+            drop(prepared);
+            drop(work);
+            assert_eq!(budget.usage().unwrap(), (0, 0));
+            client.close();
         }
     }
 

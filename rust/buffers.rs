@@ -177,6 +177,16 @@ impl BufferPool {
     /// Retain the initialized prefix for private overwrite copies. Ordinary
     /// consumers use take(), which never exposes bytes from a previous request.
     pub(crate) fn take_initialized(&self, length: usize) -> Vec<u8> {
+        self.take_matching(length, length.saturating_mul(2))
+    }
+
+    /// A caller charging capacity to its admission budget cannot reuse a larger
+    /// allocation, even when its logical payload would fit that allocation.
+    pub(crate) fn take_reserved(&self, capacity: usize) -> Vec<u8> {
+        self.take_matching(capacity, capacity)
+    }
+
+    fn take_matching(&self, length: usize, largest: usize) -> Vec<u8> {
         let trace = crate::trace::Span::new(self.trace_stage, length as u64);
         if length == 0 || length > self.max_bytes {
             let result = Vec::with_capacity(length);
@@ -186,7 +196,7 @@ impl BufferPool {
         let mut idle = self.idle.lock().unwrap();
         let best = idle
             .by_capacity
-            .range(length..=length.saturating_mul(2))
+            .range(length..=largest)
             .next()
             .map(|(&capacity, _)| capacity);
         if let Some(capacity) = best {
@@ -203,7 +213,7 @@ impl BufferPool {
             idle.by_capacity
                 .last_key_value()
                 .map(|(&capacity, _)| capacity)
-                .filter(|&capacity| capacity > length.saturating_mul(2))
+                .filter(|&capacity| capacity > largest)
                 .map(|capacity| idle.remove(capacity))
         } else {
             None
@@ -365,6 +375,29 @@ mod tests {
         assert_eq!(shorter.len(), 600);
         buffers.recycle(shorter);
         assert!(buffers.take(600).is_empty());
+    }
+
+    #[test]
+    fn reserved_capacity_reuses_variable_lengths_without_exceeding_credit() {
+        let pool = BufferPool::new("test.pool", 256);
+        pool.recycle(vec![9; 128]);
+        let mut bytes = pool.take_reserved(64);
+        assert_eq!(bytes.capacity(), 64);
+        assert!(bytes.is_empty());
+        let address = bytes.as_ptr();
+        for length in [33, 61, 47, 64] {
+            bytes.resize(length, 7);
+            pool.recycle(bytes);
+            bytes = pool.take_reserved(64);
+            assert_eq!(bytes.as_ptr(), address);
+            assert_eq!(bytes.capacity(), 64);
+            assert_eq!(bytes.len(), length);
+        }
+        pool.recycle(bytes);
+        assert_eq!(pool.idle.lock().unwrap().bytes, 192);
+        let narrower = pool.take_reserved(32);
+        assert_eq!(narrower.capacity(), 32);
+        assert!(narrower.is_empty());
     }
 
     #[test]

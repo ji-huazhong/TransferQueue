@@ -179,6 +179,7 @@ fn run(config: Config, backend: &str, endpoints: Vec<String>) -> serde_json::Val
                 loop {
                     let weight =
                         (config.rows - produced * rows_per_chunk).min(rows_per_chunk) * row_size;
+                    let weight = client.snapshot_capacity(weight, config.capacity).unwrap_or(weight);
                     let (used, slots) = budget.usage().unwrap();
                     if weight > config.capacity - used || slots == config.slots {
                         if !window.is_empty() {
@@ -224,7 +225,7 @@ fn run(config: Config, backend: &str, endpoints: Vec<String>) -> serde_json::Val
                 if mode == "serial" {
                     let (index, work, payload) = window.pop().unwrap();
                     let prepared = client
-                        .snapshot_put(&work.request, &payload, &mut RequestProfile::new(false))
+                        .snapshot_put(&work.request, &payload, work.snapshot_capacity, &mut RequestProfile::new(false))
                         .unwrap();
                     submit(
                         (index, work, prepared, start.elapsed().as_secs_f64()),
@@ -246,6 +247,7 @@ fn run(config: Config, backend: &str, endpoints: Vec<String>) -> serde_json::Val
                                     let prepared = client.snapshot_put(
                                         &work.request,
                                         &payload,
+                                        work.snapshot_capacity,
                                         &mut RequestProfile::new(false),
                                     );
                                     assert!(

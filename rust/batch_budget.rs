@@ -16,7 +16,7 @@ struct State {
 }
 
 pub struct Budget {
-    capacity: usize,
+    pub(crate) capacity: usize,
     slots: usize,
     timeout: Duration,
     pid: u32,

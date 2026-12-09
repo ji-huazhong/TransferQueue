@@ -374,6 +374,17 @@ impl Client {
         self.send_buffers.as_ref()
     }
 
+    /// Round only when the allocation fits both admission and idle caching.
+    /// Callers reserve this capacity before copying any payload.
+    pub(crate) fn snapshot_capacity(&self, bytes: usize, budget: usize) -> Option<usize> {
+        self.send_buffers.as_ref().map(|pool| {
+            bytes
+                .checked_next_power_of_two()
+                .filter(|&capacity| capacity <= budget && capacity <= pool.max_bytes)
+                .unwrap_or(bytes)
+        })
+    }
+
     pub fn call(&self, packet: &[&[u8]], profile: &mut RequestProfile) -> Result<Packet> {
         self.check_process()?;
         let _routing = crate::trace::Span::new("routing.call", 0);
@@ -472,7 +483,7 @@ impl Client {
             Plan::Routed(request, groups) => (request, groups),
         };
         profile.record("routing_prepare");
-        let packets = self.copy_groups(&request, payload, groups)?;
+        let packets = self.copy_groups(&request, payload, groups, None)?;
         profile.record("scatter_snapshot");
         Ok(PreparedRequest(Prepared::Routed(request, packets)))
     }
@@ -482,12 +493,12 @@ impl Client {
         request: &Request,
         payload: &[CopyPlan<'_>],
         groups: Vec<(usize, Vec<usize>)>,
+        reserved_capacity: Option<usize>,
     ) -> Result<Vec<ShardRequest>> {
         let observing = crate::copy_observation::enabled();
         let preparing = observing.then(|| crate::trace::Span::new("copy.routing_prepare", 0));
         let mut shards = vec![];
         let mut plans = vec![];
-        let mut data = vec![];
         let mut spans = vec![];
         let mut lengths = vec![];
         for (endpoint, positions) in groups {
@@ -514,24 +525,6 @@ impl Client {
             let header = rmp_serde::to_vec_named(&part).map_err(|e| e.to_string())?;
             span.set_bytes(selected.iter().map(|p| p.len() as u64).sum());
             lengths.push(selected.iter().map(CopyPlan::len).collect::<Vec<_>>());
-            // UCX can register all column ranges from one allocation. ZMQ
-            // retains its per-frame owned buffers and existing Vec handoff.
-            let selected = if self.send_buffers.is_some() {
-                vec![CopyPlan::new(
-                    selected
-                        .iter()
-                        .flat_map(|p| p.pieces().iter().copied())
-                        .collect(),
-                )?]
-            } else {
-                selected
-            };
-            data.extend(selected.iter().map(|plan| {
-                self.send_buffers.as_ref().map_or_else(
-                    || Vec::with_capacity(plan.len()),
-                    |pool| pool.take_initialized(plan.len()),
-                )
-            }));
             plans.extend(selected);
             shards.push(ShardRequest {
                 endpoint,
@@ -541,6 +534,30 @@ impl Client {
             });
             spans.push(span);
         }
+        // A single slab bounds total allocated capacity independently of the
+        // shard count. Each packet still maps and sends only its own byte ranges.
+        let mut data = if let Some(pool) = &self.send_buffers {
+            let combined = CopyPlan::new(
+                plans
+                    .iter()
+                    .flat_map(|plan| plan.pieces().iter().copied())
+                    .collect(),
+            )?;
+            let bytes = match reserved_capacity {
+                Some(capacity) if capacity < combined.len() => {
+                    return Err("snapshot allocation exceeds reserved capacity".into());
+                }
+                Some(capacity) => pool.take_reserved(capacity),
+                None => pool.take_initialized(combined.len()),
+            };
+            plans = vec![combined];
+            vec![bytes]
+        } else {
+            plans
+                .iter()
+                .map(|plan| Vec::with_capacity(plan.len()))
+                .collect()
+        };
         if let Some(preparing) = preparing {
             preparing.finish(0);
         }
@@ -555,17 +572,17 @@ impl Client {
             span.finish(i32::from(copied.is_err()));
         }
         copied?;
-        let mut data = data.into_iter();
+        let frames = if self.send_buffers.is_some() {
+            Frame::split_payload(
+                data.remove(0),
+                &lengths.iter().flatten().copied().collect::<Vec<_>>(),
+            )?
+        } else {
+            data.into_iter().map(Frame::Owned).collect()
+        };
+        let mut frames = frames.into_iter();
         for (shard, lengths) in shards.iter_mut().zip(lengths) {
-            if self.send_buffers.is_some() {
-                shard
-                    .packet
-                    .extend(Frame::split_payload(data.next().unwrap(), &lengths)?);
-            } else {
-                shard
-                    .packet
-                    .extend(data.by_ref().take(lengths.len()).map(Frame::Owned));
-            }
+            shard.packet.extend(frames.by_ref().take(lengths.len()));
         }
         Ok(shards)
     }
@@ -577,19 +594,21 @@ impl Client {
         &self,
         request: &Request,
         payload: &[&[u8]],
+        reserved_capacity: Option<usize>,
         profile: &mut RequestProfile,
     ) -> Result<PreparedRequest> {
         let plans = payload
             .iter()
             .map(|bytes| CopyPlan::new(vec![*bytes]))
             .collect::<Result<Vec<_>>>()?;
-        self.snapshot_put_sources(request, &plans, profile)
+        self.snapshot_put_sources(request, &plans, reserved_capacity, profile)
     }
 
     pub(crate) fn snapshot_put_sources(
         &self,
         request: &Request,
         payload: &[CopyPlan<'_>],
+        reserved_capacity: Option<usize>,
         profile: &mut RequestProfile,
     ) -> Result<PreparedRequest> {
         self.check_process()?;
@@ -621,7 +640,7 @@ impl Client {
         if let Some(validating) = validating {
             validating.finish(0);
         }
-        let packets = self.copy_groups(request, payload, groups)?;
+        let packets = self.copy_groups(request, payload, groups, reserved_capacity)?;
         profile.record("scatter_snapshot");
         Ok(PreparedRequest(Prepared::Routed(
             Box::new(request.clone()),
@@ -2092,7 +2111,7 @@ mod tests {
     }
 
     #[test]
-    fn ucx_snapshots_keep_one_owned_region_per_shard_and_preserve_ragged_columns() {
+    fn ucx_snapshots_share_one_slab_and_preserve_ragged_shard_ranges() {
         let mut request = request();
         request.fields.push(Field {
             name: "ragged".into(),
@@ -2130,6 +2149,8 @@ mod tests {
                     .collect(),
                 _ => panic!("expected snapshot"),
             };
+            let mut offset = 0;
+            let mut shared_owner = None;
             for (positions, packet) in shards {
                 let a: Vec<u8> = positions
                     .iter()
@@ -2152,9 +2173,12 @@ mod tests {
                 let Frame::Shared { owner, range } = fields["x"] else {
                     panic!("snapshot must be shared ranges")
                 };
-                let dense_start = if units == 1 { 0 } else { b.len() };
+                let dense_start = offset + if units == 1 { 0 } else { b.len() };
                 assert_eq!(range, &(dense_start..dense_start + a.len()));
-                assert_eq!(owner.len(), a.len() + b.len());
+                assert_eq!(owner.len(), 184);
+                if let Some(previous) = shared_owner.replace(Arc::as_ptr(owner)) {
+                    assert_eq!(previous, Arc::as_ptr(owner));
+                }
                 if !b.is_empty() {
                     let Frame::Shared {
                         owner: second,
@@ -2164,10 +2188,12 @@ mod tests {
                         panic!("ragged column lost its range")
                     };
                     assert!(Arc::ptr_eq(owner, second));
-                    let ragged_start = if units == 1 { a.len() } else { 0 };
+                    let ragged_start = offset + if units == 1 { a.len() } else { 0 };
                     assert_eq!(range, &(ragged_start..ragged_start + b.len()));
                 }
+                offset += a.len() + b.len();
             }
+            assert_eq!(offset, 184);
         }
     }
 
@@ -2186,13 +2212,14 @@ mod tests {
         for backend in ["zmq", "ucx"] {
             for callback in [false, true] {
                 request.callback = callback.then(|| Value::Binary(vec![7]));
-                for units in [1, 3] {
+                for units in [1, 3, 8] {
                     let client = client_backend(units, backend);
                     let mut source: Vec<Vec<u8>> = (1..=3).map(|n| vec![n; 64]).collect();
                     let prepared = client
                         .snapshot_put(
                             &request,
                             &source.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+                            (backend == "ucx").then_some(256),
                             &mut RequestProfile::new(false),
                         )
                         .unwrap();
@@ -2201,6 +2228,7 @@ mod tests {
                         panic!("expected shards")
                     };
                     assert_eq!(original.fields, request.fields);
+                    let mut shared_owner = None;
                     for shard in shards {
                         let part: Request =
                             rmp_serde::from_slice(shard.packet[0].as_ref()).unwrap();
@@ -2242,7 +2270,11 @@ mod tests {
                             assert_eq!(a.end, b.start);
                             // A combined a/b export ends before unrelated data.
                             assert_eq!(b.end, hidden.start);
-                            assert_eq!(owner.len(), shard.positions.len() * 12);
+                            assert_eq!(owner.len(), 192);
+                            assert_eq!(owner.capacity(), 256);
+                            if let Some(previous) = shared_owner.replace(Arc::as_ptr(owner)) {
+                                assert_eq!(previous, Arc::as_ptr(owner));
+                            }
                         }
                     }
                 }
