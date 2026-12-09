@@ -1,0 +1,264 @@
+{
+  "verified": true,
+  "results": [
+    {
+      "label": "before",
+      "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+      "case": "complex-medium",
+      "allocations": [
+        {
+          "start_seconds": 0.157140042,
+          "wall_seconds": 0.127573074,
+          "thread_cpu_seconds": 0.021944771,
+          "payload_bytes": 536870912,
+          "caller_samples": 13,
+          "caller_states": {
+            "D": 10,
+            "R": 3
+          },
+          "mprotect_write_lock_samples": 8,
+          "overlapping_copy_page_fault_samples": 16,
+          "activity_at_write_wait_samples": [
+            {
+              "at_seconds": 0.163129074,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.173783425,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.203279591,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.233480638,
+              "output_copy_threads": 7,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.253583275,
+              "output_copy_threads": 7,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.263712177,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.273860683,
+              "output_copy_threads": 3,
+              "kernel_copy_calls": 1,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.283773278,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            }
+          ]
+        },
+        {
+          "start_seconds": 0.354884925,
+          "wall_seconds": 0.013890347,
+          "thread_cpu_seconds": 0.009473613,
+          "payload_bytes": 536870912,
+          "caller_samples": 1,
+          "caller_states": {
+            "D": 1
+          },
+          "mprotect_write_lock_samples": 1,
+          "overlapping_copy_page_fault_samples": 0,
+          "activity_at_write_wait_samples": [
+            {
+              "at_seconds": 0.364067117,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            }
+          ]
+        },
+        {
+          "start_seconds": 0.43340181,
+          "wall_seconds": 0.008709929,
+          "thread_cpu_seconds": 0.008668791,
+          "payload_bytes": 536870912,
+          "caller_samples": 1,
+          "caller_states": {
+            "R": 1
+          },
+          "mprotect_write_lock_samples": 0,
+          "overlapping_copy_page_fault_samples": 0,
+          "activity_at_write_wait_samples": []
+        },
+        {
+          "start_seconds": 0.502719466,
+          "wall_seconds": 0.008464133,
+          "thread_cpu_seconds": 0.008423146,
+          "payload_bytes": 536870912,
+          "caller_samples": 1,
+          "caller_states": {
+            "R": 1
+          },
+          "mprotect_write_lock_samples": 0,
+          "overlapping_copy_page_fault_samples": 0,
+          "activity_at_write_wait_samples": []
+        },
+        {
+          "start_seconds": 0.572678701,
+          "wall_seconds": 0.008371941,
+          "thread_cpu_seconds": 0.008326199,
+          "payload_bytes": 536870912,
+          "caller_samples": 1,
+          "caller_states": {
+            "R": 1
+          },
+          "mprotect_write_lock_samples": 0,
+          "overlapping_copy_page_fault_samples": 0,
+          "activity_at_write_wait_samples": []
+        }
+      ],
+      "sampler": {
+        "errors": {},
+        "iterations": 8467,
+        "elapsed": 85.15301814675331,
+        "max_iteration_seconds": 0.010284679010510445,
+        "max_discovery_seconds": 0.006914865225553513
+      }
+    },
+    {
+      "label": "after",
+      "source": "4f35ac54574ef4e2d9a385692430946f0c5e0d12",
+      "case": "complex-medium",
+      "allocations": [
+        {
+          "start_seconds": 0.163129602,
+          "wall_seconds": 0.020478428,
+          "thread_cpu_seconds": 0.010272631,
+          "payload_bytes": 536870912,
+          "caller_samples": 0,
+          "caller_states": {},
+          "mprotect_write_lock_samples": 0,
+          "overlapping_copy_page_fault_samples": 1,
+          "activity_at_write_wait_samples": []
+        },
+        {
+          "start_seconds": 0.246587379,
+          "wall_seconds": 0.01053643,
+          "thread_cpu_seconds": 0.008988525,
+          "payload_bytes": 536870912,
+          "caller_samples": 1,
+          "caller_states": {
+            "D": 1
+          },
+          "mprotect_write_lock_samples": 0,
+          "overlapping_copy_page_fault_samples": 0,
+          "activity_at_write_wait_samples": []
+        },
+        {
+          "start_seconds": 0.348900003,
+          "wall_seconds": 0.057021846,
+          "thread_cpu_seconds": 0.014527396,
+          "payload_bytes": 536870912,
+          "caller_samples": 5,
+          "caller_states": {
+            "D": 5
+          },
+          "mprotect_write_lock_samples": 4,
+          "overlapping_copy_page_fault_samples": 4,
+          "activity_at_write_wait_samples": [
+            {
+              "at_seconds": 0.353243262,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.363346649,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.383282714,
+              "output_copy_threads": 5,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            },
+            {
+              "at_seconds": 0.393477781,
+              "output_copy_threads": 8,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            }
+          ]
+        },
+        {
+          "start_seconds": 0.471233733,
+          "wall_seconds": 0.01226846,
+          "thread_cpu_seconds": 0.009262312,
+          "payload_bytes": 536870912,
+          "caller_samples": 1,
+          "caller_states": {
+            "D": 1
+          },
+          "mprotect_write_lock_samples": 1,
+          "overlapping_copy_page_fault_samples": 1,
+          "activity_at_write_wait_samples": [
+            {
+              "at_seconds": 0.473799167,
+              "output_copy_threads": 2,
+              "kernel_copy_calls": 0,
+              "region_maps": 0
+            }
+          ]
+        },
+        {
+          "start_seconds": 0.545610896,
+          "wall_seconds": 0.008904713,
+          "thread_cpu_seconds": 0.008843271,
+          "payload_bytes": 536870912,
+          "caller_samples": 1,
+          "caller_states": {
+            "R": 1
+          },
+          "mprotect_write_lock_samples": 0,
+          "overlapping_copy_page_fault_samples": 0,
+          "activity_at_write_wait_samples": []
+        }
+      ],
+      "sampler": {
+        "errors": {
+          "stack:2": 1
+        },
+        "iterations": 8497,
+        "elapsed": 85.45432973466814,
+        "max_iteration_seconds": 0.009864827618002892,
+        "max_discovery_seconds": 0.006865564733743668
+      }
+    }
+  ],
+  "limits": [
+    "Samples are sparse and state may change between proc reads; counts are not blocked-time measurements.",
+    "Coincident copy/page-fault activity does not identify the owner of the memory-map lock.",
+    "Allocation intervals are inside string materialization and overlap native transfer/copy intervals.",
+    "Only pre-existing task-owned traces are analyzed. No new instrumentation or runtime settings were applied."
+  ],
+  "date": "2026-12-09",
+  "diagnostic": true,
+  "acceptance_run": false,
+  "reference": "2026-12-09-object-aware-groups.json",
+  "candidate_status": "Object-weighted grouping was withdrawn; this is additional analysis of the retained records, not a new performance run.",
+  "hardware": "8 x 200 Gb/s NVIDIA ConnectX-7 PF, RoCE v2 per node"
+}
