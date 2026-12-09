@@ -10,17 +10,24 @@ Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合回归，
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。
-[恢复分组后的 UCX 回归](2026-12-09-restored-group-validation.md)发现一条
-遗留测试仍要求强制拆组，双端各 **50 passed、2 failed**，候选尚无吞吐。
-现改为按实际在途槽位检查额度回收，保留全部快照和解码检查；完整本地
-Python **1,099 passed、35 skipped**，`014490f` 正在双端复验及六组对照。
-完整基线六组数据及 Complex Large 结果释放增至 **1.048 秒**的证据一并保留；
-失败任务不计作联合性能验收。
+[恢复统一分组后的六组对照](2026-12-09-restored-group-profile.md)已完成双端核验。
+`014490f` 的 PUT / GET / E2E：普通 Small **16.38 / 17.71 / 17.02**、
+Medium **112.81 / 146.55 / 127.49**、Large **171.54 / 198.43 / 184.01**；
+Complex Small **16.30 / 16.19 / 16.25**、Medium **63.77 / 64.95 / 64.36**、
+Large **104.27 / 98.77 / 101.44 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7
+RoCE v2 HCAs**，16 SU、ready、全远端，首轮 profiling，GET 包含完整结果释放。
+候选双端 UCX 专项各 **52 passed**；本地 Python **1,099 passed、35 skipped**。
+Complex Medium 形状提取 **117 → 10 ms**，完整 PUT **939 → 842 ms**；
+Small Read 等待仍波动，Large GET 的改善主要来自结果释放缩短，不能全计为
+源码收益。普通 Small GET、Complex Medium 双向、Complex Large GET 未过线，
+六组四轮无采集验收仍待完成。[上次失败及测试修正](2026-12-09-restored-group-validation.md)
+完整保留，未用后续成功改写历史失败。
 [变长列路由行视图候选](2026-12-09-nested-row-views.md)直接从公开缓冲元数据
 创建相同行视图，减少逐行 Python 检查，保持 parser 列表与数据所有权语义。
 专项 **30 passed、4 skipped**；全量 **1,098 passed、35 skipped**，另有一个
-Ray 启动阶段的系统进程读取错误，原环境独立复验通过。尚无候选 E2E 收益，
-不在已冻结的形状提取对照中，不改变分组、并发或预算。
+Ray 启动阶段的系统进程读取错误，原环境独立复验通过。后续完整本地回归及
+组合 E2E 已通过上方核验，路由准备的完整变化见最新对照；该改动不在此前
+形状提取对照中，也不改变分组、并发或预算。
 [变长列形状提取候选](2026-12-09-jagged-schema.md)直接使用公开长度元数据，
 减少 PUT 前后创建行视图的重复工作。完整 Python **1,088 passed、35 skipped**；
 六组同节点首轮 profiling 已核验，候选双端专项均 **41 passed**。
@@ -48,7 +55,7 @@ ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果�
 [对象列独立完成候选](2026-12-09-independent-object-columns.md)拆开对象列
 的接收与解码边界，现已撤回，保留两次完整对照。恢复后的完整 Rust
 **191 passed、4 ignored**，Python **1,099 passed、35 skipped**，扩展已重建；
-恢复组合的六组 E2E 仍待验证。纯 Tensor 分组不变；
+恢复组合的最新六组 E2E 见上方记录。纯 Tensor 分组不变；
 六组同节点首轮 profiling 已完整核验，双端 UCX 专项各 **34 passed**。
 Complex Large PUT / GET / E2E 为 **99.79 / 103.47 / 101.60 Gb/s**，
 但 Complex Medium 为 **56.84 / 63.07 / 59.79 Gb/s**，低于基线。
