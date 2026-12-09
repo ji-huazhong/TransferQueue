@@ -1,6 +1,6 @@
 # Read 提交之间推进 UCX
 
-状态：候选待 Linux/UCX 回归和同节点 E2E 对照，没有性能收益结论。
+状态：已提交 Linux/UCX 回归和同节点 E2E 对照，等待运行，没有性能收益结论。
 
 [Small 协议记录](2026-12-09-small-read-protocol.md)将最长约 100 ms 的等待
 定位到 Read WQE 已提交之后。慢片段集中在部分 QP 的首次 Read，以及这些
@@ -17,8 +17,10 @@ Read 尚未完成时提交的后续片段。该相关性不能单独证明网络
 轮询间隔仅几十微秒，不能把全部慢请求归因于原提交循环。是否保留取决于
 完整 E2E 与请求时间线，不以更多轮询或局部等待减少作为达标依据。
 
-本地默认 Rust **192 passed、4 ignored**，compileall 与 diff 检查通过。
-Python 全量 **1,079 passed、35 skipped、4 warnings**，699.56 秒。
+恢复原字节均衡分组后，本地默认 Rust **191 passed、4 ignored**，compileall
+与 diff 检查通过。重建扩展后的 Python 全量 **1,079 passed、35 skipped、
+4 warnings**，687.09 秒。此前恢复分组前的组合为 Rust 192 passed、4 ignored，
+Python 1,079 passed、35 skipped、4 warnings，699.56 秒。
 默认 macOS 构建和该 Python 扩展不包含 UCX C shim；以上结果不构成
 本次 UCX 改动的执行验证，后续双端任务必须通过真实 UCX 功能门禁。
 测试继续采用原负载、16 SU、双节点全远端、ready、固定资源和完整 API

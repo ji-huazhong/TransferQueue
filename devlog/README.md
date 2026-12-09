@@ -15,16 +15,16 @@
 Medium **58.16 / 67.21 / 62.36 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7
 PF，RoCE v2**，16 SU、ready、双节点全远端、首轮 profiling。Small 和
 Complex 目标未达到，最终六组四轮无采集验收仍待完成。
-[Read 提交间推进 UCX](2026-12-09-read-refill-progress.md)为下一待测候选，
-保持原并发和字节预算；本地 Rust **192 passed、4 ignored**、Python
+[Read 提交间推进 UCX](2026-12-09-read-refill-progress.md)已提交同节点对照，
+保持原并发和字节预算；恢复原分组后本地 Rust **191 passed、4 ignored**、Python
 **1,079 passed、35 skipped**，但 macOS 不执行本次 UCX C 修改，不能替代
-双端 UCX 回归和性能验证。以上本地计数属于恢复原分组之前的组合。
+双端 UCX 回归和性能验证。性能结果待运行后核验。
 [对象行包装函数诊断](2026-12-09-object-call-profile.md)已完整核验：5 列、
 20,480 个行对象触发约 100 万次调用；原阶段采集的包装 **241.9 ms** 内包含
 全代 GC **113.1 ms**。同源码 Complex Medium PUT / GET / E2E 为 **59.63 /
 66.14 / 62.72 Gb/s**；增加 cProfile 后为 **56.38 / 48.09 / 51.91 Gb/s**，
 后者只用于定位调用成本。每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**。
-没有新增产品收益；下一候选让连续列分组考虑对象物化工作，实际字节预算不变。
+没有新增产品收益；后续对象物化分组候选已完成对照并撤回，见上方记录。
 [Small Read 协议诊断](2026-12-09-small-read-protocol.md)已完整核验：最长
 请求的 8 个片段在约 15 μs 内提交，最慢片段等待 CQ 完成约 **100.25 ms**，
 期间最大轮询间隔约 **41 μs**。等待已定位到提交之后，设备、PCIe、网络及
