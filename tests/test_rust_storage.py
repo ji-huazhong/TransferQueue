@@ -684,7 +684,7 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             backend="ucx",
             concurrency=2,
             chunk_bytes=256 * 1024,
-            pipeline_depth=2,
+            pipeline_depth=1,
             inflight_bytes=512 * 1024,
         )
         layout, _ = client._call("layout", first.partition, ["0"], select_fields=["z_label", "x"])
@@ -695,7 +695,8 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             for store in stores
         ]
         output = _rust.ReadBatch.from_batches(plans, [[row * 3 + unit for row in range(33)] for unit in range(3)])
-        assert len(output.plans()) > 2  # Completed groups must release credit for later columns.
+        # A completed group must release credit before the next can start.
+        assert len(output.plans()) > client._chunk_budget.slots
         del plans  # The merged plan must retain every snapshot itself.
         with pytest.raises(RuntimeError, match="incomplete"):
             output.finish()
