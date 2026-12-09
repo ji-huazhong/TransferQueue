@@ -5,9 +5,10 @@
 
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**；Complex Medium 的 PUT、GET 各 **80 Gb/s**，Complex
-Small / Large 同规模、同方向吞吐达到普通数据的 **0.8 倍**。
-Complex Medium 按最新要求采用固定门槛，每方向耗时应不超过 **0.671093 秒**；
-不再用普通 Medium 的比例判定。历史记录保留当时的目标与测量。
+Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 同方向吞吐达到普通
+Small 的 **0.8 倍**。Complex Medium / Large 采用固定门槛，每方向耗时
+分别应不超过 **0.671093 / 3.932168 秒**，不再用普通数据的比例判定。
+历史记录保留当时的目标与测量。
 后续将三种 Complex 规模与普通数据一起核对，记录完整 API、准备、注册、
 复制及对象构造。Small / Large 最近完整四轮仍来自
 [六组旧版基线](2026-12-09-six-case-baseline.md)，不能用 Medium 的局部优化
