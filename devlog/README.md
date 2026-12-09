@@ -8,7 +8,8 @@
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
 [复用相邻容量的 PUT 快照](2026-12-09-neighbor-capacity-reuse.md)继续减少
 较短请求的地址更换，仍按实际容量计入原预算。完整 Rust **189 passed、
-4 ignored**，包含首次失败及重跑的说明；Python 全量进行中，尚无 E2E
+4 ignored**，包含首次失败及重跑的说明；Python 全量 **1,074 passed、
+35 skipped**，尚无 E2E
 收益结论。下面正在运行的容量分档对照不包含这项后续改动。
 
 [按实际容量计费的 PUT 快照复用](2026-12-09-put-capacity-classes.md)候选
