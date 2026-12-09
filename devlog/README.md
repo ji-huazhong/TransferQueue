@@ -5,8 +5,8 @@
 
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**；Complex Medium 的 PUT、GET 各 **80 Gb/s**，Complex
-Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合回归，
-当前没有指定独立门槛。按同源码、同节点和相同轮次比较，
+Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
+**30 Gb/s**。按同源码、同节点和相同轮次比较，
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。

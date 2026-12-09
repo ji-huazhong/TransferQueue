@@ -2,7 +2,8 @@
 
 用户最新目标为普通 Large PUT / GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，Complex Medium PUT / GET 各 **80 Gb/s**，Complex Large
-PUT / GET 各 **100 Gb/s**。Complex Small 继续检查回归，未指定独立门槛。
+PUT / GET 各 **100 Gb/s**。12 月 10 日补充 Complex Small PUT / GET 各
+**30 Gb/s**，同样逐方向检查。
 历史目标曾使用普通数据的 0.8 倍；当前独立门槛按最新目标同步，历史测量
 不改写，目标调整不计作实现收益。
 
