@@ -1,0 +1,43 @@
+{
+  "results": [
+    {
+      "label": "before",
+      "source": "971c0159715ab2d09237ea080e7cb1f115707ffd",
+      "workload": "normal-large",
+      "server_copy_window_seconds": 4.013407789,
+      "before_margin_seconds": 0.269167957,
+      "after_margin_seconds": 0.218306523,
+      "host_counter_deltas": {
+        "thp_fault_alloc": 13616,
+        "thp_fault_fallback": 13596,
+        "thp_fault_fallback_charge": 0,
+        "thp_collapse_alloc": 0,
+        "thp_collapse_alloc_failed": 0,
+        "thp_split_page": 0,
+        "thp_split_page_failed": 0,
+        "thp_split_pmd": 0,
+        "thp_split_pud": 0
+      }
+    },
+    {
+      "label": "after",
+      "source": "7b2d73f426351393973f9084e3d6f3894cbaef86",
+      "workload": "normal-large",
+      "server_copy_window_seconds": 4.340592601,
+      "before_margin_seconds": 0.149680196,
+      "after_margin_seconds": 0.010387279,
+      "host_counter_deltas": {
+        "thp_fault_alloc": 15387,
+        "thp_fault_fallback": 11827,
+        "thp_fault_fallback_charge": 0,
+        "thp_collapse_alloc": 0,
+        "thp_collapse_alloc_failed": 0,
+        "thp_split_page": 0,
+        "thp_split_page_failed": 0,
+        "thp_split_pmd": 0,
+        "thp_split_pud": 0
+      }
+    }
+  ],
+  "scope": "Server copy/allocation/advice intervals paired through request context; counters bracket those intervals on the same host. Host-wide counters include background work; this is supporting evidence, not per-allocation THP coverage or isolated causality."
+}
