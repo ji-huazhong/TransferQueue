@@ -9,6 +9,15 @@ Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合分析和
 观察，最新目标没有为它指定硬门槛。Complex Medium / Large 每方向耗时
 分别应不超过 **0.671093 / 3.932168 秒**，不再用普通数据的比例判定。
 历史记录保留当时的目标与测量。
+最新[六组首轮与请求等待诊断](2026-12-09-request-wait-profile.md)已完整核验。
+同源码关闭 profiling 的 PUT / GET / E2E：普通 Small **17.47 / 18.89 /
+18.15**、Medium **107.66 / 164.10 / 130.02**、Large **171.18 / 187.63 /
+179.03**；Complex Small **15.94 / 14.74 / 15.32**、Medium **56.57 / 64.02 /
+60.06**、Large **103.51 / 93.83 / 98.43 Gb/s**。每端 **8 × 200 Gb/s
+ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果释放。
+普通 Large 和 Complex Large PUT 仅本次首轮过线；Small GET、Complex Medium
+双向、Complex Large GET 以及最终四轮稳定性尚未达标或未验收。开启采集的
+完整对照、回退和限制一并保留；Small 慢 Read 在关闭采集时同样存在。
 后续将三种 Complex 规模与普通数据一起核对，记录完整 API、准备、注册、
 复制及对象构造。Small / Large 最近完整四轮仍来自
 [六组旧版基线](2026-12-09-six-case-baseline.md)，不能用 Medium 的局部优化
