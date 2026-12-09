@@ -386,6 +386,211 @@
       "Only pre-existing task-owned traces are analyzed. No new instrumentation or runtime settings were applied."
     ]
   },
+  "request_tail_analysis": {
+    "verified": true,
+    "results": [
+      {
+        "label": "before",
+        "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+        "case": "complex-medium",
+        "actor_get_seconds": 0.79300061,
+        "public_api_seconds": 0.758934398,
+        "before_api_seconds": 2.1166e-05,
+        "after_api_seconds": 0.034045046,
+        "caller_cpu_seconds_outside_api": 0.021666865,
+        "caller_user_seconds_outside_api": 0.009331,
+        "caller_system_seconds_outside_api": 0.012903,
+        "caller_tail_samples": 3,
+        "caller_tail_states": {
+          "S": 1,
+          "R": 2
+        },
+        "caller_tail_wait_channels": {
+          "0": 3
+        },
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 10,
+          "output.discard_pages": 10,
+          "ffi.output_release": 10
+        }
+      },
+      {
+        "label": "before",
+        "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+        "case": "normal-small",
+        "actor_get_seconds": 0.122928391,
+        "public_api_seconds": 0.120709335,
+        "before_api_seconds": 1.9981e-05,
+        "after_api_seconds": 0.002199075,
+        "caller_cpu_seconds_outside_api": 0.000348733,
+        "caller_user_seconds_outside_api": 0.000337,
+        "caller_system_seconds_outside_api": 0.000537,
+        "caller_tail_samples": 0,
+        "caller_tail_states": {},
+        "caller_tail_wait_channels": {},
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 9,
+          "output.discard_pages": 9,
+          "ffi.output_release": 9
+        }
+      },
+      {
+        "label": "before",
+        "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+        "case": "normal-large",
+        "actor_get_seconds": 2.532713524,
+        "public_api_seconds": 2.383970833,
+        "before_api_seconds": 2.0335e-05,
+        "after_api_seconds": 0.148722356,
+        "caller_cpu_seconds_outside_api": 0.00095869,
+        "caller_user_seconds_outside_api": 0.001025,
+        "caller_system_seconds_outside_api": 3.1e-05,
+        "caller_tail_samples": 15,
+        "caller_tail_states": {
+          "S": 15
+        },
+        "caller_tail_wait_channels": {
+          "0": 15
+        },
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 18,
+          "output.discard_pages": 18,
+          "ffi.output_release": 18
+        }
+      },
+      {
+        "label": "before",
+        "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+        "case": "normal-medium",
+        "actor_get_seconds": 0.366235515,
+        "public_api_seconds": 0.343941285,
+        "before_api_seconds": 2.0983e-05,
+        "after_api_seconds": 0.022273247,
+        "caller_cpu_seconds_outside_api": 0.000599594,
+        "caller_user_seconds_outside_api": 0.000898,
+        "caller_system_seconds_outside_api": 0.000232,
+        "caller_tail_samples": 3,
+        "caller_tail_states": {
+          "S": 3
+        },
+        "caller_tail_wait_channels": {
+          "0": 3
+        },
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 15,
+          "output.discard_pages": 15,
+          "ffi.output_release": 15
+        }
+      },
+      {
+        "label": "after",
+        "source": "9f6af65047cf3432a9a0949080ffc4c825da6a42",
+        "case": "complex-medium",
+        "actor_get_seconds": 0.930453203,
+        "public_api_seconds": 0.785057698,
+        "before_api_seconds": 2.2027e-05,
+        "after_api_seconds": 0.145373478,
+        "caller_cpu_seconds_outside_api": 0.133133479,
+        "caller_user_seconds_outside_api": 0.009303,
+        "caller_system_seconds_outside_api": 0.1244,
+        "caller_tail_samples": 14,
+        "caller_tail_states": {
+          "S": 1,
+          "R": 13
+        },
+        "caller_tail_wait_channels": {
+          "0": 14
+        },
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 10,
+          "output.discard_pages": 10,
+          "ffi.output_release": 10
+        }
+      },
+      {
+        "label": "after",
+        "source": "9f6af65047cf3432a9a0949080ffc4c825da6a42",
+        "case": "normal-small",
+        "actor_get_seconds": 0.125583522,
+        "public_api_seconds": 0.123353731,
+        "before_api_seconds": 2.4723e-05,
+        "after_api_seconds": 0.002205068,
+        "caller_cpu_seconds_outside_api": 0.000349584,
+        "caller_user_seconds_outside_api": 0.000443,
+        "caller_system_seconds_outside_api": 0.00037,
+        "caller_tail_samples": 0,
+        "caller_tail_states": {},
+        "caller_tail_wait_channels": {},
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 9,
+          "output.discard_pages": 9,
+          "ffi.output_release": 9
+        }
+      },
+      {
+        "label": "after",
+        "source": "9f6af65047cf3432a9a0949080ffc4c825da6a42",
+        "case": "normal-large",
+        "actor_get_seconds": 2.368519284,
+        "public_api_seconds": 2.216480432,
+        "before_api_seconds": 2.1496e-05,
+        "after_api_seconds": 0.152017356,
+        "caller_cpu_seconds_outside_api": 0.001256446,
+        "caller_user_seconds_outside_api": 0.000226,
+        "caller_system_seconds_outside_api": 0.001442,
+        "caller_tail_samples": 15,
+        "caller_tail_states": {
+          "S": 15
+        },
+        "caller_tail_wait_channels": {
+          "0": 15
+        },
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 18,
+          "output.discard_pages": 18,
+          "ffi.output_release": 18
+        }
+      },
+      {
+        "label": "after",
+        "source": "9f6af65047cf3432a9a0949080ffc4c825da6a42",
+        "case": "normal-medium",
+        "actor_get_seconds": 0.419132872,
+        "public_api_seconds": 0.3964885,
+        "before_api_seconds": 2.238e-05,
+        "after_api_seconds": 0.022621992,
+        "caller_cpu_seconds_outside_api": 0.000607538,
+        "caller_user_seconds_outside_api": 0.000704,
+        "caller_system_seconds_outside_api": 0.000193,
+        "caller_tail_samples": 3,
+        "caller_tail_states": {
+          "S": 3
+        },
+        "caller_tail_wait_channels": {
+          "0": 3
+        },
+        "tail_span_counts": {
+          "trace.flush_wait": 1,
+          "output.discard_worker": 15,
+          "output.discard_pages": 15,
+          "ffi.output_release": 15
+        }
+      }
+    ],
+    "limits": [
+      "CPU outside API includes both the short prefix and the tail; it is not an isolated deallocation timer.",
+      "Native output release spans cover native allocations, not every final Python string allocation.",
+      "Sparse thread-state samples cannot identify kernel CPU functions or measure blocked duration.",
+      "Stages overlap and API/actor spans include existing profiling cost; final unprofiled acceptance is pending."
+    ]
+  },
   "variants": [
     {
       "label": "before",
