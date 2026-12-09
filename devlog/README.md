@@ -10,6 +10,11 @@ Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合回归，
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。
+[变长列路由行视图候选](2026-12-09-nested-row-views.md)直接从公开缓冲元数据
+创建相同行视图，减少逐行 Python 检查，保持 parser 列表与数据所有权语义。
+专项 **30 passed、4 skipped**；全量 **1,098 passed、35 skipped**，另有一个
+Ray 启动阶段的系统进程读取错误，原环境独立复验通过。尚无候选 E2E 收益，
+不在已冻结的形状提取对照中，不改变分组、并发或预算。
 [变长列形状提取候选](2026-12-09-jagged-schema.md)直接使用公开长度元数据，
 减少 PUT 前后创建行视图的重复工作。完整 Python **1,088 passed、35 skipped**；
 基线已测得 Complex Medium / Large 两次形状提取共 **118 / 400 ms**，

@@ -71,6 +71,27 @@ TQ_SIMPLE_STORAGE_DUMP_TIMEOUT = int(os.environ.get("TQ_SIMPLE_STORAGE_DUMP_TIME
 _SHAREABLE_PARSER_ARG_TYPES = (type(None), bool, int, float, str)
 
 
+def _nested_row_views(column: torch.Tensor) -> list[torch.Tensor]:
+    if column.layout != torch.jagged:
+        return list(column.unbind())
+    # Public buffer operations keep row views without repeating jagged dispatch
+    # and Python shape checks for every row. Split/narrow still validate bounds.
+    values = column.values()
+    dim = next(i for i, size in enumerate(column.shape[1:]) if isinstance(size, torch.SymInt))
+    lengths = column.lengths()
+    if lengths is None:
+        return list(values.split(column.offsets().diff().tolist(), dim=dim))
+    offsets, lengths = column.offsets().tolist(), lengths.tolist()
+    if (
+        len(offsets) != len(lengths) + 1
+        or min(offsets) < 0
+        or max(offsets) > values.shape[dim]
+        or sum(lengths) > values.shape[dim]
+    ):
+        raise RuntimeError("nested tensor offsets and lengths do not match the values buffer")
+    return [values.narrow(dim, start, size) for start, size in zip(offsets[:-1], lengths, strict=True)]
+
+
 def _parser_arg_identity(parser_arg: Any, pos: int) -> tuple:
     """Return a key equal for two plain parser_args (scalars and lists of them) of equal type and value.
 
@@ -396,7 +417,7 @@ class AsyncSimpleStorageManager(StorageManager):
         # Nested unbind and TensorDict object indexing materialize row wrappers.
         # Reuse them across storage units without copying the underlying payloads.
         return {
-            name: list(column.unbind()) if isinstance(column, torch.Tensor) and column.is_nested else data[name]
+            name: _nested_row_views(column) if isinstance(column, torch.Tensor) and column.is_nested else data[name]
             for name, column in data.items()
         }
 
@@ -427,7 +448,7 @@ class AsyncSimpleStorageManager(StorageManager):
                 # Nested tensors cannot be directly sliced into a single tensor view.
                 # Unbinding and selecting returns a list of individual views (zero-copy),
                 # which is acceptable for nested structures.
-                unbound = field_data.unbind()
+                unbound = _nested_row_views(field_data)
                 getter = itemgetter(*positions) if len(positions) > 1 else lambda seq: (seq[positions[0]],)
                 selected = getter(unbound)
                 return list(selected)

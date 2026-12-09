@@ -599,6 +599,53 @@ class TestSelectByPositions:
         assert torch.equal(result[0], torch.tensor([1.0]))
         assert torch.equal(result[1], torch.tensor([4.0, 5.0, 6.0]))
 
+    @pytest.mark.parametrize("layout", ["packed", "holes", "transposed", "strided", "empty"])
+    def test_nested_routing_preserves_row_views(self, layout):
+        if layout == "strided":
+            column = torch.nested.as_nested_tensor([torch.zeros(0, 2), torch.arange(12).reshape(3, 4)])
+        else:
+            values = torch.arange(72).reshape(12, 6)[:, ::2]
+            column = torch.nested.nested_tensor_from_jagged(
+                values,
+                offsets=torch.tensor([0, 0, 4, 12]),
+                lengths=torch.tensor([0, 2, 4]) if layout == "holes" else None,
+            )
+            if layout == "transposed":
+                column = column.transpose(1, 2)
+            elif layout == "empty":
+                column = torch.nested.nested_tensor_from_jagged(values[:0], offsets=torch.tensor([0]))
+        expected = list(column.unbind())
+        batch = TensorDict({"x": column}, batch_size=[len(expected)])
+        routed = AsyncSimpleStorageManager._routing_columns(batch)["x"]
+        assert isinstance(routed, list)
+        assert len(routed) == len(expected)
+        for actual, row in zip(routed, expected, strict=True):
+            torch.testing.assert_close(actual, row, check_stride=True)
+            assert actual.untyped_storage().data_ptr() == row.untyped_storage().data_ptr()
+            assert actual.storage_offset() == row.storage_offset()
+        if expected:
+            positions = [len(expected) - 1, 0, len(expected) - 1]
+            direct = AsyncSimpleStorageManager._select_by_positions(column, positions)
+            selected = AsyncSimpleStorageManager._select_by_positions(routed, positions)
+            for actual, wanted in zip(direct, selected, strict=True):
+                torch.testing.assert_close(actual, wanted, check_stride=True)
+            copies = [row.clone() for row in selected]
+            del batch, column, routed, expected, direct
+            for actual, wanted in zip(selected, copies, strict=True):
+                torch.testing.assert_close(actual, wanted)
+
+    @pytest.mark.parametrize(
+        "offsets,lengths", [([-1, 2, 4], [1, 1]), ([0, 3, 7], [1, 1]), ([0, 3, 6], [1, 4]), ([0, 3, 6], [-1, 1])]
+    )
+    def test_nested_routing_rejects_invalid_spans(self, offsets, lengths):
+        column = torch.nested.nested_tensor_from_jagged(
+            torch.arange(6), offsets=torch.tensor(offsets), lengths=torch.tensor(lengths)
+        )
+        with pytest.raises(RuntimeError):
+            column.unbind()
+        with pytest.raises(RuntimeError):
+            AsyncSimpleStorageManager._select_by_positions(column, [0])
+
     def test_non_tensor_stack(self):
         nts = NonTensorStack("a", "b", "c")
         result = AsyncSimpleStorageManager._select_by_positions(nts, [1, 2])

@@ -109,6 +109,33 @@ async def test_native_nested_views_store_only_selected_tensor_values(storage):
     torch.testing.assert_close(owner.get_data(["x"], [0])["x"][0], rows[0])
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transposed", [False, True])
+async def test_native_routed_nested_views_preserve_parser_lists(storage, transposed):
+    from transfer_queue.storage import AsyncSimpleStorageManager
+
+    values = torch.arange(72).reshape(12, 6)[:, ::2]
+    column = torch.nested.nested_tensor_from_jagged(
+        values, offsets=torch.tensor([1, 4, 8, 12]), lengths=torch.tensor([0, 2, 3])
+    )
+    if transposed:
+        column = column.transpose(1, 2)
+    expected = [row.clone() + 1 for row in column.unbind()]
+    routed = AsyncSimpleStorageManager._routing_columns(TensorDict({"x": column}, batch_size=[3]))
+    selected = AsyncSimpleStorageManager._select_by_positions(routed["x"], [2, 0, 1])
+
+    def parser(columns):
+        assert isinstance(columns["x"], list)
+        columns["x"] = [row + 1 for row in columns["x"]]
+        return columns
+
+    await request(storage, Operation.PUT, [2, 0, 1], {"x": selected}, data_parser=parser)
+    values.fill_(-1)
+    result = await request(storage, Operation.GET, [1, 0, 2, 1], fields=["x"])
+    for actual, index in zip(result.payload["x"], [1, 0, 2, 1], strict=True):
+        torch.testing.assert_close(actual, expected[index])
+
+
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
 @pytest.mark.parametrize("objects", [False, True])
 def test_native_batch_snapshots_strided_rows_with_mixed_columns(pipeline_depth, objects):
