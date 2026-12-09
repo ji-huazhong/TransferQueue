@@ -7,10 +7,16 @@
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
 [按后续申请缩小缓存](2026-12-09-demand-cache-shrinking.md)候选 `d7b7480`
-已推送，避免较小块的完成顺序提前淘汰仍可复用的较大缓冲。完整 Rust
-**185 passed、4 ignored**；Python 全量 **1,073 passed、35 skipped、1 failed**，
-失败为 Ray actor 启动前连接超时，该用例单独重跑通过。同节点首轮 E2E
-对照正在运行，尚不声称性能收益。以下仍是最新已完成并核验的数据。
+已完成同节点首轮 profiling 和双端核验，保留实现。Complex Medium PUT / GET /
+E2E 为 **44.58 / 67.00 / 53.54 Gb/s**；PUT 比本轮基线提高 **22.9%**，E2E
+提高 **15.8%**，新分配从 45 降至 37 次、源硬件注册从 360 降至 296 次。
+普通 Small 为 **25.81 / 19.27 / 22.07 Gb/s**，普通 Large 为 **177.74 / 175.40 /
+176.56 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，THP=`madvise`。
+Large 本次首轮双向达标，Small GET、complex 的 0.9 倍目标及六组四轮无采集
+验收仍未完成。GET 采样首次在两版字符串分配区间取得 `mprotect` 等待内存映射
+写锁的栈，尚未确定锁持有者或全部等待耗时归属。完整 Rust **185 passed、
+4 ignored**；Python 全量 **1,073 passed、35 skipped、1 failed**，失败为 Ray
+actor 启动前连接超时，该用例单独重跑通过。
 [及时回收已完成 PUT 快照](2026-12-09-completed-put-recycling.md) `43e1757`
 已完成同节点首轮 profiling 和双端核验，保留实现。Complex Medium PUT / GET /
 E2E 为 **35.69 / 60.75 / 44.96 Gb/s**；PUT 比本轮基线提高 **1.8%**，新分配
