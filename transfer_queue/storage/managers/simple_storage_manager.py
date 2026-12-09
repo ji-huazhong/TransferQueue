@@ -414,12 +414,19 @@ class AsyncSimpleStorageManager(StorageManager):
 
     @staticmethod
     def _routing_columns(data: TensorDict) -> dict[str, Any]:
-        # Nested unbind and TensorDict object indexing materialize row wrappers.
-        # Reuse them across storage units without copying the underlying payloads.
-        return {
-            name: _nested_row_views(column) if isinstance(column, torch.Tensor) and column.is_nested else data[name]
-            for name, column in data.items()
-        }
+        # Resolve each column once before routing so storage units share the
+        # existing row views and Python objects without copying payloads.
+        columns = {}
+        for name, column in data.items():
+            if isinstance(column, torch.Tensor) and column.is_nested:
+                columns[name] = _nested_row_views(column)
+            elif isinstance(column, NonTensorStack) and column.ndim == 1:
+                # Scalar rows already hold their final objects. Avoid recursive
+                # tolist dispatch and repeated batch-shape checks for each row.
+                columns[name] = [row.data for row in column.unbind(0)]
+            else:
+                columns[name] = data[name]
+        return columns
 
     @staticmethod
     def _select_by_positions(field_data, positions: list[int]):

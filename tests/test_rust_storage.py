@@ -136,6 +136,43 @@ async def test_native_routed_nested_views_preserve_parser_lists(storage, transpo
         torch.testing.assert_close(actual, expected[index])
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "transport",
+    [
+        "zmq",
+        pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
+    ],
+)
+async def test_routed_tensor_views_and_object_rows_preserve_parser_values(transport):
+    from tensordict import NonTensorStack
+
+    from transfer_queue.storage import AsyncSimpleStorageManager
+
+    owner = NativeStorageData(8, {"transport": transport})
+    transfer = NativePayloadTransfer({"unit": owner.peer_info})
+    values = [{"text": "数据"}, {"text": ""}, {"text": "third"}]
+    batch = TensorDict({"x": torch.arange(3)[:, None], "obj": NonTensorStack(*values)}, batch_size=[3])
+    columns = AsyncSimpleStorageManager._routing_columns(batch)
+    selected = {
+        name: AsyncSimpleStorageManager._select_by_positions(column, [2, 0, 1]) for name, column in columns.items()
+    }
+
+    def parser(data):
+        assert isinstance(data["obj"], list)
+        data["obj"] = [dict(row, parsed=True) for row in data["obj"]]
+        return data
+
+    try:
+        await request((owner, transfer), Operation.PUT, [2, 0, 1], selected, data_parser=parser)
+        result = await request((owner, transfer), Operation.GET, [1, 2, 0, 2], fields=["x", "obj"])
+        assert result.payload["obj"] == [dict(values[i], parsed=True) for i in [1, 2, 0, 2]]
+        assert [row.item() for row in result.payload["x"]] == [1, 2, 0, 2]
+    finally:
+        transfer.shutdown()
+        owner.close()
+
+
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
 @pytest.mark.parametrize("objects", [False, True])
 def test_native_batch_snapshots_strided_rows_with_mixed_columns(pipeline_depth, objects):

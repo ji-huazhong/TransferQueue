@@ -652,6 +652,26 @@ class TestSelectByPositions:
         assert isinstance(result, NonTensorStack)
         assert result.tolist() == ["b", "c"]
 
+    @pytest.mark.parametrize("values", [["a", "数据", ""], [None, 7, False], [{"a": [1]}, ["b", 2], (3, 4)]])
+    def test_object_routing_preserves_values_and_aliases(self, values):
+        batch = TensorDict({"obj": NonTensorStack(*values)}, batch_size=[len(values)])
+        expected = batch["obj"]
+        routed = AsyncSimpleStorageManager._routing_columns(batch)["obj"]
+        assert isinstance(routed, list)
+        assert routed == expected
+        assert all(actual is wanted for actual, wanted in zip(routed, expected, strict=True))
+        selected = AsyncSimpleStorageManager._select_by_positions(routed, [2, 0, 2])
+        del batch, routed
+        assert all(actual is expected[index] for actual, index in zip(selected, [2, 0, 2], strict=True))
+
+    def test_object_routing_preserves_additional_batch_dimensions(self):
+        column = NonTensorStack(NonTensorStack("a", "b"), NonTensorStack("c", "d"))
+        batch = TensorDict({"obj": column}, batch_size=[2])
+        routed = AsyncSimpleStorageManager._routing_columns(batch)["obj"]
+        assert routed == batch["obj"] == [["a", "b"], ["c", "d"]]
+        selected = AsyncSimpleStorageManager._select_by_positions(routed, [1, 0, 1])
+        assert selected == [["c", "d"], ["a", "b"], ["c", "d"]]
+
     def test_list(self):
         data = [{"x": 1}, {"x": 2}, {"x": 3}]
         result = AsyncSimpleStorageManager._select_by_positions(data, [0, 2])

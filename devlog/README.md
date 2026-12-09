@@ -10,6 +10,10 @@ Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合回归，
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。
+[一维对象列按行取值候选](2026-12-10-scalar-object-routing.md)减少 PUT 准备中
+逐行递归转换和批维度检查，保留对象引用及多维列表语义。专项 **32 passed、
+5 skipped**，完整 Python **1,104 passed、38 skipped**；真实 UCX 和六组
+E2E 尚待验证，不能用当前在跑的所有权交接对照宣称本项收益。
 [相同源码六组复测](2026-12-09-identical-source-control.md)已完成双端核验，
 两遍均为 `4f84907`，不是产品优化对照。Small GET **18.56 / 59.78 Gb/s**，
 Complex Medium GET **69.02 / 65.37 Gb/s**，Complex Large GET **98.73 /
