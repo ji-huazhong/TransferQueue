@@ -24847,7 +24847,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 801
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -24872,7 +24876,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 531
+            },
+            "observed_odp_registrations": 0
           }
         ]
       },
@@ -25053,7 +25061,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 657
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -25078,7 +25090,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 474
+            },
+            "observed_odp_registrations": 0
           }
         ]
       },
@@ -25259,7 +25275,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 745
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -25284,7 +25304,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 516
+            },
+            "observed_odp_registrations": 0
           }
         ]
       },
@@ -25465,7 +25489,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 753
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -25490,7 +25518,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 475
+            },
+            "observed_odp_registrations": 0
           }
         ]
       },
@@ -25701,7 +25733,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 889
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -25726,7 +25762,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 532
+            },
+            "observed_odp_registrations": 0
           }
         ]
       },
@@ -25937,7 +25977,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 665
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -25962,7 +26006,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 474
+            },
+            "observed_odp_registrations": 0
           }
         ]
       },
@@ -26173,7 +26221,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 753
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -26198,7 +26250,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 515
+            },
+            "observed_odp_registrations": 0
           }
         ]
       },
@@ -26409,7 +26465,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 729
+            },
+            "observed_odp_registrations": 0
           },
           {
             "role": "storage",
@@ -26434,7 +26494,11 @@
               "resp_cqe_error": 0,
               "np_ecn_marked_roce_packets": 0,
               "rp_cnp_handled": 0
-            }
+            },
+            "observed_registration_flags": {
+              "15": 474
+            },
+            "observed_odp_registrations": 0
           }
         ]
       }
