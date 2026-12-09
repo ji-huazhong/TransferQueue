@@ -42,8 +42,8 @@ Python 扩展已按当前源码重建 release 版本并核对加载二进制，�
 
 普通与 Complex 的 Small、Medium、Large 联合分析。当前门槛为普通 Large
 双向 170 Gb/s、普通 Small GET 超过 40 Gb/s、Complex Medium 双向
-80 Gb/s、Complex Large 双向 100 Gb/s；Complex Small 双向分别达到
-对应普通 Small 的 0.8 倍。Complex Medium / Large 每方向分别需要
+80 Gb/s、Complex Large 双向 100 Gb/s；Complex Small 纳入联合诊断和
+回归观察，最新目标没有为它指定硬门槛。Complex Medium / Large 每方向分别需要
 不超过 0.671093 / 3.932168 秒。
 
 保持原负载、16 SU、双节点全远端、ready、软件、资源和字节预算，GET
