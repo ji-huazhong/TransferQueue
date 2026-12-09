@@ -124,8 +124,7 @@ enum Pending {
 }
 
 impl PendingRequest {
-    /// Diagnostic-only completion probe; never waits or returns caller credit.
-    #[cfg(test)]
+    /// Observe completion without waiting or returning caller credit.
     pub(crate) fn probe_ready(&mut self) -> bool {
         match &mut self.0 {
             Pending::Single(reply) => reply.probe_ready(),

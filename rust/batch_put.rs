@@ -291,6 +291,15 @@ impl PutRun {
                 }
                 return Ok(None);
             }
+            // Recycle a completed snapshot before preparing another chunk, even
+            // when credit remains. An unfinished request never blocks this check.
+            if self
+                .pending
+                .front_mut()
+                .is_some_and(|pending| pending.request.probe_ready())
+            {
+                self.consume()?;
+            }
             let permit = self
                 .budget
                 .reserve(self.plan.weights[self.next], self.pending.is_empty())?;
@@ -416,6 +425,84 @@ mod tests {
                 shape: vec![size],
                 size,
             },
+        }
+    }
+
+    #[test]
+    fn next_chunk_consumes_a_completed_response_while_credit_remains() {
+        for backend in ["zmq"]
+            .into_iter()
+            .chain(cfg!(feature = "ucx").then_some("ucx"))
+        {
+            let endpoint = if backend == "ucx" {
+                "ucx://127.0.0.1:0"
+            } else {
+                "tcp://127.0.0.1:0"
+            };
+            let mut server = crate::transport::Server::start(backend, endpoint, 2, 0).unwrap();
+            let bytes = 64 * 1024;
+            let client = Arc::new(
+                Client::new(
+                    backend.into(),
+                    vec![server.endpoint.clone()],
+                    2,
+                    Duration::from_secs(5),
+                    2,
+                    2,
+                    bytes,
+                )
+                .unwrap(),
+            );
+            let pool = client.receive_buffers();
+            let address = pool.as_ref().map(|pool| {
+                let buffer = pool.take(bytes);
+                let address = buffer.as_ptr();
+                pool.recycle(buffer);
+                address
+            });
+            let budget = Budget::new(2 * bytes, 2, 5.0).unwrap();
+            let plan = PutPlan::new(
+                vec!["first".into(), "second".into()],
+                "p".into(),
+                vec![dense(bytes)],
+                None,
+                None,
+                bytes,
+            )
+            .unwrap();
+            let mut run = PutRun::new(
+                client.clone(),
+                plan,
+                budget.clone(),
+                RequestProfile::new(false),
+            );
+            let first = run.advance().unwrap().unwrap();
+            let prepared = run.snapshot(&first, &[&vec![7; bytes]]).unwrap();
+            run.submit(first, prepared).unwrap();
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            while !run.pending[0].request.probe_ready() {
+                assert!(std::time::Instant::now() < deadline);
+                thread::yield_now();
+            }
+            assert_eq!(budget.usage().unwrap(), (bytes, 1));
+            let second = run.advance().unwrap().unwrap();
+            assert_eq!(run.consumed, 1);
+            assert!(run.pending.is_empty());
+            assert_eq!(budget.usage().unwrap(), (bytes, 1));
+            if let Some(pool) = pool {
+                let buffer = pool.take(bytes);
+                assert_eq!(Some(buffer.as_ptr()), address);
+                pool.recycle(buffer);
+            }
+            let prepared = run.snapshot(&second, &[&vec![9; bytes]]).unwrap();
+            run.submit(second, prepared).unwrap();
+            assert!(run.advance().unwrap().is_none());
+            let (tags, names) = run.finish().unwrap();
+            assert_eq!(tags.len(), 2);
+            assert_eq!(names, ["x"]);
+            assert_eq!(budget.usage().unwrap(), (0, 0));
+            client.close();
+            server.close().unwrap();
         }
     }
 
@@ -769,6 +856,7 @@ mod tests {
         );
         let (started_tx, started_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel();
+        let (both_submitted_tx, both_submitted_rx) = mpsc::channel();
         let slow = sockets.pop().unwrap();
         let slow_peer = thread::spawn(move || {
             let frames = slow.recv_multipart(0).unwrap();
@@ -788,6 +876,9 @@ mod tests {
         let fast = sockets.pop().unwrap();
         let fast_peer = thread::spawn(move || {
             assert_eq!(fast.recv_multipart(0).unwrap()[1], [1, 2, 3, 4]);
+            both_submitted_rx
+                .recv_timeout(Duration::from_secs(2))
+                .unwrap();
             fast.send_multipart(protocol::error::<Vec<u8>>("injected peer failure"), 0)
                 .unwrap();
         });
@@ -801,6 +892,7 @@ mod tests {
                     .unwrap();
                 run.submit(work, prepared).unwrap();
             }
+            both_submitted_tx.send(()).unwrap();
             source.fill(0);
             let error = run.advance().err().unwrap();
             drop(run);
