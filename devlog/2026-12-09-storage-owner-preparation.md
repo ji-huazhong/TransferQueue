@@ -1,6 +1,6 @@
 # Tensor 行视图按存储所有者复用
 
-状态：已通过本地专项验证，全量回归运行中；尚无此改动的 E2E 性能结果。
+状态：本地专项和完整回归通过；尚无此改动的 E2E 性能结果。
 
 `transfer_queue/rust/client.py` 准备路由后的 Tensor 行时，原来为每一行
 调用底层存储的 `data_ptr()`、`nbytes()`，再创建二元组查询已生成的完整
@@ -20,3 +20,7 @@ shape、长度和其他列准备，不能把全部成本都算作本次可消除
 内存及输入所有者释放后的视图存活。既有跨分块往返继续检查 PUT 后修改
 输入不改变存储值，以及重复/重排 GET 和额度归还。专项 **11 passed、
 4 skipped**；跳过项要求真实 Linux/UCX。compileall、Ruff 和 diff 检查通过。
+
+同一源码与已核对扩展的完整 Python 回归 **1,081 passed、35 skipped、
+4 warnings**，685.66 秒。该改动仅涉及 Python，未改变原生扩展；已有
+默认 Rust 191 passed、4 ignored 不等于此次双端 Linux/UCX 验证。
