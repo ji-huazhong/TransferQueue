@@ -6,6 +6,10 @@
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
+[字符串复制与行元数据构造](2026-12-09-string-assembly.md)已分别以 `e4c239b`、
+`301305d` 推送，复用批量复制器并使用 TensorDict 的公开批量构造接口。
+完整本地 Python **1,074 passed、35 skipped**，Rust **183 passed、4 ignored**；
+双端同条件源码对照正在执行，尚无这两项改动的 E2E 收益结论。
 最新[合并 GET 分组解码对照](2026-12-09-merged-column-decode.md)已完成同节点
 首轮 profiling 和双端核验，候选 `a62ec67`。Complex Medium PUT / GET / E2E
 为 **39.65 / 56.16 / 46.48 Gb/s**；GET 比本轮基线提高 **10.3%**，首个解码从
