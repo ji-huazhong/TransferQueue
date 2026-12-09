@@ -17,7 +17,12 @@
 无客户端端口重传增量的 13 个样本 GET 为 34.40–39.18 ms，其余 21 个
 为 55.02–135.30 ms；这是跨运行相关性，尚未证明因果或 flush 的收益。
 完整本地 Rust **192 passed、4 ignored**，重建扩展后的 Python
-**1,075 passed、35 skipped**；双端 UCX 和同节点性能对照正在运行。
+**1,075 passed、35 skipped**；双端 UCX 与同节点对照已完成。候选 Small
+PUT / GET / E2E 为 **26.59 / 18.38 / 21.73 Gb/s**，Large 为 **105.52 /
+189.80 / 135.63 Gb/s**，Complex Medium 为 **35.21 / 68.46 / 46.50 Gb/s**。
+每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**。8 个 reader endpoint flush
+均成功后仍出现 **100.85 ms** 的 Read，不能将慢请求继续归为该准备步骤
+缺失，也未证明吞吐收益。本次两版仍含随后撤回的增长注册策略。
 [按有效数据增长扩展发送注册](2026-12-09-growth-triggered-registration.md)
 已完成同节点首轮对照和双端核验，候选已撤回。Complex Medium 的缓存命中
 请求重新触发 128 次硬件注册，PUT 从 **47.98 降至 38.21 Gb/s**；普通
