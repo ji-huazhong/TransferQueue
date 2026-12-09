@@ -40,27 +40,6 @@ fn output_view(
     )
 }
 
-// Transfer each sealed column once. Decoded objects can release their encoded
-// bytes without waiting for the other columns; Tensor views retain their owner.
-#[pyclass]
-struct OutputColumns {
-    columns: std::vec::IntoIter<crate::output_allocation::OutputColumn>,
-}
-
-#[pymethods]
-impl OutputColumns {
-    fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
-        slf
-    }
-
-    fn __next__(&mut self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
-        self.columns
-            .next()
-            .map(|column| output_view(py, column))
-            .transpose()
-    }
-}
-
 pub fn read_rows(
     request: &crate::protocol::Request,
     snapshots: Vec<Vec<crate::simple_storage::ColumnReadLease>>,
@@ -1113,17 +1092,11 @@ impl ReadBatch {
                             let result = (|| -> PyResult<_> {
                                 let _decode =
                                     crate::trace::Span::new("batch_read.consume_group", 0);
-                                let views = Py::new(
-                                    py,
-                                    OutputColumns {
-                                        columns: payload.into_iter(),
-                                    },
-                                )?;
-                                let result = decoder.call1(py, (PyBytes::new(py, &schema), &views));
-                                // An exception traceback may retain the iterator.
-                                // Unconsumed columns still belong to this call.
-                                views.borrow_mut(py).columns = Vec::new().into_iter();
-                                result
+                                let views = payload
+                                    .into_iter()
+                                    .map(|c| output_view(py, c))
+                                    .collect::<PyResult<Vec<_>>>()?;
+                                decoder.call1(py, (PyBytes::new(py, &schema), views))
                             })();
                             match result {
                                 Ok(result) => results[index] = Some(result),

@@ -10,10 +10,20 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。
+[逐列提前释放的六组对照](2026-12-10-column-ownership-results.md)已完成双端核验，
+候选已撤回。候选 PUT / GET / E2E：普通 Small **17.58 / 18.53 / 18.04**、
+Medium **118.88 / 166.65 / 138.77**、Large **176.60 / 186.74 / 181.53**；
+Complex Small **15.74 / 15.23 / 15.48**、Medium **68.64 / 61.99 / 65.15**、
+Large **103.18 / 79.09 / 89.54 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF，
+RoCE v2 HCAs**，16 SU、ready、全远端、首轮 profiling，包含完整结果释放。
+Complex Medium / Large GET 分别增加约 **75 / 814 ms**，其中返回后阶段
+增加约 **64 / 745 ms**；原生输出释放不能解释全部增加。Small Read 等待
+仍波动；没有证明整体收益，恢复原组所有权，不把局部释放提前当作优化成功。
+历史快慢样本全部保留；上述数字不属于撤回后的源码，也不是最终四轮验收。
 [一维对象列按行取值候选](2026-12-10-scalar-object-routing.md)减少 PUT 准备中
 逐行递归转换和批维度检查，保留对象引用及多维列表语义。专项 **32 passed、
 5 skipped**，完整 Python **1,104 passed、38 skipped**；真实 UCX 和六组
-E2E 尚待验证，不能用当前在跑的所有权交接对照宣称本项收益。
+E2E 尚待验证，不能用此前所有权交接对照宣称本项收益。
 [相同源码六组复测](2026-12-09-identical-source-control.md)已完成双端核验，
 两遍均为 `4f84907`，不是产品优化对照。Small GET **18.56 / 59.78 Gb/s**，
 Complex Medium GET **69.02 / 65.37 Gb/s**，Complex Large GET **98.73 /
@@ -23,10 +33,8 @@ Complex Medium GET **69.02 / 65.37 Gb/s**，Complex Large GET **98.73 /
 完整六组 PUT / GET / E2E 与下降样本均保留，不能以局部或合计收益掩盖退化。
 每端 **8 × 200 Gb/s ConnectX-7 RoCE v2 HCAs**，16 SU、ready、全远端、
 首轮 profiling；两遍两端 UCX 专项各 **34 passed**。
-[逐列转移接收缓冲所有权候选](2026-12-09-column-ownership.md)缩短已解码对象列
-原始数据的持有时间，并清理异常 traceback 留下的未消费列；网络分组与预算
-保持不变。性能尚未验证，后续须联合检查六组，不能按内存释放提前就认定加速。
-改动前的同源码六组对照见上方记录；候选六组对照已提交，结果尚待完成。
+[逐列转移接收缓冲所有权候选](2026-12-09-column-ownership.md)的历史实现说明
+继续保留；其联合对照和撤回依据见上方最新记录。
 [恢复统一分组后的六组对照](2026-12-09-restored-group-profile.md)已完成双端核验。
 `014490f` 的 PUT / GET / E2E：普通 Small **16.38 / 17.71 / 17.02**、
 Medium **112.81 / 146.55 / 127.49**、Large **171.54 / 198.43 / 184.01**；

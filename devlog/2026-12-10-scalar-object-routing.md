@@ -26,6 +26,9 @@ Large 约 **294 ms**。该区间同时包含变长 Tensor 行视图和对象列�
 - compileall、Ruff 和 diff 检查通过。完整 Python **1,104 passed、38 skipped、
   4 warnings**，690.16 秒；Rust 源码和扩展未改变，不重复此前已通过的
   原生构建。
+- 逐列所有权交接候选撤回后，本项保持不变；恢复组合重建 release 扩展，
+  Rust **191 passed、4 ignored**，完整 Python **1,104 passed、36 skipped、
+  4 warnings**，714.98 秒。该组合的性能仍待独立 E2E 验证。
 - 后续六组 E2E 对照将分别观测对象列展开和 nested 行视图，双方使用相同
   观测，继续保留完整调用、结果释放及所有下降样本。减少方法调用本身不
   等于吞吐提升，须核对本项是否改变共享阶段和后续分配／释放成本。
