@@ -4,19 +4,20 @@
 并保留相应源码版本、测试条件及完整轮次；失败和待测项不计为零，也不以最佳轮次代替均值。
 
 最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
-**超过 40 Gb/s**；Complex Medium 的 PUT、GET 各 **80 Gb/s**，Complex
-Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合分析和回归
-观察，最新目标没有为它指定硬门槛。Complex Medium / Large 每方向耗时
-分别应不超过 **0.671093 / 3.932168 秒**，不再用普通数据的比例判定。
-历史记录保留当时的目标与测量。
+**超过 40 Gb/s**；Complex Small、Medium、Large 的 PUT、GET 分别达到
+同规模普通数据、同方向吞吐的 **0.8 倍**。普通数据仍须满足自身目标，
+不能通过普通负载退化降低比例要求。按同源码、同节点和相同轮次比较，
+六组共同检查，避免优化一项却让另一项退化；详见
+[当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
+历史记录保留当时的目标与测量，调整目标不计作性能提升。
 最新[六组首轮与请求等待诊断](2026-12-09-request-wait-profile.md)已完整核验。
 同源码关闭 profiling 的 PUT / GET / E2E：普通 Small **17.47 / 18.89 /
 18.15**、Medium **107.66 / 164.10 / 130.02**、Large **171.18 / 187.63 /
 179.03**；Complex Small **15.94 / 14.74 / 15.32**、Medium **56.57 / 64.02 /
 60.06**、Large **103.51 / 93.83 / 98.43 Gb/s**。每端 **8 × 200 Gb/s
 ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果释放。
-普通 Large 和 Complex Large PUT 仅本次首轮过线；Small GET、Complex Medium
-双向、Complex Large GET 以及最终四轮稳定性尚未达标或未验收。开启采集的
+普通 Large 仅本次首轮过线；Small GET、Complex 的 0.8 倍目标以及最终
+四轮稳定性尚未达标或未验收。开启采集的
 完整对照、回退和限制一并保留；Small 慢 Read 在关闭采集时同样存在。
 后续将三种 Complex 规模与普通数据一起核对，记录完整 API、准备、注册、
 复制及对象构造。Small / Large 最近完整四轮仍来自
