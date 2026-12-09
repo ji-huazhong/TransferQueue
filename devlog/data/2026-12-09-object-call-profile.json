@@ -1,0 +1,950 @@
+{
+  "date": "2026-12-09",
+  "diagnostic": true,
+  "acceptance_run": false,
+  "same_product_source": true,
+  "same_nodes_verified": true,
+  "conditions": {
+    "script": "scripts/performance_test/perftest.py",
+    "storage_units": 16,
+    "physical_nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "rounds_per_case": 1,
+    "profiling": true,
+    "get_includes_complete_output_destruction": true,
+    "resources_per_node": {
+      "cpu": 64,
+      "gpu": 8,
+      "memory_mib": 512000
+    }
+  },
+  "metric_unit": "Decimal Gb/s",
+  "e2e_formula": "payload_bytes * 16 / (put_seconds + get_seconds) / 1e9",
+  "variants": [
+    {
+      "label": "before",
+      "scoped_object_cprofile": false,
+      "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+      "cases": [
+        {
+          "case": "complex-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.9003345528617501,
+              "get_seconds": 0.8116954360157251,
+              "put_gbps": 59.630521464884744,
+              "get_gbps": 66.14231951768656,
+              "e2e_gbps": 62.71784866946305
+            }
+          ],
+          "average": {
+            "put_seconds": 0.9003345528617501,
+            "get_seconds": 0.8116954360157251,
+            "put_gbps": 59.630521464884744,
+            "get_gbps": 66.14231951768656,
+            "e2e_gbps": 62.71784866946305
+          }
+        }
+      ],
+      "verification": {
+        "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+        "source_file_counts": [
+          147,
+          147
+        ],
+        "completed": true,
+        "both_archive_checksums_valid": true,
+        "both_trace_integrity_gates_valid": true,
+        "both_registration_integrity_gates_valid": true,
+        "source_hashes_match_git_on_both_nodes": true,
+        "native_binary_hashes_match": true,
+        "original_performance_script_hash_matches": true,
+        "logical_storage_units": 16,
+        "all_payloads_remote": true,
+        "profiling": true,
+        "acceptance_run": false,
+        "workloads": [
+          "complex-medium"
+        ],
+        "rounds_per_case": 1
+      },
+      "hardware": {
+        "hardware": [
+          {
+            "role": "client",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          },
+          {
+            "role": "storage",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          }
+        ],
+        "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+      },
+      "platform": {
+        "architecture": "x86_64",
+        "base_page_bytes": 4096,
+        "transparent_hugepage": "always [madvise] never",
+        "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]"
+      },
+      "get_stages": {
+        "python.decode": {
+          "count": 9,
+          "seconds": 0.602502221,
+          "union_seconds": 0.6025022207759321,
+          "bytes": 0,
+          "cpu_seconds": 0.320682365,
+          "status_counts": {
+            "0": 9
+          },
+          "usage_samples": 9,
+          "minor_faults": 27673,
+          "major_faults": 0,
+          "thread_user_ns": 253296000,
+          "thread_system_ns": 67882000
+        },
+        "python.decode.nested_assemble": {
+          "count": 5,
+          "seconds": 0.014625587,
+          "union_seconds": 0.014625586569309235,
+          "bytes": 1342218240,
+          "cpu_seconds": 0.014552108,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 276,
+          "major_faults": 0,
+          "thread_user_ns": 12531000,
+          "thread_system_ns": 2821000
+        },
+        "python.decode.object_assemble": {
+          "count": 5,
+          "seconds": 0.241908419,
+          "union_seconds": 0.24190841941162944,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.240426411,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 5134,
+          "major_faults": 0,
+          "thread_user_ns": 227539000,
+          "thread_system_ns": 12930000
+        },
+        "python.decode.object_unpack": {
+          "count": 5,
+          "seconds": 0.341568556,
+          "union_seconds": 0.34156855568289757,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.061317315,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 21899,
+          "major_faults": 0,
+          "thread_user_ns": 9927000,
+          "thread_system_ns": 52079000
+        },
+        "python.gc.generation0": {
+          "count": 62,
+          "seconds": 0.005228634,
+          "union_seconds": 0.005228632129728794,
+          "bytes": 0,
+          "cpu_seconds": 0.005144376,
+          "status_counts": {
+            "0": 62
+          },
+          "usage_samples": 62,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 25460000,
+          "thread_system_ns": 2329000
+        },
+        "python.gc.generation1": {
+          "count": 6,
+          "seconds": 0.008247812,
+          "union_seconds": 0.008247812278568745,
+          "bytes": 0,
+          "cpu_seconds": 0.008190114,
+          "status_counts": {
+            "0": 6
+          },
+          "usage_samples": 6,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 10295000,
+          "thread_system_ns": 234000
+        },
+        "python.gc.generation2": {
+          "count": 1,
+          "seconds": 0.113065323,
+          "union_seconds": 0.1130653228610754,
+          "bytes": 0,
+          "cpu_seconds": 0.11265438,
+          "status_counts": {
+            "0": 1
+          },
+          "usage_samples": 1,
+          "minor_faults": 2961,
+          "major_faults": 0,
+          "thread_user_ns": 104218000,
+          "thread_system_ns": 8693000
+        },
+        "strings.decode.allocate": {
+          "count": 5,
+          "seconds": 0.145239904,
+          "union_seconds": 0.14523990359157324,
+          "bytes": 2684354560,
+          "cpu_seconds": 0.058295774,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 21737,
+          "major_faults": 0,
+          "thread_user_ns": 7221000,
+          "thread_system_ns": 51091000
+        },
+        "strings.decode.classify": {
+          "count": 5,
+          "seconds": 0.040224611,
+          "union_seconds": 0.04022461036220193,
+          "bytes": 2684354560,
+          "cpu_seconds": 4.8473e-05,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 52000,
+          "thread_system_ns": 14000
+        },
+        "strings.decode.copy": {
+          "count": 320,
+          "seconds": 1.151321564,
+          "union_seconds": 0.15046959463506937,
+          "bytes": 2684354560,
+          "cpu_seconds": 1.145145635,
+          "status_counts": {
+            "2": 320
+          },
+          "usage_samples": 320,
+          "minor_faults": 634218,
+          "major_faults": 0,
+          "thread_user_ns": 2779000,
+          "thread_system_ns": 1143859000
+        },
+        "strings.decode.execute": {
+          "count": 5,
+          "seconds": 0.154064395,
+          "union_seconds": 0.15406439453363419,
+          "bytes": 2684354560,
+          "cpu_seconds": 0.00092477,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 160,
+          "major_faults": 0,
+          "thread_user_ns": 541000,
+          "thread_system_ns": 407000
+        },
+        "strings.decode.frame": {
+          "count": 5,
+          "seconds": 0.000407476,
+          "union_seconds": 0.0004074755124747753,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.000402073,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 646000,
+          "thread_system_ns": 0
+        },
+        "strings.decode.materialize": {
+          "count": 5,
+          "seconds": 0.34072646,
+          "union_seconds": 0.34072646079584956,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.060480638,
+          "status_counts": {
+            "2": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 21897,
+          "major_faults": 0,
+          "thread_user_ns": 8495000,
+          "thread_system_ns": 52000000
+        },
+        "strings.decode.publish": {
+          "count": 5,
+          "seconds": 6.3366e-05,
+          "union_seconds": 6.336625665426254e-05,
+          "bytes": 2684354560,
+          "cpu_seconds": 5.8547e-05,
+          "status_counts": {
+            "2": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 38000,
+          "thread_system_ns": 27000
+        }
+      }
+    },
+    {
+      "label": "after",
+      "scoped_object_cprofile": true,
+      "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+      "cases": [
+        {
+          "case": "complex-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.9521829290315509,
+              "get_seconds": 1.116421375889331,
+              "put_gbps": 56.383513338770484,
+              "get_gbps": 48.08884892340322,
+              "e2e_gbps": 51.906900466450864
+            }
+          ],
+          "average": {
+            "put_seconds": 0.9521829290315509,
+            "get_seconds": 1.116421375889331,
+            "put_gbps": 56.383513338770484,
+            "get_gbps": 48.08884892340322,
+            "e2e_gbps": 51.906900466450864
+          }
+        }
+      ],
+      "verification": {
+        "source": "b5d62f947d20baa1e8e84395f128f99cae4f2b1b",
+        "source_file_counts": [
+          147,
+          147
+        ],
+        "completed": true,
+        "both_archive_checksums_valid": true,
+        "both_trace_integrity_gates_valid": true,
+        "both_registration_integrity_gates_valid": true,
+        "source_hashes_match_git_on_both_nodes": true,
+        "native_binary_hashes_match": true,
+        "original_performance_script_hash_matches": true,
+        "logical_storage_units": 16,
+        "all_payloads_remote": true,
+        "profiling": true,
+        "acceptance_run": false,
+        "workloads": [
+          "complex-medium"
+        ],
+        "rounds_per_case": 1
+      },
+      "hardware": {
+        "hardware": [
+          {
+            "role": "client",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          },
+          {
+            "role": "storage",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          }
+        ],
+        "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+      },
+      "platform": {
+        "architecture": "x86_64",
+        "base_page_bytes": 4096,
+        "transparent_hugepage": "always [madvise] never",
+        "transparent_hugepage_defrag": "always defer defer+madvise madvise [never]"
+      },
+      "get_stages": {
+        "python.decode": {
+          "count": 9,
+          "seconds": 0.788044602,
+          "union_seconds": 0.7880446016788483,
+          "bytes": 0,
+          "cpu_seconds": 0.597262859,
+          "status_counts": {
+            "0": 9
+          },
+          "usage_samples": 9,
+          "minor_faults": 28194,
+          "major_faults": 0,
+          "thread_user_ns": 547572000,
+          "thread_system_ns": 50413000
+        },
+        "python.decode.nested_assemble": {
+          "count": 5,
+          "seconds": 0.013863381,
+          "union_seconds": 0.013863380532711744,
+          "bytes": 1342218240,
+          "cpu_seconds": 0.013414219,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 193,
+          "major_faults": 0,
+          "thread_user_ns": 14490000,
+          "thread_system_ns": 97000
+        },
+        "python.decode.object_assemble": {
+          "count": 5,
+          "seconds": 0.533029291,
+          "union_seconds": 0.5330292913131416,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.530793491,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 5839,
+          "major_faults": 0,
+          "thread_user_ns": 518339000,
+          "thread_system_ns": 12640000
+        },
+        "python.decode.object_unpack": {
+          "count": 5,
+          "seconds": 0.236541462,
+          "union_seconds": 0.2365414621308446,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.048469876,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 21901,
+          "major_faults": 0,
+          "thread_user_ns": 11458000,
+          "thread_system_ns": 37659000
+        },
+        "python.gc.generation0": {
+          "count": 62,
+          "seconds": 0.005099704,
+          "union_seconds": 0.005099704023450613,
+          "bytes": 0,
+          "cpu_seconds": 0.005009702,
+          "status_counts": {
+            "0": 62
+          },
+          "usage_samples": 62,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 30666000,
+          "thread_system_ns": 1773000
+        },
+        "python.gc.generation1": {
+          "count": 6,
+          "seconds": 0.007912863,
+          "union_seconds": 0.007912862580269575,
+          "bytes": 0,
+          "cpu_seconds": 0.00785976,
+          "status_counts": {
+            "0": 6
+          },
+          "usage_samples": 6,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 10247000,
+          "thread_system_ns": 19000
+        },
+        "python.gc.generation2": {
+          "count": 1,
+          "seconds": 0.122039652,
+          "union_seconds": 0.1220396519638598,
+          "bytes": 0,
+          "cpu_seconds": 0.121489537,
+          "status_counts": {
+            "0": 1
+          },
+          "usage_samples": 1,
+          "minor_faults": 3471,
+          "major_faults": 0,
+          "thread_user_ns": 114092000,
+          "thread_system_ns": 7992000
+        },
+        "strings.decode.allocate": {
+          "count": 5,
+          "seconds": 0.053023944,
+          "union_seconds": 0.05302394414320588,
+          "bytes": 2684354560,
+          "cpu_seconds": 0.045617131,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 21739,
+          "major_faults": 0,
+          "thread_user_ns": 8775000,
+          "thread_system_ns": 36854000
+        },
+        "strings.decode.classify": {
+          "count": 5,
+          "seconds": 0.033431115,
+          "union_seconds": 0.033431115094572306,
+          "bytes": 2684354560,
+          "cpu_seconds": 3.7572e-05,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 57000,
+          "thread_system_ns": 0
+        },
+        "strings.decode.copy": {
+          "count": 320,
+          "seconds": 1.139836067,
+          "union_seconds": 0.1462612934410572,
+          "bytes": 2684354560,
+          "cpu_seconds": 1.134170193,
+          "status_counts": {
+            "2": 320
+          },
+          "usage_samples": 320,
+          "minor_faults": 634233,
+          "major_faults": 0,
+          "thread_user_ns": 18163000,
+          "thread_system_ns": 1117377000
+        },
+        "strings.decode.execute": {
+          "count": 5,
+          "seconds": 0.148190587,
+          "union_seconds": 0.14819058729335666,
+          "bytes": 2684354560,
+          "cpu_seconds": 0.000914971,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 160,
+          "major_faults": 0,
+          "thread_user_ns": 503000,
+          "thread_system_ns": 436000
+        },
+        "strings.decode.frame": {
+          "count": 5,
+          "seconds": 0.000387585,
+          "union_seconds": 0.00038758479058742523,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.00037374,
+          "status_counts": {
+            "0": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 679000,
+          "thread_system_ns": 0
+        },
+        "strings.decode.materialize": {
+          "count": 5,
+          "seconds": 0.235722769,
+          "union_seconds": 0.23572276951745152,
+          "bytes": 2684456960,
+          "cpu_seconds": 0.047659312,
+          "status_counts": {
+            "2": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 21899,
+          "major_faults": 0,
+          "thread_user_ns": 10042000,
+          "thread_system_ns": 37631000
+        },
+        "strings.decode.publish": {
+          "count": 5,
+          "seconds": 5.8791e-05,
+          "union_seconds": 5.87906688451767e-05,
+          "bytes": 2684354560,
+          "cpu_seconds": 5.396e-05,
+          "status_counts": {
+            "2": 5
+          },
+          "usage_samples": 5,
+          "minor_faults": 0,
+          "major_faults": 0,
+          "thread_user_ns": 34000,
+          "thread_system_ns": 26000
+        }
+      }
+    }
+  ],
+  "object_call_profile": {
+    "groups": 5,
+    "wall_seconds": 0.53306468,
+    "functions": [
+      {
+        "path": "client.py",
+        "line": 411,
+        "function": "<genexpr>",
+        "calls": 20485,
+        "primitive_calls": 20485,
+        "own_seconds": 0.015876715000000003,
+        "cumulative_seconds": 0.20672697900000003
+      },
+      {
+        "path": "tensorclass.py",
+        "line": 1765,
+        "function": "_from_tensordict",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.08690949400000002,
+        "cumulative_seconds": 0.190850264
+      },
+      {
+        "path": "base.py",
+        "line": 4271,
+        "function": "unbind",
+        "calls": 5,
+        "primitive_calls": 5,
+        "own_seconds": 3.2468e-05,
+        "cumulative_seconds": 0.17134546900000003
+      },
+      {
+        "path": "_td.py",
+        "line": 1819,
+        "function": "_unbind",
+        "calls": 5,
+        "primitive_calls": 5,
+        "own_seconds": 0.002736011,
+        "cumulative_seconds": 0.1712981
+      },
+      {
+        "path": "_td.py",
+        "line": 1849,
+        "function": "<genexpr>",
+        "calls": 20485,
+        "primitive_calls": 20485,
+        "own_seconds": 0.0057006520000000005,
+        "cumulative_seconds": 0.168540769
+      },
+      {
+        "path": "_td.py",
+        "line": 1835,
+        "function": "empty",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.133661031,
+        "cumulative_seconds": 0.162840117
+      },
+      {
+        "path": "tensorclass.py",
+        "line": 5068,
+        "function": "__init__",
+        "calls": 5,
+        "primitive_calls": 5,
+        "own_seconds": 0.0038297220000000002,
+        "cumulative_seconds": 0.151133132
+      },
+      {
+        "path": "_lazy.py",
+        "line": 286,
+        "function": "__init__",
+        "calls": 5,
+        "primitive_calls": 5,
+        "own_seconds": 7.826e-05,
+        "cumulative_seconds": 0.090574877
+      },
+      {
+        "path": "_lazy.py",
+        "line": 722,
+        "function": "_reset_batch_size",
+        "calls": 5,
+        "primitive_calls": 5,
+        "own_seconds": 0.016123573000000002,
+        "cumulative_seconds": 0.09048651
+      },
+      {
+        "path": "base.py",
+        "line": 18316,
+        "function": "is_tensor_collection",
+        "calls": 40955,
+        "primitive_calls": 40955,
+        "own_seconds": 0.018662176000000003,
+        "cumulative_seconds": 0.064553927
+      },
+      {
+        "path": "__init__.py",
+        "line": 583,
+        "function": "is_compiling",
+        "calls": 122890,
+        "primitive_calls": 122890,
+        "own_seconds": 0.036657914,
+        "cumulative_seconds": 0.046474962
+      },
+      {
+        "path": "base.py",
+        "line": 18303,
+        "function": "_is_tensor_collection",
+        "calls": 40955,
+        "primitive_calls": 40955,
+        "own_seconds": 0.018987933000000002,
+        "cumulative_seconds": 0.04010878600000001
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<built-in method builtins.isinstance>",
+        "calls": 81920,
+        "primitive_calls": 81920,
+        "own_seconds": 0.020541704000000004,
+        "cumulative_seconds": 0.03808729600000001
+      },
+      {
+        "path": "tensorclass.py",
+        "line": 2261,
+        "function": "wrapped_func",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.01839168,
+        "cumulative_seconds": 0.033635235
+      },
+      {
+        "path": "_td.py",
+        "line": 358,
+        "function": "_new_unsafe",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.017372667,
+        "cumulative_seconds": 0.029143554000000002
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<built-in method builtins.all>",
+        "calls": 5,
+        "primitive_calls": 5,
+        "own_seconds": 0.002395312,
+        "cumulative_seconds": 0.026029113000000003
+      },
+      {
+        "path": "_td.py",
+        "line": 3846,
+        "function": "keys",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.014762509000000002,
+        "cumulative_seconds": 0.024102093
+      },
+      {
+        "path": "tensorclass.py",
+        "line": 5074,
+        "function": "<genexpr>",
+        "calls": 20485,
+        "primitive_calls": 20485,
+        "own_seconds": 0.00488375,
+        "cumulative_seconds": 0.023633801000000003
+      },
+      {
+        "path": "tensorclass.py",
+        "line": 3946,
+        "function": "__post_init__",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.015521471000000002,
+        "cumulative_seconds": 0.019553372
+      },
+      {
+        "path": "tensorclass.py",
+        "line": 611,
+        "function": "is_non_tensor",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.004517748,
+        "cumulative_seconds": 0.018750051000000004
+      },
+      {
+        "path": "<frozen abc>",
+        "line": 117,
+        "function": "__instancecheck__",
+        "calls": 40965,
+        "primitive_calls": 40965,
+        "own_seconds": 0.008781293,
+        "cumulative_seconds": 0.017545592000000002
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<method 'get' of 'dict' objects>",
+        "calls": 61436,
+        "primitive_calls": 61436,
+        "own_seconds": 0.010299111,
+        "cumulative_seconds": 0.010299111
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<built-in method __new__ of type object>",
+        "calls": 40960,
+        "primitive_calls": 40960,
+        "own_seconds": 0.009941109,
+        "cumulative_seconds": 0.009941109
+      },
+      {
+        "path": "_jit_internal.py",
+        "line": 104,
+        "function": "is_scripting",
+        "calls": 122890,
+        "primitive_calls": 122890,
+        "own_seconds": 0.009817048,
+        "cumulative_seconds": 0.009817048
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<method 'keys' of 'dict' objects>",
+        "calls": 40960,
+        "primitive_calls": 40960,
+        "own_seconds": 0.009205755999999999,
+        "cumulative_seconds": 0.009205755999999999
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<built-in method _abc._abc_instancecheck>",
+        "calls": 40965,
+        "primitive_calls": 40965,
+        "own_seconds": 0.008679243,
+        "cumulative_seconds": 0.008764299
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<built-in method builtins.getattr>",
+        "calls": 20517,
+        "primitive_calls": 20517,
+        "own_seconds": 0.005860044000000001,
+        "cumulative_seconds": 0.007864119
+      },
+      {
+        "path": "tensorclass.py",
+        "line": 2770,
+        "function": "_device",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.004836888000000001,
+        "cumulative_seconds": 0.006837411000000001
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<method 'union' of 'set' objects>",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.005777674,
+        "cumulative_seconds": 0.005777674
+      },
+      {
+        "path": "utils.py",
+        "line": 848,
+        "function": "__init__",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.004922379,
+        "cumulative_seconds": 0.004922379
+      },
+      {
+        "path": "utils.py",
+        "line": 854,
+        "function": "__iter__",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.004912018,
+        "cumulative_seconds": 0.004912018
+      },
+      {
+        "path": "~",
+        "line": 0,
+        "function": "<built-in method builtins.hasattr>",
+        "calls": 20480,
+        "primitive_calls": 20480,
+        "own_seconds": 0.003717395,
+        "cumulative_seconds": 0.003717395
+      },
+      {
+        "path": "_td.py",
+        "line": 2564,
+        "function": "batch_size",
+        "calls": 20500,
+        "primitive_calls": 20500,
+        "own_seconds": 0.002007603,
+        "cumulative_seconds": 0.002007603
+      },
+      {
+        "path": "_td.py",
+        "line": 2544,
+        "function": "device",
+        "calls": 20490,
+        "primitive_calls": 20490,
+        "own_seconds": 0.002002101,
+        "cumulative_seconds": 0.002002101
+      },
+      {
+        "path": "tracing.py",
+        "line": 34,
+        "function": "_gc_event",
+        "calls": 104,
+        "primitive_calls": 104,
+        "own_seconds": 0.00027065300000000004,
+        "cumulative_seconds": 0.00068477
+      }
+    ]
+  },
+  "limits": [
+    "cProfile inflates Python call costs; use call counts and relative component costs, not instrumented E2E as a product gain.",
+    "Original API, output destruction and GC policy are preserved. No profiling export inside API.",
+    "Sequential before/after samples; shared background load and run order are not independently controlled.",
+    "Function own time can include synchronous GC. Nested cumulative times must not be added.",
+    "The profiling variant changes observation cost only; it is not a product candidate."
+  ]
+}
