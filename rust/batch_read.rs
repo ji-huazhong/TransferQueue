@@ -55,26 +55,11 @@ impl ColumnGroup {
     }
 }
 
-fn column_groups(fields: &[Field], sizes: &[usize], owners: usize) -> Result<Vec<Range<usize>>> {
-    assert_eq!(fields.len(), sizes.len());
-    // Objects need another payload pass to materialize values; tensors can
-    // wrap received storage. This is scheduling work, never admission bytes.
-    let work = fields
-        .iter()
-        .zip(sizes)
-        .map(|(field, &size)| {
-            size.checked_mul(if field.kind == "object" { 2 } else { 1 })
-                .ok_or_else(|| "column grouping work overflow".to_string())
-        })
-        .collect::<Result<Vec<_>>>()?;
-    balanced_groups(&work, owners)
-}
-
-/// Keep neighboring fields together while balancing work across the existing
+/// Keep neighboring fields together while balancing payload across the existing
 /// owner budget. Contiguous groups can coalesce ranges in shared source slabs;
 /// a largest-column-first scatter would destroy that opportunity. The minimax
-/// partition costs O(columns * log(total work)), with no payload inspection.
-fn balanced_groups(sizes: &[usize], owners: usize) -> Result<Vec<Range<usize>>> {
+/// partition costs O(columns * log(total bytes)), with no payload inspection.
+fn column_groups(sizes: &[usize], owners: usize) -> Result<Vec<Range<usize>>> {
     if sizes.is_empty() || owners == 0 {
         return Err("column grouping requires fields and owners".into());
     }
@@ -154,7 +139,7 @@ impl ReadBatch {
             .iter()
             .map(|field| field.validate_rows(keys.len()))
             .collect::<Result<Vec<_>>>()?;
-        let groups = column_groups(&fields, &sizes, client.read_parallelism())?;
+        let groups = column_groups(&sizes, client.read_parallelism())?;
         let sources = batches
             .iter()
             .zip(positions)
@@ -416,7 +401,7 @@ impl ReadBatch {
         request.select_fields = Some(fields.iter().map(|f| f.name.clone()).collect());
         let (order, ranges, destination) = if client.direct_rma {
             let count = request.keys.len();
-            let groups: Vec<_> = column_groups(&fields, &field_bytes, client.read_parallelism())?
+            let groups: Vec<_> = column_groups(&field_bytes, client.read_parallelism())?
                 .into_iter()
                 .map(|fields| ColumnGroup {
                     fields,
@@ -1244,7 +1229,7 @@ mod tests {
                 let sizes: Vec<_> = (0..length).map(|i| (pattern >> (i * 2)) & 3).collect();
                 let weights: Vec<_> = sizes.iter().map(|&n| n.max(1)).collect();
                 for owners in 1..=sizes.len() + 1 {
-                    let groups = balanced_groups(&sizes, owners).unwrap();
+                    let groups = column_groups(&sizes, owners).unwrap();
                     let count = owners.min(sizes.len());
                     assert_eq!(groups.len(), count);
                     assert_eq!(
@@ -1265,48 +1250,13 @@ mod tests {
 
     #[test]
     fn grouping_rejects_invalid_budgets_and_checks_large_byte_counts() {
-        assert!(balanced_groups(&[], 2).is_err());
-        assert!(balanced_groups(&[1], 0).is_err());
-        assert!(balanced_groups(&[usize::MAX, 1], 2).is_err());
-        assert_eq!(balanced_groups(&[usize::MAX], 2).unwrap(), vec![0..1]);
+        assert!(column_groups(&[], 2).is_err());
+        assert!(column_groups(&[1], 0).is_err());
+        assert!(column_groups(&[usize::MAX, 1], 2).is_err());
+        assert_eq!(column_groups(&[usize::MAX], 2).unwrap(), vec![0..1]);
         assert_eq!(
-            balanced_groups(&[usize::MAX - 2, 1, 1], 2).unwrap(),
+            column_groups(&[usize::MAX - 2, 1, 1], 2).unwrap(),
             vec![0..1, 1..3]
         );
-    }
-
-    #[test]
-    fn object_materialization_changes_groups_without_changing_payload_weights() {
-        let mut fields: Vec<_> = (0..4)
-            .map(|i| Field {
-                name: format!("column-{i}"),
-                kind: "tensor".into(),
-                dtype: "uint8".into(),
-                shapes: vec![vec![4]].into(),
-                sizes: vec![4].into(),
-            })
-            .collect();
-        let sizes = vec![4; 4];
-        for owners in [1, 2, 3, 8, 16] {
-            assert_eq!(
-                column_groups(&fields, &sizes, owners).unwrap(),
-                balanced_groups(&sizes, owners).unwrap()
-            );
-        }
-        for field in &mut fields[2..] {
-            field.kind = "object".into();
-            field.dtype = "msgpack".into();
-            field.shapes = vec![vec![]].into();
-        }
-        let groups = column_groups(&fields, &sizes, 3).unwrap();
-        assert_eq!(groups, vec![0..2, 2..3, 3..4]);
-        assert_eq!(
-            groups
-                .iter()
-                .map(|g| sizes[g.clone()].iter().sum::<usize>())
-                .collect::<Vec<_>>(),
-            vec![8, 4, 4]
-        );
-        assert!(column_groups(&fields[2..3], &[usize::MAX], 1).is_err());
     }
 }
