@@ -441,25 +441,20 @@ fn materialize_tile<'py>(
                     let mut span =
                         crate::trace::Span::new("strings.decode.classify_copy_worker", 0);
                     let mut copied = 0;
+                    let mut parts = Vec::new();
                     for ((destination, &index), flag) in
                         destinations.iter_mut().zip(indices).zip(flags)
                     {
                         let row = rows[index];
                         *flag = row.is_ascii();
                         if *flag {
-                            // SAFETY: the candidate owns an exclusive destination
-                            // with exactly row.len() bytes; immutable input cannot
-                            // alias this fresh allocation. Workers call no Python.
-                            unsafe {
-                                std::ptr::copy_nonoverlapping(
-                                    row.as_ptr(),
-                                    destination.as_mut_ptr().cast(),
-                                    row.len(),
-                                );
-                            }
+                            parts.push((row, &mut **destination));
                             copied += row.len();
                         }
                     }
+                    // Batch first-touch copies across private string allocations.
+                    // The existing copier fully overwrites denied/partial calls.
+                    crate::copy_executor::copy_scatter(&mut parts, true);
                     span.set_bytes(copied as u64);
                 });
         })

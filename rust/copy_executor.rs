@@ -46,7 +46,7 @@ fn copy_iov_limit() -> usize {
     }
 }
 
-fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])], cold_output: bool) {
+pub(crate) fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])], cold_output: bool) {
     #[cfg(not(target_os = "linux"))]
     let _ = cold_output;
     assert!(
