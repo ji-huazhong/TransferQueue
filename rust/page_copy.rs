@@ -159,7 +159,6 @@ mod linux {
         // advised kernel policy; actual huge-page allocation is best effort.
         fd: Option<OwnedFd>,
         allocation: std::ops::Range<usize>,
-        page_bytes: usize,
         page_span: usize,
         start: usize,
         end: usize,
@@ -180,7 +179,6 @@ mod linux {
             let mut region = Self {
                 fd: None,
                 allocation,
-                page_bytes: page,
                 page_span: page,
                 start,
                 end,
@@ -225,7 +223,15 @@ mod linux {
                 let (head, rest) = target.split_at_mut(before);
                 let (middle, tail) = rest.split_at_mut(after - before);
                 super::super::copy_cold(&source[..before], head);
-                self.copy_advised(&source[before..after], middle);
+                // SAFETY: PageFill checked matching lengths and owned coverage;
+                // the caller retains disjoint source and exclusive target slices.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        source.as_ptr().add(before),
+                        middle.as_mut_ptr().cast(),
+                        middle.len(),
+                    );
+                }
                 super::super::copy_cold(&source[after..], tail);
                 return true;
             };
@@ -247,56 +253,6 @@ mod linux {
             span.finish(status.min(0) as i32);
             status >= 0
         }
-
-        fn copy_advised(&self, source: &[u8], mut target: &mut [MaybeUninit<u8>]) {
-            let mut residency =
-                vec![0u8; target.len().min(self.page_span).div_ceil(self.page_bytes)];
-            let mut offset = 0;
-            while !target.is_empty() {
-                let address = target.as_ptr() as usize;
-                let length = target.len().min(self.page_span - address % self.page_span);
-                let (part, rest) = target.split_at_mut(length);
-                let first = part.len().min(self.page_bytes - address % self.page_bytes);
-                // First touch may back the whole huge page. If it did not,
-                // batch the remaining faults instead of assuming advice succeeded.
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        source.as_ptr().add(offset),
-                        part.as_mut_ptr().cast(),
-                        first,
-                    );
-                }
-                let tail = &mut part[first..];
-                let resident = tail.len() < super::super::KERNEL_COPY_MIN || {
-                    let span = trace::Span::new("copy.page_residency", tail.len() as u64);
-                    // SAFETY: the first fragment ends on a base-page boundary;
-                    // the private allocation covers the query and its result array.
-                    let status = unsafe {
-                        libc::mincore(tail.as_mut_ptr().cast(), tail.len(), residency.as_mut_ptr())
-                    };
-                    span.finish(status);
-                    status != 0
-                        || residency[..tail.len().div_ceil(self.page_bytes)]
-                            .iter()
-                            .all(|byte| byte & 1 != 0)
-                };
-                let input = &source[offset + first..offset + length];
-                if resident {
-                    // Matching disjoint slices stay borrowed through this copy.
-                    unsafe {
-                        std::ptr::copy_nonoverlapping(
-                            input.as_ptr(),
-                            tail.as_mut_ptr().cast(),
-                            tail.len(),
-                        );
-                    }
-                } else {
-                    super::super::copy_cold(input, tail);
-                }
-                target = rest;
-                offset += length;
-            }
-        }
     }
 
     impl Drop for Region {
@@ -307,65 +263,6 @@ mod linux {
             let span = trace::Span::new("copy.page_fill_release", (self.end - self.start) as u64);
             drop(fd);
             span.finish(0);
-        }
-    }
-
-    #[cfg(test)]
-    #[test]
-    fn advised_copy_handles_missing_base_pages_and_resident_overwrites() {
-        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-        let span = 32 * page;
-        let length = 3 * span + page;
-        let pointer = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                length,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
-                -1,
-                0,
-            )
-        };
-        assert_ne!(pointer, libc::MAP_FAILED);
-        struct Mapping(*mut libc::c_void, usize);
-        impl Drop for Mapping {
-            fn drop(&mut self) {
-                unsafe { libc::munmap(self.0, self.1) };
-            }
-        }
-        let _mapping = Mapping(pointer, length);
-        // Exercise actual missing base pages regardless of the host THP policy.
-        assert_eq!(
-            unsafe { libc::madvise(pointer, length, libc::MADV_NOHUGEPAGE) },
-            0
-        );
-        let address = pointer as usize;
-        let region = Region {
-            fd: None,
-            allocation: address..address + length,
-            page_bytes: page,
-            page_span: span,
-            start: address,
-            end: address + length,
-        };
-        let output =
-            unsafe { std::slice::from_raw_parts_mut(pointer.cast::<MaybeUninit<u8>>(), length) };
-        output[0].write(13);
-        output[length - 1].write(17);
-        let mut source: Vec<u8> = (0..length - 2).map(|n| (n % 251) as u8).collect();
-        for value in [None, Some(79)] {
-            if let Some(value) = value {
-                source.fill(value);
-            }
-            assert!(region.copy(&source, &mut output[1..length - 1]));
-            assert!(
-                output[1..length - 1]
-                    .iter()
-                    .zip(&source)
-                    .all(|(actual, expected)| unsafe { actual.assume_init() } == *expected)
-            );
-            assert_eq!(unsafe { output[0].assume_init() }, 13);
-            assert_eq!(unsafe { output[length - 1].assume_init() }, 17);
         }
     }
 }

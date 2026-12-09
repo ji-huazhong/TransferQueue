@@ -22,8 +22,6 @@ use std::{
 // Scheduling hint only: no permits, admission limit, or payload ownership.
 // Keep spare work for Rayon stealing as overlapping copy calls come and go.
 const TASKS_PER_WORKER: usize = 8;
-#[cfg(target_os = "linux")]
-const KERNEL_COPY_MIN: usize = 64 * 1024;
 
 /// Copy into a private output whose pages may still need backing. On Linux,
 /// the kernel can fault and copy pages in one call; denied or partial calls
@@ -60,7 +58,7 @@ pub(crate) fn copy_scatter(parts: &mut [(&[u8], &mut [MaybeUninit<u8>])], cold_o
         #[cfg(target_os = "linux")]
         {
             let bytes = parts.iter().map(|(source, _)| source.len()).sum::<usize>();
-            if bytes >= KERNEL_COPY_MIN {
+            if bytes >= 64 * 1024 {
                 let sources: Vec<_> = parts
                     .iter()
                     .map(|(source, _)| libc::iovec {

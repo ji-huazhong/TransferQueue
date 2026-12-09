@@ -7,11 +7,18 @@
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 按最新要求恢复 0.9 倍门槛；历史记录保留当时的目标与测量。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
-[按实际页面驻留处理私有输出复制](2026-12-09-advised-page-copy.md)候选已加入。
-慢 Large PUT 样本的接收复制为 **3.949 / 4.242 秒**，同主机对应区间
-出现 **13,596 / 11,827 次** THP fault 回退。候选在实际复制首个基础页后
-检查其余目标页，缺页时复用已有批量复制；不把大页提示成功视为分配保证。
-本地 Rust **191 passed、4 ignored**，Linux 实际回归及完整 E2E 收益待验证。
+[页面驻留查询对照](2026-12-09-advised-page-copy.md)已完成双端 Linux/UCX
+回归和同节点首轮四组核验，候选已撤回。两版均未出现 THP fault 回退，
+未验证预期收益；新增查询没有改善 PUT 或 Small、Complex 目标，恢复本轮
+基线的复制实现。基线 PUT / GET / E2E：Large **170.59 / 187.73 / 178.75
+Gb/s**，Small **15.80 / 17.90 / 16.78 Gb/s**，普通 Medium **108.47 / 147.39 /
+124.97 Gb/s**，Complex Medium **54.92 / 66.55 / 60.18 Gb/s**。每端 **8 ×
+200 Gb/s ConnectX-7 PF，RoCE v2**，THP=`madvise`。候选普通 GET 的观测改善
+及全部回退均保留；顺序对照不能隔离所有运行波动。Large 本轮首轮达标，
+Small GET、complex 的 0.9 倍及六组四轮关闭 profiling 的验收仍未完成。
+候选本地 Rust **191 passed、4 ignored**、Python **1,075 passed、35 skipped**；
+两端实际 Linux 基线 **190 passed、5 ignored**，候选 **191 passed、5 ignored**。
+恢复后本地完整 Rust **191 passed、4 ignored**、Python **1,075 passed、35 skipped**。
 [等待 ready endpoint 完成 flush](2026-12-09-ready-endpoint-flush.md)的候选
 已加入，沿用初始化总超时，不增加预热数据或资源。回查 34 个 Small 样本，
 无客户端端口重传增量的 13 个样本 GET 为 34.40–39.18 ms，其余 21 个
@@ -28,7 +35,7 @@ PUT / GET / E2E 为 **26.59 / 18.38 / 21.73 Gb/s**，Large 为 **105.52 /
 请求重新触发 128 次硬件注册，PUT 从 **47.98 降至 38.21 Gb/s**；普通
 Medium 从 **100.08 降至 75.87 Gb/s**，Large 从 **114.88 降至 106.29 Gb/s**。
 Small PUT 的改善不足以抵消回退，恢复已准入容量的稳定注册范围；后续
-endpoint flush 保留，恢复后的组合尚无新性能结论。每端 **8 × 200 Gb/s
+endpoint flush 保留，恢复后的组合性能见上方页面驻留对照。每端 **8 × 200 Gb/s
 ConnectX-7 PF，RoCE v2**。恢复后 Rust **191 passed、4 ignored**，扩展重建后
 Python 全量 **1,075 passed、35 skipped**；历史失败、GET 波动和未达标结果
 均保留在记录中。
