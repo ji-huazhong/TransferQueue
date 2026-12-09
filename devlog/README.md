@@ -7,10 +7,18 @@
 **超过 40 Gb/s**，complex 同规模、同方向吞吐达到普通数据的 **0.9 倍**。
 按最新要求恢复 0.9 倍门槛；历史记录保留当时的目标与测量。
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
-[对象物化参与连续列分组](2026-12-09-object-aware-groups.md)的候选 `4f35ac5`
-已完成本地 Rust **192 passed、4 ignored**、Python **1,079 passed、35 skipped**，
-重建扩展的专项 **44 passed、13 skipped**。调度估计与真实字节准入分别核算，
-普通张量的分组保持一致；双节点对照正在执行，尚未报告候选性能收益。
+[对象物化参与连续列分组](2026-12-09-object-aware-groups.md)已完成同节点
+首轮对照及双端核验，候选已撤回。Complex Medium GET **67.21 → 68.29 Gb/s**，
+仅改善 1.6%，首次对象解码未提前，最后 Read 与输出复制结束晚约 115 ms。
+原分组 PUT / GET / E2E：Large **173.92 / 193.74 / 183.30**，Small
+**16.49 / 20.87 / 18.42**，Medium **110.94 / 171.76 / 134.81**，Complex
+Medium **58.16 / 67.21 / 62.36 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7
+PF，RoCE v2**，16 SU、ready、双节点全远端、首轮 profiling。Small 和
+Complex 目标未达到，最终六组四轮无采集验收仍待完成。
+[Read 提交间推进 UCX](2026-12-09-read-refill-progress.md)为下一待测候选，
+保持原并发和字节预算；本地 Rust **192 passed、4 ignored**、Python
+**1,079 passed、35 skipped**，但 macOS 不执行本次 UCX C 修改，不能替代
+双端 UCX 回归和性能验证。以上本地计数属于恢复原分组之前的组合。
 [对象行包装函数诊断](2026-12-09-object-call-profile.md)已完整核验：5 列、
 20,480 个行对象触发约 100 万次调用；原阶段采集的包装 **241.9 ms** 内包含
 全代 GC **113.1 ms**。同源码 Complex Medium PUT / GET / E2E 为 **59.63 /
