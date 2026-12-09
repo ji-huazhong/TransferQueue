@@ -1,6 +1,6 @@
 # PUT 只借用当前分块的变长行
 
-状态：候选实现，尚无本轮 E2E 性能结论。
+状态：候选 `b5d62f9` 已通过本地完整回归；同节点 E2E 已提交，尚无本轮性能结论。
 
 `rust/python.rs` 的批量 PUT 原来在每个分块重新提取全部输入列；变长
 Tensor 列会借用、检查每一行，再选取当前分块。分块数增加时，同一行的
@@ -23,10 +23,11 @@ Tensor 列会借用、检查每一行，再选取当前分块。分块数增加�
 首次专项运行误用容量 8 的通用 fixture，41 行超出存储容量；改为该测试
 自身的容量 64 后通过，没有改变产品容量检查。
 本地完整 Rust **191 passed、4 ignored**；加载并核对候选 release 扩展哈希后，
-专项 Python **13 passed、4 skipped**，跳过项需 Linux/UCX。已安装同一候选扩展，
-完整 Python 回归进行中；compileall、格式及 diff 检查通过。macOS 首次直接
+专项 Python **13 passed、4 skipped**，跳过项需 Linux/UCX。已安装同一候选扩展并核对
+加载哈希，完整 Python **1,079 passed、35 skipped、4 warnings**，681.93 秒；
+compileall、格式及 diff 检查通过。macOS 首次直接
 cargo 构建缺少 Python 扩展的动态符号链接参数，补齐参数后构建通过。
 
-后续保持原用例、16 SU、双节点全远端、ready 和全部预算，以同节点
+已提交的对照保持原用例、16 SU、双节点全远端、ready 和全部预算，以同节点
 基线/候选首轮 profiling 比较普通 Small/Medium/Large 与 Complex Medium，
 同时报告完整 PUT、GET、E2E。最终六组四轮关闭 profiling 的验收仍待完成。

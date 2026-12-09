@@ -10,8 +10,9 @@
 [PUT 只借用当前分块的变长行](2026-12-09-selected-put-rows.md)候选已实现：
 完整初始验证后保留数组所有者，避免逐分块重复解析整列；只在实际快照复制
 期间借用已获额度的行，网络等待前释放借用。完整 Rust **191 passed、
-4 ignored**，候选扩展专项 Python **13 passed、4 skipped**；完整 Python 和
-同节点 E2E 待完成，不把预计节省的布局准备时间当作实测吞吐。
+4 ignored**，候选扩展专项 Python **13 passed、4 skipped**；重建并核对加载
+哈希后，完整 Python **1,079 passed、35 skipped**。同节点 E2E 已提交，
+性能仍待验证，不把预计节省的布局准备时间当作实测吞吐。
 [页面驻留查询对照](2026-12-09-advised-page-copy.md)已完成双端 Linux/UCX
 回归和同节点首轮四组核验，候选已撤回。两版均未出现 THP fault 回退，
 未验证预期收益；新增查询没有改善 PUT 或 Small、Complex 目标，恢复本轮
