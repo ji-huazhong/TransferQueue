@@ -18,7 +18,8 @@ Read 尚未完成时提交的后续片段。该相关性不能单独证明网络
 完整 E2E 与请求时间线，不以更多轮询或局部等待减少作为达标依据。
 
 本地默认 Rust **192 passed、4 ignored**，compileall 与 diff 检查通过。
-Python 全量回归正在执行。默认 macOS 构建不编译 UCX C shim；上述 Rust
-结果不构成该改动的 UCX 验证，后续双端任务必须通过真实 UCX 功能门禁。
+Python 全量 **1,079 passed、35 skipped、4 warnings**，699.56 秒。
+默认 macOS 构建和该 Python 扩展不包含 UCX C shim；以上结果不构成
+本次 UCX 改动的执行验证，后续双端任务必须通过真实 UCX 功能门禁。
 测试继续采用原负载、16 SU、双节点全远端、ready、固定资源和完整 API
 及结果释放边界，只采集首轮 profiling；最终验收仍需六组四轮、关闭采集。
