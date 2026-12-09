@@ -10,6 +10,10 @@ Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合回归，
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。
+[变长列形状提取候选](2026-12-09-jagged-schema.md)直接使用公开长度元数据，
+减少 PUT 前后创建行视图的重复工作。完整 Python **1,088 passed、35 skipped**；
+基线已测得 Complex Medium / Large 两次形状提取共 **118 / 400 ms**，
+候选 E2E 收益待验证，不改变路由、复制或资源预算。
 最新[六组首轮与请求等待诊断](2026-12-09-request-wait-profile.md)已完整核验。
 同源码关闭 profiling 的 PUT / GET / E2E：普通 Small **17.47 / 18.89 /
 18.15**、Medium **107.66 / 164.10 / 130.02**、Large **171.18 / 187.63 /

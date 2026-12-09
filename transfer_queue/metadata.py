@@ -144,13 +144,23 @@ def extract_field_schema(data: TensorDict) -> dict[str, dict[str, Any]]:
         is_nested = is_tensor and value.is_nested
 
         if is_nested:
-            unbound = value.unbind()
-            if len(unbound) != batch_size:
+            if value.layout == torch.jagged:
+                # Jagged metadata already describes every row, including holes
+                # and transposed ragged dimensions; no payload views are needed.
+                shape = tuple(value.shape[1:])
+                ragged = next(i for i, size in enumerate(shape) if isinstance(size, torch.SymInt))
+                lengths = value.lengths()
+                if lengths is None:
+                    lengths = value.offsets().diff()
+                shapes = [shape[:ragged] + (length,) + shape[ragged + 1 :] for length in lengths.tolist()]
+            else:
+                shapes = [tuple(row.shape) for row in value.unbind()]
+            if len(shapes) != batch_size:
                 raise ValueError(
                     f"Inconsistent batch dimension for field '{field_name}': "
-                    f"expected batch_size[0]={batch_size}, got nested tensor composed of {len(unbound)} tensors"
+                    f"expected batch_size[0]={batch_size}, got nested tensor composed of {len(shapes)} tensors"
                 )
-            first_item = unbound[0]
+            sample_shape = torch.Size(shapes[0])
         elif is_tensor:
             if value.shape[0] != batch_size:
                 raise ValueError(
@@ -160,24 +170,17 @@ def extract_field_schema(data: TensorDict) -> dict[str, dict[str, Any]]:
             if len(value.shape) == 1:
                 logger.info(f"Receiving 1D tensor for field '{field_name}'. Unsqueeze the last dimension.")
                 value = value.unsqueeze(-1)
-            first_item = value[0]
+            sample_shape = value.shape[1:]
         else:
             if len(value) != batch_size:
                 raise ValueError(
                     f"Inconsistent batch dimension for field '{field_name}': "
                     f"expected batch_size[0]={batch_size}, got len(value)={len(value)}"
                 )
-            first_item = value[0]
-
-        if is_tensor:
-            sample_shape = first_item.shape
-            dtype = getattr(first_item, "dtype", None)
-        else:
             sample_shape = None
-            dtype = None
 
         field_meta = {
-            "dtype": dtype,
+            "dtype": value.dtype if is_tensor else None,
             "shape": sample_shape,
             "is_nested": is_nested,
             "is_non_tensor": not is_tensor,
@@ -185,7 +188,7 @@ def extract_field_schema(data: TensorDict) -> dict[str, dict[str, Any]]:
 
         # For nested tensors, record per-sample shapes
         if is_nested:
-            field_meta["per_sample_shapes"] = [tuple(t.shape) for t in unbound]
+            field_meta["per_sample_shapes"] = shapes
 
         field_schema[field_name] = field_meta
 

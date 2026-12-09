@@ -18,8 +18,63 @@
 import numpy as np
 import pytest
 import torch
+from tensordict import NonTensorStack, TensorDict
 
-from transfer_queue.metadata import BatchMeta, KVBatchMeta
+from transfer_queue.metadata import BatchMeta, KVBatchMeta, extract_field_schema
+
+
+@pytest.mark.parametrize("layout", ["jagged", "transposed", "holes", "strided_buffer", "lengths", "strided"])
+def test_nested_schema_preserves_each_row_shape(layout):
+    if layout == "strided":
+        value = torch.nested.as_nested_tensor([torch.zeros(0, 2), torch.zeros(3, 4)], layout=torch.strided)
+    elif layout in ("holes", "strided_buffer"):
+        values = torch.zeros(12, 6)[:, ::2]
+        value = torch.nested.nested_tensor_from_jagged(
+            values,
+            offsets=torch.tensor([1 if layout == "holes" else 0, 4, 7, 12]),
+            lengths=torch.tensor([0, 2, 4]) if layout == "holes" else None,
+        )
+    elif layout == "lengths":
+        value = torch.nested.nested_tensor_from_jagged(torch.zeros(7, 3), lengths=torch.tensor([0, 2, 5]))
+    else:
+        value = torch.nested.as_nested_tensor(
+            [torch.zeros(0, 3), torch.zeros(2, 3), torch.zeros(5, 3)], layout=torch.jagged
+        )
+        if layout == "transposed":
+            value = value.transpose(1, 2)
+
+    rows = value.unbind()
+    data = TensorDict({"x": value}, batch_size=[len(rows)])
+    schema = extract_field_schema(data)["x"]
+    assert schema == {
+        "dtype": value.dtype,
+        "shape": rows[0].shape,
+        "is_nested": True,
+        "is_non_tensor": False,
+        "per_sample_shapes": [tuple(row.shape) for row in rows],
+    }
+    assert isinstance(schema["shape"], torch.Size)
+    metadata = BatchMeta(global_indexes=list(range(len(rows))), partition_ids=["p"] * len(rows))
+    metadata.add_fields(data)
+    assert [sample.fields["x"]["shape"] for sample in metadata.samples] == [row.shape for row in rows]
+
+
+def test_schema_preserves_dense_scalar_and_object_fields():
+    data = TensorDict(
+        {
+            "scalar": torch.arange(3),
+            "dense": torch.zeros(3, 2, 4).transpose(1, 2),
+            "object": NonTensorStack.from_list([None, "text", {"key": 1}]),
+        },
+        batch_size=[3],
+    )
+    assert extract_field_schema(data) == {
+        "scalar": {"dtype": torch.int64, "shape": torch.Size([1]), "is_nested": False, "is_non_tensor": False},
+        "dense": {"dtype": torch.float32, "shape": torch.Size([4, 2]), "is_nested": False, "is_non_tensor": False},
+        "object": {"dtype": None, "shape": None, "is_nested": False, "is_non_tensor": True},
+    }
+    assert extract_field_schema(TensorDict({"x": torch.empty(0, 2)}, batch_size=[0])) == {}
+
 
 # ==============================================================================
 # Columnar BatchMeta Tests
