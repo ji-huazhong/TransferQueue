@@ -18,10 +18,14 @@
 Medium **58.16 / 67.21 / 62.36 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7
 PF，RoCE v2**，16 SU、ready、双节点全远端、首轮 profiling。Small 和
 Complex 目标未达到，最终六组四轮无采集验收仍待完成。
-[Read 提交间推进 UCX](2026-12-09-read-refill-progress.md)已提交同节点对照，
-保持原并发和字节预算；恢复原分组后本地 Rust **191 passed、4 ignored**、Python
-**1,079 passed、35 skipped**，但 macOS 不执行本次 UCX C 修改，不能替代
-双端 UCX 回归和性能验证。性能结果待运行后核验。
+[Read 提交间推进 UCX](2026-12-09-read-refill-progress.md)已完成同节点对照和
+双端核验，候选已撤回：Small 最长 Read **92.4 → 97.3 ms**，未解决长尾。
+候选 PUT / GET / E2E：Small **16.11 / 18.97 / 17.43**、Medium **96.19 /
+152.87 / 118.08**、Large **166.97 / 198.93 / 181.56**、Complex Medium
+**61.90 / 57.56 / 59.65 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，
+条件同上。Large PUT 基线仅 130.73 Gb/s，当前仍有明显波动，不能声称稳定达标。
+双端 UCX 专项各 **32 passed**。恢复原推进逻辑，保留已验证的所有权边界；
+上述测量不包含后续 Python 存储所有者复用改动，也不是六组四轮最终验收。
 [字符串分配与复制等待对齐](2026-12-09-object-allocation-waits.md)补充分析
 既有产物：原分组首列分配 **127.6 ms**、线程 CPU **21.9 ms**；多次采到
 `mprotect` 等待映射写锁，同时有输出复制缺页。尚未取得锁持有者，不能将

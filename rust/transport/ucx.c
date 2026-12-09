@@ -1343,11 +1343,6 @@ int tq_ucx_read_poll(tq_ucx_read_engine *engine) {
             if (batch->active > batch->stats.peak_operations) batch->stats.peak_operations = batch->active;
             if (batch->bytes > batch->stats.peak_bytes) batch->stats.peak_bytes = batch->bytes;
         }
-        // Advance the shared worker between submissions as well as when full.
-        // A refill must not postpone completion handling until all slots fill.
-        progress(channel);
-        status = channel->owner->error;
-        if (status == UCS_OK) status = channel->error;
     }
     if (status != UCS_OK) status = abort_reads(engine, status);
     else if (engine->live) { progress(channel); status = UCS_INPROGRESS; }
