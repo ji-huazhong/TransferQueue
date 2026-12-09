@@ -14,7 +14,7 @@ Large 的 PUT、GET 各 **100 Gb/s**。Complex Small 继续纳入联合回归，
 减少 PUT 前后创建行视图的重复工作。完整 Python **1,088 passed、35 skipped**；
 基线已测得 Complex Medium / Large 两次形状提取共 **118 / 400 ms**，
 候选 E2E 收益待验证，不改变路由、复制或资源预算。
-最新[六组首轮与请求等待诊断](2026-12-09-request-wait-profile.md)已完整核验。
+最近关闭 profiling 的[六组首轮与请求等待诊断](2026-12-09-request-wait-profile.md)已完整核验。
 同源码关闭 profiling 的 PUT / GET / E2E：普通 Small **17.47 / 18.89 /
 18.15**、Medium **107.66 / 164.10 / 130.02**、Large **171.18 / 187.63 /
 179.03**；Complex Small **15.94 / 14.74 / 15.32**、Medium **56.57 / 64.02 /
@@ -29,9 +29,12 @@ ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果�
 或首轮诊断代替它们在当前源码下的实测。
 [对象列独立完成候选](2026-12-09-independent-object-columns.md)拆开对象列
 的接收与解码边界，保留原线程、连接和准入额度。纯 Tensor 分组不变；
-默认 Rust **193 passed、4 ignored**，重建扩展后的完整 Python
-**1,081 passed、35 skipped**；两端 UCX 和同节点吞吐验证待完成。
-尚无新增性能收益，需同时检查后续 Tensor 的排队和六组完整 API。
+六组同节点首轮 profiling 已完整核验，双端 UCX 专项各 **34 passed**。
+Complex Large PUT / GET / E2E 为 **99.79 / 103.47 / 101.60 Gb/s**，
+但 Complex Medium 为 **56.84 / 63.07 / 59.79 Gb/s**，低于基线。
+每端 **8 × 200 Gb/s ConnectX-7 RoCE v2 HCAs**。对象解码空档缩小同时，
+字符串分配增大、最后 Tensor 复制更晚；候选仍未通过联合性能验收，
+不能以 Large GET 过线掩盖 Medium 下降。逐轮数据与完整释放边界均保留。
 [六组全流程核对](2026-12-09-global-flow-and-admission.md)已完成，
 [准入让位候选](2026-12-09-waiting-payload-admission.md)撤回：普通 Large
 PUT **149.82 → 166.77 Gb/s**，但 Complex Large PUT **106.85 → 97.44 Gb/s**，

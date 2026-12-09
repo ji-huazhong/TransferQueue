@@ -15,8 +15,8 @@
 
 ## 待验证的收益
 
-本轮基线已完成六组首轮并导出双端归档，整体同节点前后对照仍在运行。
-已校验基线归档哈希、Python 观测脚本哈希和两个 actor 的完整导出。
+本轮[六组同节点对照](2026-12-09-independent-object-columns.md)已经完成。
+已校验双端归档、Python 观测脚本哈希、actor 完整导出及完整运行条件。
 以下是基线的局部归因，**还不是候选性能收益或最终验收**：
 
 | PUT 阶段 | 普通 Large | Complex Medium | Complex Large |
