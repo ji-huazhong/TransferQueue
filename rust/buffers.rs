@@ -143,6 +143,8 @@ impl Idle {
     }
 }
 
+const MAX_IDLE_BUFFERS: usize = 4096;
+
 pub struct BufferPool {
     pid: u32,
     idle: Mutex<Idle>,
@@ -193,7 +195,21 @@ impl BufferPool {
             trace.finish(0);
             return result;
         }
+        // Shrink only when an actual smaller request needs cache space. A late
+        // small return must not evict buffers useful to the next larger request.
+        let discarded = if idle.entries >= MAX_IDLE_BUFFERS
+            || length > self.max_bytes - idle.reserved - idle.bytes
+        {
+            idle.by_capacity
+                .last_key_value()
+                .map(|(&capacity, _)| capacity)
+                .filter(|&capacity| capacity > length.saturating_mul(2))
+                .map(|capacity| idle.remove(capacity))
+        } else {
+            None
+        };
         drop(idle);
+        drop(discarded);
         let result = Vec::with_capacity(length);
         trace.finish(1); // 0=pool hit, 1=allocation miss (not a request failure)
         result
@@ -223,7 +239,6 @@ impl BufferPool {
     }
 
     pub fn recycle(&self, bytes: Vec<u8>) {
-        const MAX_ENTRIES: usize = 4096;
         let capacity = bytes.capacity();
         if self.pid != std::process::id() || capacity == 0 || capacity > self.max_bytes {
             return;
@@ -234,24 +249,19 @@ impl BufferPool {
         }
         let mut discarded = vec![];
         let limit = self.max_bytes - idle.reserved;
-        while idle.entries >= MAX_ENTRIES || capacity > limit - idle.bytes {
+        while idle.entries >= MAX_IDLE_BUFFERS || capacity > limit - idle.bytes {
             // Growing requests cannot reuse smaller cached allocations. Keep
             // the larger returned buffer instead of repeatedly allocating it;
             // equal-sized returns still preserve existing cached addresses.
             let Some((&smallest, _)) = idle.by_capacity.first_key_value() else {
                 break;
             };
-            let largest = *idle.by_capacity.last_key_value().unwrap().0;
-            let victim = if smallest < capacity {
-                smallest
-            } else if largest > capacity.saturating_mul(2) {
-                largest
-            } else {
+            if smallest >= capacity {
                 break;
-            };
-            discarded.push(idle.remove(victim));
+            }
+            discarded.push(idle.remove(smallest));
         }
-        if idle.entries < MAX_ENTRIES && capacity <= limit - idle.bytes {
+        if idle.entries < MAX_IDLE_BUFFERS && capacity <= limit - idle.bytes {
             idle.bytes += capacity;
             idle.entries += 1;
             idle.by_capacity.entry(capacity).or_default().push(bytes);
@@ -411,12 +421,40 @@ mod tests {
         assert_eq!(buffers.idle.lock().unwrap().bytes, 0);
         buffers.recycle(reused);
         buffers.recycle(Vec::with_capacity(128));
+        assert_eq!(buffers.idle.lock().unwrap().bytes, 4096);
+        let reused = buffers.take(4096);
+        assert_eq!(reused.as_ptr(), address);
+        buffers.recycle(reused);
+        let smaller = buffers.take(128);
+        assert_eq!(smaller.capacity(), 128);
+        assert_eq!(buffers.idle.lock().unwrap().bytes, 0);
+        let address = smaller.as_ptr();
+        buffers.recycle(smaller);
         assert_eq!(buffers.idle.lock().unwrap().bytes, 128);
+        let reused = buffers.take(128);
+        assert_eq!(reused.as_ptr(), address);
+        buffers.recycle(reused);
         buffers.close();
         assert_eq!(buffers.idle.lock().unwrap().entries, 0);
         let disabled = BufferPool::new("test.pool", 0);
         disabled.recycle(Vec::with_capacity(128));
         assert_eq!(disabled.idle.lock().unwrap().bytes, 0);
+    }
+
+    #[test]
+    fn smaller_requests_can_replace_oversized_entries_when_the_entry_limit_is_full() {
+        let buffers = BufferPool::new("test.pool", 1024 * 1024);
+        for _ in 0..4096 {
+            buffers.recycle(Vec::with_capacity(128));
+        }
+        let smaller = buffers.take(8);
+        let address = smaller.as_ptr();
+        assert_eq!(buffers.idle.lock().unwrap().entries, 4095);
+        buffers.recycle(smaller);
+        let reused = buffers.take(8);
+        assert_eq!(reused.as_ptr(), address);
+        assert_eq!(buffers.idle.lock().unwrap().entries, 4095);
+        assert_eq!(buffers.idle.lock().unwrap().bytes, 4095 * 128);
     }
 
     #[test]
