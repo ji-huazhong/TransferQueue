@@ -23,8 +23,11 @@ Medium 的新分配从 45 降到 43 次，源映射区间内仍有 344 次硬件
   无法为后续更小的请求留下可复用缓存。改动后两项通过。
 - 完整 Rust：**185 passed、4 ignored**；cargo fmt、compileall、diff 检查通过。
 - 首次本地 Python 验证因误用普通动态库而在导入时中止；已按 Python 扩展
-  链接方式重建并确认正常导入。完整 Python 测试仍在运行，尚不记为通过。
-- 双节点对照正在提交，基线 `15c896d`、候选 `d7b7480`，Complex Medium、
+  链接方式重建并确认正常导入。全量为 **1,073 passed、35 skipped、1 failed**；
+  失败是 Ray runtime-env agent 连接超时，controller actor 尚未运行。
+  `test_controller_metadata_and_slot_ownership_invariants` 单独重跑 **1 passed**，
+  没有更改源码、依赖或测试参数。保留初次失败，不将其记为全量一次通过。
+- 双节点对照已提交并进入运行，基线 `15c896d`、候选 `d7b7480`，Complex Medium、
   普通 Small、普通 Large 各一轮，profiling 开启。保留 16 SU、全远端、ready、
   原负载、资源、依赖和预算；两版使用相同的改进后只读等待采样器。
 
