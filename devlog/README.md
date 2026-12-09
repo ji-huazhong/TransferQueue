@@ -17,8 +17,15 @@ Ray 启动阶段的系统进程读取错误，原环境独立复验通过。尚�
 不在已冻结的形状提取对照中，不改变分组、并发或预算。
 [变长列形状提取候选](2026-12-09-jagged-schema.md)直接使用公开长度元数据，
 减少 PUT 前后创建行视图的重复工作。完整 Python **1,088 passed、35 skipped**；
-基线已测得 Complex Medium / Large 两次形状提取共 **118 / 400 ms**，
-候选 E2E 收益待验证，不改变路由、复制或资源预算。
+六组同节点首轮 profiling 已核验，候选双端专项均 **41 passed**。
+Complex Medium / Large 的两次形状提取分别由 **118 → 11 ms、411 → 162 ms**。
+测量组合仍含对象列独立完成，其 PUT / GET / E2E：普通 Small **16.33 / 18.55 /
+17.37**、Medium **99.98 / 152.45 / 120.76**、Large **169.50 / 202.87 / 184.69**；
+Complex Small **16.13 / 12.84 / 14.30**、Medium **69.39 / 65.44 / 67.36**、
+Large **105.88 / 103.93 / 104.90 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7
+RoCE v2 HCAs**，16 SU、ready、全远端，GET 包含完整结果释放。
+Large 的收益未抵消 Medium GET 连续两次回退：保留形状提取，撤回对象列强制
+拆组，恢复统一分组。该组合不计作联合通过，表中数据不属于恢复后的新版本。
 最近关闭 profiling 的[六组首轮与请求等待诊断](2026-12-09-request-wait-profile.md)已完整核验。
 同源码关闭 profiling 的 PUT / GET / E2E：普通 Small **17.47 / 18.89 /
 18.15**、Medium **107.66 / 164.10 / 130.02**、Large **171.18 / 187.63 /
@@ -33,12 +40,12 @@ ConnectX-7 PF，RoCE v2**，16 SU、ready、全远端，GET 包含完整结果�
 [六组旧版基线](2026-12-09-six-case-baseline.md)，不能用 Medium 的局部优化
 或首轮诊断代替它们在当前源码下的实测。
 [对象列独立完成候选](2026-12-09-independent-object-columns.md)拆开对象列
-的接收与解码边界，保留原线程、连接和准入额度。纯 Tensor 分组不变；
+的接收与解码边界，已决定撤回，保留两次完整对照。纯 Tensor 分组不变；
 六组同节点首轮 profiling 已完整核验，双端 UCX 专项各 **34 passed**。
 Complex Large PUT / GET / E2E 为 **99.79 / 103.47 / 101.60 Gb/s**，
 但 Complex Medium 为 **56.84 / 63.07 / 59.79 Gb/s**，低于基线。
 每端 **8 × 200 Gb/s ConnectX-7 RoCE v2 HCAs**。对象解码空档缩小同时，
-字符串分配增大、最后 Tensor 复制更晚；候选仍未通过联合性能验收，
+字符串分配增大、最后 Tensor 复制更晚；候选未通过联合性能验收，
 不能以 Large GET 过线掩盖 Medium 下降。逐轮数据与完整释放边界均保留。
 [六组全流程核对](2026-12-09-global-flow-and-admission.md)已完成，
 [准入让位候选](2026-12-09-waiting-payload-admission.md)撤回：普通 Large
