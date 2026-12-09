@@ -10,6 +10,17 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。
+[对象行取值的独立六组对照](2026-12-10-scalar-routing-results.md)已完成双端核验。
+最新候选 PUT / GET / E2E：普通 Small **15.65 / 20.43 / 17.72**、
+Medium **112.28 / 163.93 / 133.28**、Large **172.20 / 191.24 / 181.22**；
+Complex Small **15.41 / 13.77 / 14.54**、Medium **70.78 / 68.26 / 69.50**、
+Large **105.04 / 96.71 / 100.70 Gb/s**。每节点 **8 × 200 Gb/s ConnectX-7
+PF，RoCE v2 HCAs**，16 SU、ready、全远端、首轮 profiling，包含完整结果释放。
+Complex Large 路由准备减少约 30 ms，但新分配由 25 增至 39 次，完整 PUT
+增加约 107 ms；Small GET 下降主要落在 Read 等待。普通 Large GET 的改善
+伴随实际页类型及释放耗时变化，不能归功于 PUT 改动。当前没有证明联合
+收益，保留全部下降样本，先反向执行同一对源码复核；不继续叠加新策略。
+双端候选 UCX 专项各 **36 passed**；六组四轮无采集验收仍未完成。
 [逐列提前释放的六组对照](2026-12-10-column-ownership-results.md)已完成双端核验，
 候选已撤回。候选 PUT / GET / E2E：普通 Small **17.58 / 18.53 / 18.04**、
 Medium **118.88 / 166.65 / 138.77**、Large **176.60 / 186.74 / 181.53**；
@@ -22,8 +33,8 @@ Complex Medium / Large GET 分别增加约 **75 / 814 ms**，其中返回后阶�
 历史快慢样本全部保留；上述数字不属于撤回后的源码，也不是最终四轮验收。
 [一维对象列按行取值候选](2026-12-10-scalar-object-routing.md)减少 PUT 准备中
 逐行递归转换和批维度检查，保留对象引用及多维列表语义。专项 **32 passed、
-5 skipped**，完整 Python **1,104 passed、38 skipped**；真实 UCX 和六组
-E2E 尚待验证，不能用此前所有权交接对照宣称本项收益。
+5 skipped**，完整 Python **1,104 passed、38 skipped**；独立真实 UCX 和六组
+E2E 已完成，结果与限制见上方最新记录。
 [相同源码六组复测](2026-12-09-identical-source-control.md)已完成双端核验，
 两遍均为 `4f84907`，不是产品优化对照。Small GET **18.56 / 59.78 Gb/s**，
 Complex Medium GET **69.02 / 65.37 Gb/s**，Complex Large GET **98.73 /
