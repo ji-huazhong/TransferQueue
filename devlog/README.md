@@ -15,7 +15,13 @@ Complex 门槛已从 0.9 倍调整为 0.8 倍，历史记录保留当时的目�
 [合并字符串列的分配与复制调度](2026-12-09-column-string-materialization.md)
 删除试探性分配和小块循环，复用已有复制池处理最终字符串。完整 Rust
 191 passed、4 ignored；重建扩展后的完整 Python **1,075 passed、35 skipped**。
-E2E 对照待完成，尚无本次候选的吞吐收益结论。
+同节点对照与双端核验完成：Complex Medium PUT / GET / E2E 为 **43.49 /
+65.70 / 52.34 Gb/s**，普通 Medium 为 **105.06 / 166.09 / 128.71 Gb/s**，
+complex 双向比例 **41.4% / 39.6%**，未达到当前 0.8 倍目标。字符串构造
+减少约 28 ms，但首个解码晚约 39 ms，完整 GET 尚未改善；保留简化实现，
+继续核对 Read 等待和组装。Small PUT / GET 为 **16.46 / 18.38 Gb/s**，
+Large 为 **176.78 / 193.46 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF，
+RoCE v2**，首轮 profiling，六组四轮无采集验收仍待完成。
 [稳定 PUT 发送缓冲的注册范围](2026-12-09-stable-source-registration.md)
 将已按容量计费的快照映射到稳定边界，分片合计范围不超过原分配容量，
 发送仍限于有效字节。完整 Rust **191 passed、4 ignored**，重建扩展后的
