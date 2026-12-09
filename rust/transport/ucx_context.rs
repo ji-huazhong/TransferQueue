@@ -219,6 +219,7 @@ mod tests {
                     let mut connection =
                         Connection::finish_handshake(channel, stream, timeout, false, 0).unwrap();
                     for round in 0..4u8 {
+                        connection.channel.flush(timeout).unwrap();
                         let length = [0, 37, 64 * 1024 + 7, 2 * 1024 * 1024 + 19]
                             [(round as usize + id as usize) % 4];
                         let packet = vec![vec![id, round], vec![id * 16 + round; length]];
@@ -233,6 +234,35 @@ mod tests {
             client.join().unwrap();
         }
         server.join().unwrap();
+    }
+
+    #[test]
+    fn endpoint_preparation_timeout_drains_unfinished_wireup() {
+        let remote = Channel::open_mode(true).unwrap();
+        let local = Channel::open_mode(true).unwrap();
+        assert!(local.flush(Duration::from_millis(10)).is_err());
+        let mut address = std::ptr::null_mut();
+        let mut length = 0;
+        check(unsafe {
+            tq_ucx_address(
+                remote.as_ptr(),
+                &mut address,
+                &mut length,
+                std::ptr::null_mut(),
+            )
+        })
+        .unwrap();
+        let status = unsafe { tq_ucx_connect(local.as_ptr(), address, std::ptr::null_mut()) };
+        unsafe { tq_ucx_release_address(remote.as_ptr(), address) };
+        check(status).unwrap();
+        // The remote worker never progresses its wireup. Timeout must close
+        // and drain the local endpoint before either native owner is dropped.
+        assert!(local.flush(Duration::ZERO).is_err());
+        let status = unsafe { tq_ucx_flush(local.as_ptr(), 0.01) };
+        assert_ne!(unsafe { tq_ucx_timeout(status) }, 0);
+        assert_eq!(unsafe { tq_ucx_flush(local.as_ptr(), 1.0) }, status);
+        drop(local);
+        drop(remote);
     }
 
     #[test]

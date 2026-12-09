@@ -53,8 +53,15 @@ impl PeerGroup {
         })
     }
 
-    pub fn prepare_receive(&mut self) -> Result<()> {
-        rma::Targets::get_or_create(&mut self.targets, &self.channel, self.budget)?.map_all()
+    pub fn prepare_receive(&mut self, deadline: std::time::Instant) -> Result<()> {
+        rma::Targets::get_or_create(&mut self.targets, &self.channel, self.budget)?.map_all()?;
+        for peer in self.peers.iter().flatten() {
+            let remaining = deadline
+                .checked_duration_since(std::time::Instant::now())
+                .ok_or("connection preparation timeout")?;
+            peer.channel.flush(remaining.min(self.timeout))?;
+        }
+        Ok(())
     }
 
     fn prepare_peer(&mut self, index: usize) -> Result<()> {

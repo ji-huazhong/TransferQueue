@@ -595,7 +595,7 @@ fn connect_ready(shared: &Shared, deadline: Instant) -> Result<RpcOwner> {
             return Err("incompatible readiness response version".into());
         }
     }
-    connection.prepare_receive()?;
+    connection.prepare_receive(deadline)?;
     if Instant::now() >= deadline {
         return Err("connection preparation timeout".into());
     }

@@ -1,0 +1,730 @@
+{
+  "date": "2026-12-09",
+  "case": "normal-small",
+  "rounds_per_run": 1,
+  "profiling": true,
+  "storage_units": 16,
+  "all_payloads_remote": true,
+  "connection_mode": "ready",
+  "rows": [
+    {
+      "source": "2477b40fa35bf96f98079d2fb444c89a1680c7ad",
+      "variant": "after",
+      "get_seconds": 0.13234136998653412,
+      "client_port_deltas": {
+        "roce_adp_retrans": 49,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 301,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "d838b53b1e019e3d1cf5e40047cfdaf6b402d93c",
+      "variant": "before",
+      "get_seconds": 0.037722520530223846,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "0901e4bb91e178ee9b00b16fb0532ff4ea4f146a",
+      "variant": "after",
+      "get_seconds": 0.13028783909976482,
+      "client_port_deltas": {
+        "roce_adp_retrans": 16,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 77,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "2477b40fa35bf96f98079d2fb444c89a1680c7ad",
+      "variant": "before",
+      "get_seconds": 0.1312970956787467,
+      "client_port_deltas": {
+        "roce_adp_retrans": 51,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 217,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "43e175744c73f93435cda962150b92957c320356",
+      "variant": "after",
+      "get_seconds": 0.11900006700307131,
+      "client_port_deltas": {
+        "roce_adp_retrans": 36,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 195,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "8abc35baa702859302704e12ef20e62266de3f84",
+      "variant": "before",
+      "get_seconds": 0.13529960718005896,
+      "client_port_deltas": {
+        "roce_adp_retrans": 56,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 302,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "038cb6eb8ce78d62db9ba6be96006be735fed7b3",
+      "variant": "after",
+      "get_seconds": 0.10087988805025816,
+      "client_port_deltas": {
+        "roce_adp_retrans": 2,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 2,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "76d1e9e054987c6625e87dae0cacc254ecff9597",
+      "variant": "before",
+      "get_seconds": 0.036204373463988304,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "308e51def2c06ae2557d111981c7c931bae3225e",
+      "variant": "after",
+      "get_seconds": 0.03740655165165663,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "e59defdfb0534bd82bf7dc519fe831edd9ddd721",
+      "variant": "before",
+      "get_seconds": 0.03578879125416279,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "d7b748052542b5dd0c7e7e0e86966a45c8914642",
+      "variant": "after",
+      "get_seconds": 0.1253729909658432,
+      "client_port_deltas": {
+        "roce_adp_retrans": 4,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 6,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "15c896db5da3fc1bfbb847727c2f40147ab1d646",
+      "variant": "before",
+      "get_seconds": 0.13019434176385403,
+      "client_port_deltas": {
+        "roce_adp_retrans": 7,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 10,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "6388ee36cfbad75900713c77476bc7c60ec4af4a",
+      "variant": "after",
+      "get_seconds": 0.12385518476366997,
+      "client_port_deltas": {
+        "roce_adp_retrans": 17,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 36,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "1a9ce0dd9ab09d9e21848f8e5849bcda7aae6acf",
+      "variant": "before",
+      "get_seconds": 0.03501768037676811,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "a62ec67a4262751a93856dde9e31f64649e52b2e",
+      "variant": "after",
+      "get_seconds": 0.13108712434768677,
+      "client_port_deltas": {
+        "roce_adp_retrans": 26,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 169,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "43e55af54cb60deea4e0478d5ccf2a80a41dc775",
+      "variant": "before",
+      "get_seconds": 0.055022384971380234,
+      "client_port_deltas": {
+        "roce_adp_retrans": 1,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 2,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "36b627393c9f87cd21ac2cd4b8b793aa524a2cf0",
+      "variant": "after",
+      "get_seconds": 0.03593573346734047,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "8dd9d16302b5c3632f67337a88ae4106bd0985f0",
+      "variant": "before",
+      "get_seconds": 0.12245834991335869,
+      "client_port_deltas": {
+        "roce_adp_retrans": 12,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 39,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "7f44cc3a5a5e6ccbd15370e10af956924ef587fc",
+      "variant": "after",
+      "get_seconds": 0.037296852096915245,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "807a35ab1cce58a6929a43e8612386056327b7ba",
+      "variant": "before",
+      "get_seconds": 0.03860825952142477,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "5e094a8a45d5f012a99db415b113633417116bb8",
+      "variant": "after",
+      "get_seconds": 0.03586931899189949,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "505f39a727f029f52973d76623ae02de12566082",
+      "variant": "before",
+      "get_seconds": 0.037133919075131416,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "f42a98cc2044e16344ef03253a9f8834f87ee220",
+      "variant": "after",
+      "get_seconds": 0.12861988507211208,
+      "client_port_deltas": {
+        "roce_adp_retrans": 8,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 26,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "a78fcdbd0b522d4ec90b977f6ff52d12e3558dde",
+      "variant": "before",
+      "get_seconds": 0.03549323044717312,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "badafff1a6067d3c215d28d2d84f40a21468efb6",
+      "variant": "after",
+      "get_seconds": 0.11348962225019932,
+      "client_port_deltas": {
+        "roce_adp_retrans": 1,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 1,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "01ae2843fafeece264c6cda4866f53038ebb3843",
+      "variant": "before",
+      "get_seconds": 0.039184422232210636,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "71d8c7057e46b6fe7def690e78506a9623b9a958",
+      "variant": "after",
+      "get_seconds": 0.12779777869582176,
+      "client_port_deltas": {
+        "roce_adp_retrans": 25,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 112,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "0901e4bb91e178ee9b00b16fb0532ff4ea4f146a",
+      "variant": "before",
+      "get_seconds": 0.13054184522479773,
+      "client_port_deltas": {
+        "roce_adp_retrans": 19,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 76,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "971c0159715ab2d09237ea080e7cb1f115707ffd",
+      "variant": "after",
+      "get_seconds": 0.13144166208803654,
+      "client_port_deltas": {
+        "roce_adp_retrans": 56,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 324,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "71d8c7057e46b6fe7def690e78506a9623b9a958",
+      "variant": "before",
+      "get_seconds": 0.12626689672470093,
+      "client_port_deltas": {
+        "roce_adp_retrans": 32,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 167,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "301305d87f18f7d7d8772a9ab6e040875f1044b7",
+      "variant": "after",
+      "get_seconds": 0.13027898874133825,
+      "client_port_deltas": {
+        "roce_adp_retrans": 32,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 162,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "a62ec67a4262751a93856dde9e31f64649e52b2e",
+      "variant": "before",
+      "get_seconds": 0.12844888027757406,
+      "client_port_deltas": {
+        "roce_adp_retrans": 28,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 114,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "da81775ffbc291a711b9c970c2e82a44b991ca09",
+      "variant": "after",
+      "get_seconds": 0.034395662136375904,
+      "client_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    },
+    {
+      "source": "505f39a727f029f52973d76623ae02de12566082",
+      "variant": "before",
+      "get_seconds": 0.09952434059232473,
+      "client_port_deltas": {
+        "roce_adp_retrans": 4,
+        "duplicate_request": 0,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      },
+      "storage_port_deltas": {
+        "roce_adp_retrans": 0,
+        "duplicate_request": 4,
+        "local_ack_timeout_err": 0,
+        "out_of_sequence": 0,
+        "req_cqe_error": 0,
+        "resp_cqe_error": 0
+      }
+    }
+  ],
+  "limits": [
+    "Each counter delta covers the complete use case on all listed local RDMA ports, including PUT, GET and potentially unrelated host traffic. It is not attributed to a specific Read.",
+    "Different source versions and node allocations are represented. This is correlation across diagnostic samples, not a controlled proof of causality.",
+    "No workload, host, UCX configuration, concurrency or memory budget is changed by this analysis."
+  ]
+}

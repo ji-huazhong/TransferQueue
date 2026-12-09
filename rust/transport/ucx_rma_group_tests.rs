@@ -209,10 +209,10 @@ fn prepared_receive_windows_follow_owner_credit_and_release_partial_registration
             assert!(MAPPINGS.with(|slot| slot.borrow().is_empty()));
             if fail {
                 FAIL_MAP.set(Some(usize::from(credit > 1)));
-                assert!(group.prepare_receive().is_err());
+                assert!(group.prepare_receive(Instant::now() + TIMEOUT).is_err());
             } else {
-                group.prepare_receive().unwrap();
-                group.prepare_receive().unwrap();
+                group.prepare_receive(Instant::now() + TIMEOUT).unwrap();
+                group.prepare_receive(Instant::now() + TIMEOUT).unwrap();
                 assert_eq!(
                     MAPPINGS.with(|slot| slot.borrow().iter().sum::<usize>()),
                     credit
@@ -276,7 +276,7 @@ fn receive_registration_survives_changing_shapes_credits_and_peers() {
         }
         let mut group = PeerGroup::connect(&endpoints, TIMEOUT, CREDIT).unwrap();
         if ready {
-            group.prepare_receive().unwrap();
+            group.prepare_receive(Instant::now() + TIMEOUT).unwrap();
         }
         let copies = CopyExecutor::new(2).unwrap();
         let mut retained = vec![];

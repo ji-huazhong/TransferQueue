@@ -602,6 +602,22 @@ int tq_ucx_connect(tq_ucx *channel, const void *address, tq_ucx_call *t) {
     pthread_mutex_unlock(&channel->owner->context->worker_lock);
     return status;
 }
+int tq_ucx_flush(tq_ucx *channel, double timeout) {
+    if (!isfinite(timeout) || timeout <= 0) return UCS_ERR_INVALID_PARAM;
+    if (channel->owner->error != UCS_OK) return channel->owner->error;
+    if (channel->error != UCS_OK) return channel->error;
+    if (!channel->endpoint) return UCS_ERR_NOT_CONNECTED;
+    ucp_request_param_t params;
+    memset(&params, 0, sizeof(params));
+    params.op_attr_mask = UCP_OP_ATTR_FIELD_CALLBACK;
+    params.cb.send = send_done;
+    pthread_mutex_lock(&channel->owner->context->worker_lock);
+    void *request = ucp_ep_flush_nbx(channel->endpoint, &params);
+    pthread_mutex_unlock(&channel->owner->context->worker_lock);
+    // Flush also waits for live lanes still completing wireup. A readiness
+    // ping alone only confirms the lane used by its control messages.
+    return wait_request(channel, request, timeout, NULL, NULL);
+}
 int tq_ucx_send(tq_ucx *channel, const void *data, size_t length, double timeout,
                 tq_ucx_frame *t, tq_ucx_progress *p) {
     if (channel->owner->error != UCS_OK) return channel->owner->error;

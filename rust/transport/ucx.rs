@@ -86,6 +86,7 @@ unsafe extern "C" {
     fn tq_ucx_release_address(channel: *mut c_void, address: *mut c_void);
     fn tq_ucx_connect(channel: *mut c_void, address: *const c_void, trace: *mut CallTrace)
     -> c_int;
+    fn tq_ucx_flush(channel: *mut c_void, timeout: f64) -> c_int;
     fn tq_ucx_send(
         channel: *mut c_void,
         data: *const c_void,
@@ -176,6 +177,13 @@ impl Channel {
 
     fn as_ptr(&self) -> *mut c_void {
         self.0.as_ptr()
+    }
+
+    fn flush(&self, timeout: Duration) -> Result<()> {
+        let span = trace::Span::new("ucx.prepare_endpoint", 0);
+        let result = check(unsafe { tq_ucx_flush(self.as_ptr(), timeout.as_secs_f64()) });
+        span.finish(i32::from(result.is_err()));
+        result
     }
 }
 

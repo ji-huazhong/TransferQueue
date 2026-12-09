@@ -74,10 +74,10 @@ impl OwnerContext {
 }
 
 impl RpcOwner {
-    pub fn prepare_receive(&mut self) -> Result<()> {
+    pub fn prepare_receive(&mut self, _deadline: std::time::Instant) -> Result<()> {
         #[cfg(feature = "ucx")]
         if let Self::Group(group) = self {
-            group.prepare_receive()?;
+            group.prepare_receive(_deadline)?;
         }
         Ok(())
     }
