@@ -9,7 +9,7 @@ import cloudpickle
 import msgpack
 import numpy as np
 import torch
-from tensordict import NonTensorStack, TensorDict
+from tensordict import NonTensorData, NonTensorStack, TensorDict
 
 from transfer_queue import _rust
 from transfer_queue.utils.tensor_utils import _pack_tensor_values
@@ -404,7 +404,15 @@ def _decode_fields(schema, payload, count, native=None):
                     scope.set_bytes(len(blob))
             if rows is not None:
                 with tracing.stage("python.decode.object_assemble", len(blob)):
-                    fields[field["name"]] = NonTensorStack.from_list(rows)
+                    # Build independent row metadata in one batch. The public
+                    # constructor keeps normal NonTensorStack indexing and mutation.
+                    metadata = TensorDict({}, batch_size=[count]).unbind(0)
+                    fields[field["name"]] = NonTensorStack(
+                        *(
+                            NonTensorData.from_tensordict(row, {"data": value})
+                            for row, value in zip(metadata, rows, strict=True)
+                        )
+                    )
                 continue
         offset, rows = 0, []
         stage = "python.decode.object_unpack" if field["kind"] == "object" else "python.decode.tensor_rows"

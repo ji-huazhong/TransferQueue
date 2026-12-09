@@ -652,3 +652,44 @@ def test_merged_snapshot_windows_keep_old_values_after_sources_are_replaced(monk
             client.close()
         for store in reversed(stores):
             store.close()
+
+
+@pytest.mark.parametrize(
+    "transport",
+    [
+        "zmq",
+        pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA")),
+    ],
+)
+def test_decoded_string_columns_keep_row_metadata_independent(transport):
+    import pickle
+
+    from tensordict import NonTensorData, NonTensorStack
+
+    values = ["", "a\0b", "é数据🌍", "x" * 9001, "tail"]
+    order = [3, 0, 4, 1, 2, 3]
+    expected = [values[index] for index in order]
+    owner = NativeStorageData(8, {"transport": transport})
+    client = Client(owner.server.endpoint, backend=transport)
+    try:
+        client._put_columns([str(i) for i in range(len(values))], owner.partition, {"label": values})
+        actual = client.kv_batch_get([str(i) for i in order], owner.partition)
+        column = actual.get("label")
+        assert type(column) is NonTensorStack
+        assert column.batch_size == torch.Size([len(order)])
+        assert column.tolist() == expected
+        assert actual[torch.tensor([5, 0, 2])].get("label").tolist() == [expected[i] for i in [5, 0, 2]]
+        assert pickle.loads(pickle.dumps(actual)).get("label").tolist() == expected
+        clone = column.clone()
+        column.set_at_("data", "updated", 0)
+        assert column.tolist() == ["updated", *expected[1:]]
+        assert clone.tolist() == expected
+        assert client.kv_batch_get(["3"], owner.partition).get("label").tolist() == [values[3]]
+    finally:
+        client.close()
+        owner.close()
+    assert column.tolist() == ["updated", *expected[1:]]
+    rows = column.unbind(0)
+    assert all(type(row) is NonTensorData for row in rows)
+    rows[0].batch_size = [2]
+    assert all(row.batch_size == torch.Size([]) for row in rows[1:])
