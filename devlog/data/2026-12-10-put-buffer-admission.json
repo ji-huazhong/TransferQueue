@@ -1,0 +1,711 @@
+{
+  "date": "2026-12-10",
+  "kind": "offline trace replay; no new performance measurement",
+  "source_evidence_verified": true,
+  "same_nodes_verified": true,
+  "same_kernel_and_page_settings": true,
+  "same_runtime_and_resource_settings": true,
+  "original_benchmark_unchanged": true,
+  "conditions": {
+    "storage_units": 16,
+    "physical_nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "profiling": true,
+    "rounds_per_case": 1,
+    "send_idle_cache_bytes": 268435456,
+    "inflight_bytes": 536870912,
+    "adapters_per_node": "8 x 200 Gb/s NVIDIA ConnectX-7 PF RoCE v2"
+  },
+  "results": [
+    {
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-small",
+      "admission_to_take_ms": {
+        "minimum": 0.142472,
+        "median": 3.015087,
+        "maximum": 12.368858
+      },
+      "pool_requests": 16,
+      "allocation_misses": 8,
+      "misses_by_capacity": {
+        "33554432": 8
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 268435456,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 268435456,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "33554432": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 268435456,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 268435456,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "33554432": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "normal-small",
+      "admission_to_take_ms": {
+        "minimum": 0.252961,
+        "median": 5.214522,
+        "maximum": 14.806283
+      },
+      "pool_requests": 16,
+      "allocation_misses": 8,
+      "misses_by_capacity": {
+        "33554432": 8
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 268435456,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 268435456,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "33554432": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 268435456,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 268435456,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "33554432": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-medium",
+      "admission_to_take_ms": {
+        "minimum": 0.099214,
+        "median": 1.211732,
+        "maximum": 34.569765
+      },
+      "pool_requests": 128,
+      "allocation_misses": 8,
+      "misses_by_capacity": {
+        "67108864": 8
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 128,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 4
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 128,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 4
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "normal-medium",
+      "admission_to_take_ms": {
+        "minimum": 0.103114,
+        "median": 2.903887,
+        "maximum": 30.848103
+      },
+      "pool_requests": 128,
+      "allocation_misses": 10,
+      "misses_by_capacity": {
+        "67108864": 10
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 128,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 10
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 6
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 128,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8
+        },
+        "hit_miss_mismatches": 2,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 4
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-large",
+      "admission_to_take_ms": {
+        "minimum": 0.087836,
+        "median": 0.518467,
+        "maximum": 30.957551
+      },
+      "pool_requests": 912,
+      "allocation_misses": 9,
+      "misses_by_capacity": {
+        "67108864": 9
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 912,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 9
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 5
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 912,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8
+        },
+        "hit_miss_mismatches": 1,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 4
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "normal-large",
+      "admission_to_take_ms": {
+        "minimum": 0.086472,
+        "median": 0.369204,
+        "maximum": 26.673582
+      },
+      "pool_requests": 912,
+      "allocation_misses": 8,
+      "misses_by_capacity": {
+        "67108864": 8
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 912,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 4
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 912,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 4
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-small",
+      "admission_to_take_ms": {
+        "minimum": 0.355164,
+        "median": 2.339718,
+        "maximum": 6.755083
+      },
+      "pool_requests": 16,
+      "allocation_misses": 8,
+      "misses_by_capacity": {
+        "16777216": 8
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 134217728,
+        "modeled_peak_idle_bytes": 134217728,
+        "modeled_peak_owned_bytes": 134217728,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "16777216": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 134217728,
+        "modeled_peak_idle_bytes": 134217728,
+        "modeled_peak_owned_bytes": 134217728,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "16777216": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "complex-small",
+      "admission_to_take_ms": {
+        "minimum": 0.599074,
+        "median": 3.272602,
+        "maximum": 8.723939
+      },
+      "pool_requests": 16,
+      "allocation_misses": 8,
+      "misses_by_capacity": {
+        "16777216": 8
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 134217728,
+        "modeled_peak_idle_bytes": 134217728,
+        "modeled_peak_owned_bytes": 134217728,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "16777216": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 16,
+        "modeled_peak_live_bytes": 134217728,
+        "modeled_peak_idle_bytes": 134217728,
+        "modeled_peak_owned_bytes": 134217728,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "16777216": 8
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {},
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-medium",
+      "admission_to_take_ms": {
+        "minimum": 0.116458,
+        "median": 5.264398,
+        "maximum": 33.999149
+      },
+      "pool_requests": 112,
+      "allocation_misses": 13,
+      "misses_by_capacity": {
+        "67108864": 12,
+        "33554432": 1
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 112,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 570425344,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 12,
+          "33554432": 1
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [
+          {
+            "operation": "return",
+            "requested": 67108864,
+            "victim": 33554432,
+            "count": 1
+          }
+        ],
+        "dropped_returns_by_capacity": {
+          "67108864": 8
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 112,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 570425344,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8,
+          "33554432": 1
+        },
+        "hit_miss_mismatches": 4,
+        "evictions_by_capacity": [
+          {
+            "operation": "return",
+            "requested": 67108864,
+            "victim": 33554432,
+            "count": 1
+          }
+        ],
+        "dropped_returns_by_capacity": {
+          "67108864": 4
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "complex-medium",
+      "admission_to_take_ms": {
+        "minimum": 0.11576,
+        "median": 4.913915,
+        "maximum": 33.569835
+      },
+      "pool_requests": 112,
+      "allocation_misses": 12,
+      "misses_by_capacity": {
+        "67108864": 12
+      },
+      "misses_with_equal_completed_unconsumed": 2,
+      "misses_with_equal_same_run_completed_unconsumed": 1,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 112,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 12
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 8
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 112,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 536870912,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 9
+        },
+        "hit_miss_mismatches": 3,
+        "evictions_by_capacity": [],
+        "dropped_returns_by_capacity": {
+          "67108864": 5
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-large",
+      "admission_to_take_ms": {
+        "minimum": 0.065408,
+        "median": 5.166828,
+        "maximum": 37.234487
+      },
+      "pool_requests": 782,
+      "allocation_misses": 25,
+      "misses_by_capacity": {
+        "67108864": 15,
+        "8388608": 10
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 782,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 553648128,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 15,
+          "8388608": 10
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [
+          {
+            "operation": "return",
+            "requested": 67108864,
+            "victim": 8388608,
+            "count": 8
+          }
+        ],
+        "dropped_returns_by_capacity": {
+          "67108864": 11,
+          "8388608": 2
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 782,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 553648128,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8,
+          "8388608": 4
+        },
+        "hit_miss_mismatches": 13,
+        "evictions_by_capacity": [
+          {
+            "operation": "return",
+            "requested": 67108864,
+            "victim": 8388608,
+            "count": 2
+          }
+        ],
+        "dropped_returns_by_capacity": {
+          "67108864": 4,
+          "8388608": 2
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    },
+    {
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "complex-large",
+      "admission_to_take_ms": {
+        "minimum": 0.055431,
+        "median": 5.490807,
+        "maximum": 34.583932
+      },
+      "pool_requests": 782,
+      "allocation_misses": 39,
+      "misses_by_capacity": {
+        "67108864": 27,
+        "8388608": 12
+      },
+      "misses_with_equal_completed_unconsumed": 0,
+      "misses_with_equal_same_run_completed_unconsumed": 0,
+      "cache_replay": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 782,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 553648128,
+        "hypothetical_take_before_gil": false,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 27,
+          "8388608": 12
+        },
+        "hit_miss_mismatches": 0,
+        "evictions_by_capacity": [
+          {
+            "operation": "return",
+            "requested": 67108864,
+            "victim": 8388608,
+            "count": 10
+          },
+          {
+            "operation": "take",
+            "requested": 8388608,
+            "victim": 67108864,
+            "count": 2
+          }
+        ],
+        "dropped_returns_by_capacity": {
+          "67108864": 21,
+          "8388608": 2
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      },
+      "hypothetical_early_take": {
+        "modeled_cache_bytes": 268435456,
+        "observed_take_count": 782,
+        "modeled_peak_live_bytes": 536870912,
+        "modeled_peak_idle_bytes": 268435456,
+        "modeled_peak_owned_bytes": 553648128,
+        "hypothetical_take_before_gil": true,
+        "modeled_new_allocations_by_capacity": {
+          "67108864": 8,
+          "8388608": 7
+        },
+        "hit_miss_mismatches": 24,
+        "evictions_by_capacity": [
+          {
+            "operation": "return",
+            "requested": 67108864,
+            "victim": 8388608,
+            "count": 6
+          }
+        ],
+        "dropped_returns_by_capacity": {
+          "67108864": 4,
+          "8388608": 1
+        },
+        "assumed_return_boundary": "ffi.request_wait end; actual recycling follows shortly after this trace span",
+        "limitations": "Replay assumes empty initial idle cache, no persistent cache reservations, exact charged allocation capacities, and only the observed PUT snapshots. A mismatch invalidates exact attribution from this model."
+      }
+    }
+  ],
+  "limits": [
+    "Existing same-process timestamps only; no instrumentation or workload changes.",
+    "RPC end precedes reply publication. These are completed transport intervals, not proof a pending ticket was already observable.",
+    "Only snapshots whose response consumption has not started are counted; no inferred cache-return timestamp.",
+    "A same-capacity retained snapshot is not free cache capacity or proof immediate reclamation is safe or beneficial.",
+    "Early-take replay moves cache acquisition to the end of native admission before GIL reacquisition, preserving recorded sizes and returns. It does not model timing feedback or predict E2E performance.",
+    "Sequential source comparisons do not isolate scheduling, run order or shared background activity."
+  ]
+}
