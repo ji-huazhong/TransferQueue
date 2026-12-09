@@ -9,14 +9,20 @@
 [复用相邻容量的 PUT 快照](2026-12-09-neighbor-capacity-reuse.md)继续减少
 较短请求的地址更换，仍按实际容量计入原预算。完整 Rust **189 passed、
 4 ignored**，包含首次失败及重跑的说明；Python 全量 **1,074 passed、
-35 skipped**，尚无 E2E
-收益结论。下面正在运行的容量分档对照不包含这项后续改动。
+35 skipped**，双节点对照已提交，尚无 E2E 收益结论。
 
 [按实际容量计费的 PUT 快照复用](2026-12-09-put-capacity-classes.md)候选
 `2477b40` 已通过完整 Rust **187 passed、4 ignored**。Python 全量
 **1,074 passed、35 skipped**；最终重建扩展的专项 **39 passed、13 skipped**，
-构建时序说明见记录。同节点源码对照运行中，没有新增吞吐结论。对照加入原始普通 Medium 用例，
-以核对同源码下 Complex Medium 与普通数据的比例。
+构建时序说明见记录。同节点源码对照及双端核验完成：Complex Medium 的
+PUT / GET / E2E 为 **35.44 / 60.32 / 44.64 Gb/s**，普通 Medium 为
+**111.26 / 155.22 / 129.62 Gb/s**。Complex 双向仅为普通的 **31.8% / 38.9%**。
+Complex PUT 比基线提高 15.2%，新分配从 55 降至 29 次，但注册仍有 408 次，
+其中 176 次发生在缓冲已命中的请求内。普通 Small GET 为 **18.26 Gb/s**、
+Large PUT / GET 为 **171.60 / 106.51 Gb/s**，两项 GET 未达标；Large 的
+输出复制、释放和实际页类型均有变化。每端 **8 × 200 Gb/s ConnectX-7 PF，
+RoCE v2**，首轮 profiling，非最终验收。下一步继续查注册覆盖范围与生命周期、
+字符串物化及输出页处理；不把缓存命中直接等同于注册复用。
 
 [按后续申请缩小缓存](2026-12-09-demand-cache-shrinking.md)候选 `d7b7480`
 已完成同节点首轮 profiling 和双端核验，保留实现。Complex Medium PUT / GET /
