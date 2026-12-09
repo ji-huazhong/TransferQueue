@@ -14,6 +14,24 @@ from transfer_queue.rust.client import Client
 from transfer_queue.rust.storage import NativePayloadTransfer, NativeStorageData
 
 
+@pytest.mark.parametrize("dtype", [torch.int32, torch.float64])
+def test_tensor_row_views_retain_distinct_storages_and_shared_slices(dtype):
+    import numpy as np
+
+    from transfer_queue.rust.client import _tensor_row_views
+
+    first = torch.arange(32, dtype=dtype)
+    alias = torch.from_numpy(first.numpy())
+    second = first.clone() + 100
+    rows = [first[8:8], first[7:12], second[3:5], alias[7:12], second[3:3], first[7:12]]
+    views = _tensor_row_views(rows)
+    first.add_(10)
+    expected = [row.view(torch.uint8).numpy().copy() for row in rows]
+    del rows, first, alias, second
+    for actual, wanted in zip(views, expected, strict=True):
+        np.testing.assert_array_equal(actual, wanted)
+
+
 @pytest.fixture
 def storage():
     data = NativeStorageData(8, {"transport": "zmq"})

@@ -113,11 +113,12 @@ def _tensor_row_views(rows):
     storages, values = {}, []
     for row in rows:
         storage = row.untyped_storage()
-        key = (storage.data_ptr(), storage.nbytes())
-        if key not in storages:
-            storages[key] = row.detach().reshape(-1).view(torch.uint8).as_strided((key[1],), (1,), 0).numpy()
+        if storage not in storages:
+            storages[storage] = (
+                row.detach().reshape(-1).view(torch.uint8).as_strided((storage.nbytes(),), (1,), 0).numpy()
+            )
         start = row.storage_offset() * row.element_size()
-        values.append(storages[key][start : start + row.numel() * row.element_size()])
+        values.append(storages[storage][start : start + row.numel() * row.element_size()])
     return values
 
 
