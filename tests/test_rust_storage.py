@@ -233,6 +233,31 @@ def test_segmented_put_checks_row_lengths_before_any_write(storage):
         client.close()
 
 
+@pytest.mark.parametrize("chunk_bytes", [64, 256])
+@pytest.mark.parametrize("pipeline_depth", [1, 3])
+def test_segmented_put_preserves_mixed_rows_across_chunk_boundaries(chunk_bytes, pipeline_depth):
+    owner = NativeStorageData(64, {"transport": "zmq"})
+    client = Client(owner.server.endpoint, chunk_bytes=chunk_bytes, pipeline_depth=pipeline_depth)
+    backing = torch.arange(512, dtype=torch.int32)
+    rows = [backing[i % 11 : i % 11 + i % 7] for i in range(41)]
+    other = [backing[100 + i : 101 + i] for i in range(len(rows))]
+    expected = [row.clone() for row in rows]
+    expected_other = [row.clone() for row in other]
+    keys = [str(i) for i in range(len(rows))]
+    try:
+        client._put_columns(keys, owner.partition, {"ragged": rows, "other": other})
+        backing.fill_(-1)
+        order = [40, 0, 13, 7, 40, *range(1, 40)]
+        actual = client.kv_batch_get([keys[i] for i in order], owner.partition)
+        for name, values in (("ragged", expected), ("other", expected_other)):
+            for got, index in zip(actual.get(name).unbind(), order, strict=True):
+                torch.testing.assert_close(got, values[index])
+        assert client._chunk_budget._native.usage() == (0, 0)
+    finally:
+        client.close()
+        owner.close()
+
+
 @pytest.mark.parametrize("chunk_bytes", [32, 64, 1024])
 @pytest.mark.parametrize("pipeline_depth", [None, 2])
 def test_assembled_read_output_maps_repeated_keys_and_publishes_only_when_complete(

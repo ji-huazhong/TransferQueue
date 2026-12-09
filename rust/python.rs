@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use numpy::{
-    IntoPyArray, PyArray1, PyReadonlyArray1, PyReadonlyArray2,
+    IntoPyArray, PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2,
     ndarray::{ArrayView1, ShapeBuilder, s},
 };
 use pyo3::prelude::*;
@@ -262,6 +262,12 @@ enum PutSource<'py> {
     Segments(Vec<PyReadonlyArray1<'py, u8>>),
 }
 
+// Keep array owners across network waits, never their read guards.
+enum PutInput {
+    Column(Py<PyAny>),
+    Segments(Vec<Py<PyArray1<u8>>>),
+}
+
 impl PutSource<'_> {
     fn len(&self) -> PyResult<usize> {
         match self {
@@ -476,7 +482,7 @@ impl Client {
         if sources.len() != plan.lengths.len() {
             return Err(PyValueError::new_err("put column count mismatch"));
         }
-        {
+        let sources = {
             // Validate every source before the first submission. Do not retain
             // an ndarray guard or borrowed byte slice across any detach below.
             let frames = sources
@@ -504,7 +510,17 @@ impl Client {
                     return Err(PyValueError::new_err("put tensor row lengths mismatch"));
                 }
             }
-        }
+            sources
+                .into_iter()
+                .zip(frames)
+                .map(|(source, frame)| match frame {
+                    PutSource::Segments(rows) => PutInput::Segments(
+                        rows.iter().map(|row| Bound::clone(row).unbind()).collect(),
+                    ),
+                    _ => PutInput::Column(source),
+                })
+                .collect::<Vec<_>>()
+        };
         profile.record("batch_prepare");
         let lengths = plan.lengths.clone();
         let mut run = crate::batch_put::PutRun::new(
@@ -525,16 +541,28 @@ impl Client {
                     );
                     let frames = sources
                         .iter()
-                        .map(|source| source.bind(py).extract::<PutSource<'_>>())
+                        .map(|source| match source {
+                            PutInput::Column(source) => source.bind(py).extract::<PutSource<'_>>(),
+                            PutInput::Segments(rows) => rows
+                                .get(work.rows.clone())
+                                .ok_or_else(|| {
+                                    PyValueError::new_err("put input changed row count")
+                                })?
+                                .iter()
+                                .map(|row| row.bind(py).try_readonly().map_err(PyErr::from))
+                                .collect::<PyResult<Vec<_>>>()
+                                .map(PutSource::Segments),
+                        })
                         .collect::<PyResult<Vec<_>>>()?;
                     for (frame, length) in frames.iter().zip(&lengths) {
-                        if frame.len()? != *length {
+                        // Selected segments are checked against each row below.
+                        if !matches!(frame, PutSource::Segments(_)) && frame.len()? != *length {
                             return Err(PyValueError::new_err("put input changed byte length"));
                         }
                     }
-                    // Only admitted rows acquire UTF-8 views and small headers.
-                    // Mixed mutable arrays stay under the GIL through the same
-                    // protected snapshot; no borrow survives advance/submit.
+                    // Only admitted rows acquire segment guards and UTF-8 views.
+                    // Mutable arrays stay under the GIL through the protected
+                    // snapshot; no borrow survives advance/submit.
                     let string_bytes: usize = frames
                         .iter()
                         .zip(&work.ranges)
@@ -596,25 +624,21 @@ impl Client {
                                             .collect::<PyResult<Vec<_>>>()?,
                                     }
                                 }
-                                (PutSource::Segments(rows), None) => {
-                                    let rows = rows.get(work.rows.clone()).ok_or_else(|| {
-                                        PyValueError::new_err("put input changed row count")
-                                    })?;
-                                    rows.iter()
-                                        .zip(field.sizes.iter())
-                                        .map(|(row, size)| {
-                                            let bytes = row.as_slice().map_err(|error| {
-                                                PyValueError::new_err(error.to_string())
-                                            })?;
-                                            if bytes.len() != *size {
-                                                return Err(PyValueError::new_err(
-                                                    "put input changed row layout",
-                                                ));
-                                            }
-                                            Ok(bytes)
-                                        })
-                                        .collect::<PyResult<Vec<_>>>()?
-                                }
+                                (PutSource::Segments(rows), None) => rows
+                                    .iter()
+                                    .zip(field.sizes.iter())
+                                    .map(|(row, size)| {
+                                        let bytes = row.as_slice().map_err(|error| {
+                                            PyValueError::new_err(error.to_string())
+                                        })?;
+                                        if bytes.len() != *size {
+                                            return Err(PyValueError::new_err(
+                                                "put input changed row layout",
+                                            ));
+                                        }
+                                        Ok(bytes)
+                                    })
+                                    .collect::<PyResult<Vec<_>>>()?,
                                 _ => unreachable!(),
                             };
                             crate::copy_executor::CopyPlan::new(pieces)
