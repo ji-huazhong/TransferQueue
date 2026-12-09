@@ -17,6 +17,11 @@ Large 本次首轮双向达标，Small GET、complex 的 0.9 倍目标及六组�
 写锁的栈，尚未确定锁持有者或全部等待耗时归属。完整 Rust **185 passed、
 4 ignored**；Python 全量 **1,073 passed、35 skipped、1 failed**，失败为 Ray
 actor 启动前连接超时，该用例单独重跑通过。
+同份 trace 的进一步细分见上述记录：Complex Medium 的 37 次新分配中，
+14 次来自约 21–23 MB 的申请；GET 额外生成约 2.68 GB Python 字符串，
+变长 Tensor 组装仅约 12 ms。后续优先核对容量匹配和字符串中间复制，
+尚无新增性能结果，不将候选方向计为已实现收益。
+
 [及时回收已完成 PUT 快照](2026-12-09-completed-put-recycling.md) `43e1757`
 已完成同节点首轮 profiling 和双端核验，保留实现。Complex Medium PUT / GET /
 E2E 为 **35.69 / 60.75 / 44.96 Gb/s**；PUT 比本轮基线提高 **1.8%**，新分配

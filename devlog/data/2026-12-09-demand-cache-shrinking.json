@@ -15426,5 +15426,26 @@
     "First-round profiling is diagnostic; four-round unprofiled six-case acceptance remains pending.",
     "Stage intervals overlap. CPU time is summed across threads and must not be added to wall-clock intervals.",
     "Available adapter ports do not prove simultaneous payload rail utilization."
-  ]
+  ],
+  "complex_medium_capacity_followup": {
+    "source": "d7b748052542b5dd0c7e7e0e86966a45c8914642",
+    "new_run": false,
+    "source_changed": false,
+    "stage": "client.payload_buffer_pool",
+    "request_groups": [
+      {
+        "min_request_bytes": 21459955,
+        "max_request_bytes": 23424300,
+        "requests": 16,
+        "allocation_misses": 14
+      },
+      {
+        "min_request_bytes": 65558485,
+        "max_request_bytes": 67107725,
+        "requests": 96,
+        "allocation_misses": 23
+      }
+    ],
+    "scope": "Request ranges describe this trace only, not workload-specific implementation rules. Individual misses are not causally classified by these counts."
+  }
 }
