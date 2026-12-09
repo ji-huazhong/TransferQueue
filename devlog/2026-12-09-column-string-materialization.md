@@ -3,7 +3,7 @@
 Complex Medium 的[上一组完整对照](2026-12-09-neighbor-capacity-reuse.md)中，
 GET 字符串物化约 0.296 秒、行对象包装约 0.243 秒。旧字符串路径按小块交替
 分配、检查 ASCII 和复制，再为非 ASCII 行丢弃试探性分配并严格解码。
-另一条已有路径先检查再分配，但只用于少量长行。本次统一这两条路径。
+另一条已有路径先检查再分配，但只用于少量长行。`971c015` 统一这两条路径。
 
 保留原来的帧检查和并行调度字节门槛；符合门槛的列先验证各行是否为 ASCII，
 再创建最终字符串，交给客户端已有复制池按字节量拆分。删除固定大小的小块
@@ -26,9 +26,9 @@ GET 字符串物化约 0.296 秒、行对象包装约 0.243 秒。旧字符串�
 - 完整本地 Rust：191 passed、4 ignored；cargo fmt、compileall、Ruff 和
   diff 检查通过。
 - 本地 UCX Rust 路径类型检查通过；不包含 Linux C shim、链接和 RDMA 执行。
-- 扩展已重建；原生 Python 专项 5 passed。完整 Python 回归正在执行，
-  结果待补充。
+- 扩展已重建；原生 Python 专项 5 passed。完整 Python **1,075 passed、
+  35 skipped**，另有一条已有的只读 buffer 警告。
 - 回归覆盖跨复制任务的长行、变长 ASCII、空串、嵌入 NUL、中文和 emoji，
   输入修改及客户端关闭后的独立结果，以及短/长非法 UTF-8 的首次错误顺序。
-- 独立同节点 E2E 对照待提交。保持原四组首轮 profiling，包含普通 Medium
+- 与 `71d8c70` 的独立同节点 E2E 对照已提交。保持原四组首轮 profiling，包含普通 Medium
   作为 Complex Medium 的直接参照；最终六组四轮无采集验收仍待完成。

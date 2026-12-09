@@ -8,13 +8,20 @@
 普通 Large 170 Gb/s 对应每方向 2.775642 秒，历史目标和测量保持原归属。
 [合并字符串列的分配与复制调度](2026-12-09-column-string-materialization.md)
 删除试探性分配和小块循环，复用已有复制池处理最终字符串。完整 Rust
-191 passed、4 ignored；重建扩展后的原生 Python 专项 5 passed，完整
-Python 回归和 E2E 对照待完成，尚无本次候选的吞吐收益结论。
+191 passed、4 ignored；重建扩展后的完整 Python **1,075 passed、35 skipped**。
+E2E 对照待完成，尚无本次候选的吞吐收益结论。
 [稳定 PUT 发送缓冲的注册范围](2026-12-09-stable-source-registration.md)
 将已按容量计费的快照映射到稳定边界，分片合计范围不超过原分配容量，
 发送仍限于有效字节。完整 Rust **191 passed、4 ignored**，重建扩展后的
-Python 全量 **1,074 passed、35 skipped**；Linux/UCX 性能验证待完成，
-尚无本次修改的 E2E 收益结论。
+Python 全量 **1,074 passed、35 skipped**；双端 Linux/UCX 验证及同节点
+对照核验通过。Complex Medium PUT / GET / E2E 为 **52.59 / 67.01 / 58.93
+Gb/s**，普通 Medium 为 **111.13 / 154.38 / 129.23 Gb/s**，complex 双向
+比例 **47.3% / 43.4%**。Complex PUT 提高 24.1%，缓存命中后的额外硬件
+注册 **112 → 0**；但首次注册备用容量增加了 Small PUT 的缺页与等待。
+普通 Small PUT / GET 为 **16.95 / 18.90 Gb/s**，Large 为 **146.22 / 194.37
+Gb/s**，Small GET 和 Large PUT 未达标。Large 注册和复制均有增长，尚未
+完全解释回退。每端 **8 × 200 Gb/s ConnectX-7 PF，RoCE v2**，首轮 profiling，
+六组四轮无采集验收仍待完成，不能只按 complex 收益判断整体达标。
 [复用相邻容量的 PUT 快照](2026-12-09-neighbor-capacity-reuse.md)继续减少
 较短请求的地址更换，仍按实际容量计入原预算。完整 Rust **189 passed、
 4 ignored**，包含首次失败及重跑的说明；Python 全量 **1,074 passed、
