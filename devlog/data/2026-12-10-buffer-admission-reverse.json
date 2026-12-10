@@ -11612,5 +11612,202 @@
     "Overlapping stage intervals cannot be summed into operation time.",
     "Port count and advertised speed do not prove concurrent payload rail utilization.",
     "All slower samples remain included. Six-case four-round unprofiled acceptance remains outstanding."
-  ]
+  ],
+  "put_preparation": {
+    "verified": true,
+    "results": [
+      {
+        "role": "candidate",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-small",
+        "stages": {
+          "flow.schema.extract": {
+            "calls": 2,
+            "summed_wall_seconds": 0.001849956,
+            "thread_cpu_seconds": 0.00183918,
+            "gc_overlap_seconds": 8.4381e-05
+          },
+          "flow.storage.routing_columns": {
+            "calls": 1,
+            "summed_wall_seconds": 0.014853201,
+            "thread_cpu_seconds": 0.014775816,
+            "gc_overlap_seconds": 0.000176515
+          },
+          "flow.storage.nested_row_views": {
+            "calls": 3,
+            "summed_wall_seconds": 0.005193555,
+            "thread_cpu_seconds": 0.005175583,
+            "gc_overlap_seconds": 0.000176515
+          },
+          "flow.storage.select_by_positions": {
+            "calls": 144,
+            "summed_wall_seconds": 0.000680034,
+            "thread_cpu_seconds": 0.000686664,
+            "gc_overlap_seconds": 0.0
+          }
+        }
+      },
+      {
+        "role": "candidate",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-medium",
+        "stages": {
+          "flow.schema.extract": {
+            "calls": 2,
+            "summed_wall_seconds": 0.009796458,
+            "thread_cpu_seconds": 0.009756869,
+            "gc_overlap_seconds": 0.00106345
+          },
+          "flow.storage.routing_columns": {
+            "calls": 1,
+            "summed_wall_seconds": 0.101518985,
+            "thread_cpu_seconds": 0.101072144,
+            "gc_overlap_seconds": 0.001832143
+          },
+          "flow.storage.nested_row_views": {
+            "calls": 5,
+            "summed_wall_seconds": 0.03359892,
+            "thread_cpu_seconds": 0.033446472,
+            "gc_overlap_seconds": 0.001832143
+          },
+          "flow.storage.select_by_positions": {
+            "calls": 240,
+            "summed_wall_seconds": 0.003530626,
+            "thread_cpu_seconds": 0.003541073,
+            "gc_overlap_seconds": 0.0
+          }
+        }
+      },
+      {
+        "role": "candidate",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "stages": {
+          "flow.schema.extract": {
+            "calls": 2,
+            "summed_wall_seconds": 0.143726889,
+            "thread_cpu_seconds": 0.143216415,
+            "gc_overlap_seconds": 0.124024804
+          },
+          "flow.storage.routing_columns": {
+            "calls": 1,
+            "summed_wall_seconds": 0.267555093,
+            "thread_cpu_seconds": 0.266820566,
+            "gc_overlap_seconds": 0.004257224
+          },
+          "flow.storage.nested_row_views": {
+            "calls": 6,
+            "summed_wall_seconds": 0.080236313,
+            "thread_cpu_seconds": 0.080021806,
+            "gc_overlap_seconds": 0.004257224
+          },
+          "flow.storage.select_by_positions": {
+            "calls": 288,
+            "summed_wall_seconds": 0.008124484,
+            "thread_cpu_seconds": 0.008113976,
+            "gc_overlap_seconds": 0.0
+          }
+        }
+      },
+      {
+        "role": "baseline",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-small",
+        "stages": {
+          "flow.schema.extract": {
+            "calls": 2,
+            "summed_wall_seconds": 0.002162417,
+            "thread_cpu_seconds": 0.002147745,
+            "gc_overlap_seconds": 8.9065e-05
+          },
+          "flow.storage.routing_columns": {
+            "calls": 1,
+            "summed_wall_seconds": 0.017472399,
+            "thread_cpu_seconds": 0.017409811,
+            "gc_overlap_seconds": 0.000189192
+          },
+          "flow.storage.nested_row_views": {
+            "calls": 3,
+            "summed_wall_seconds": 0.00569889,
+            "thread_cpu_seconds": 0.005678139,
+            "gc_overlap_seconds": 0.000189192
+          },
+          "flow.storage.select_by_positions": {
+            "calls": 144,
+            "summed_wall_seconds": 0.000760775,
+            "thread_cpu_seconds": 0.000765048,
+            "gc_overlap_seconds": 0.0
+          }
+        }
+      },
+      {
+        "role": "baseline",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-medium",
+        "stages": {
+          "flow.schema.extract": {
+            "calls": 2,
+            "summed_wall_seconds": 0.009698819,
+            "thread_cpu_seconds": 0.009644273,
+            "gc_overlap_seconds": 0.001052197
+          },
+          "flow.storage.routing_columns": {
+            "calls": 1,
+            "summed_wall_seconds": 0.117147093,
+            "thread_cpu_seconds": 0.116607708,
+            "gc_overlap_seconds": 0.001800443
+          },
+          "flow.storage.nested_row_views": {
+            "calls": 5,
+            "summed_wall_seconds": 0.033304715,
+            "thread_cpu_seconds": 0.033183665,
+            "gc_overlap_seconds": 0.001800443
+          },
+          "flow.storage.select_by_positions": {
+            "calls": 240,
+            "summed_wall_seconds": 0.003720717,
+            "thread_cpu_seconds": 0.00371991,
+            "gc_overlap_seconds": 0.0
+          }
+        }
+      },
+      {
+        "role": "baseline",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-large",
+        "stages": {
+          "flow.schema.extract": {
+            "calls": 2,
+            "summed_wall_seconds": 0.141626746,
+            "thread_cpu_seconds": 0.141031386,
+            "gc_overlap_seconds": 0.121289923
+          },
+          "flow.storage.routing_columns": {
+            "calls": 1,
+            "summed_wall_seconds": 0.301571858,
+            "thread_cpu_seconds": 0.300403251,
+            "gc_overlap_seconds": 0.004330836
+          },
+          "flow.storage.nested_row_views": {
+            "calls": 6,
+            "summed_wall_seconds": 0.07833605,
+            "thread_cpu_seconds": 0.077967211,
+            "gc_overlap_seconds": 0.004330836
+          },
+          "flow.storage.select_by_positions": {
+            "calls": 288,
+            "summed_wall_seconds": 0.008640569,
+            "thread_cpu_seconds": 0.008629538,
+            "gc_overlap_seconds": 0.0
+          }
+        }
+      }
+    ],
+    "limits": [
+      "GC remains inside complete PUT timing; overlap is not removable API time.",
+      "Schema extraction runs before transfer and again to update returned metadata; the two calls are retained.",
+      "Row views are included in routing-columns time; inclusive intervals cannot be added.",
+      "These are the already completed reversed comparison, not the new string page-fill candidate."
+    ]
+  }
 }
