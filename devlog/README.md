@@ -16,7 +16,7 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 历史 16 个 Complex Small 样本的 map、发送提交锁等待并集中位数为
 **34.662 / 35.798 ms**，两者交集中位数 **27.936 ms**；不能把时间重叠
 当作确定可省耗时。默认 Rust **192 passed、4 ignored**；六组对照已提交，
-完整 Python 回归及真实后端验证待完成，尚无候选 E2E 数据。
+完整 Python **1,105 passed、36 skipped**。真实后端验证待完成，尚无候选 E2E 数据。
 [字符串源页复制候选](2026-12-10-string-source-copy.md)复用已有源页读取
 路径，将已接收的列复制为普通 Python 字符串，检验逐个目标页获取的成本。
 没有新增配置或预算，默认 Rust **192 passed、4 ignored**，Python 原生／

@@ -47,8 +47,8 @@ actor 调用也不是包含全部外层工作的完整 benchmark 耗时。
 默认 Rust release **192 passed、4 ignored**，compileall、格式和差异检查
 通过。首次默认构建暴露遗漏的 UCX feature 边界，已补齐并重跑通过；
 release 扩展由标准打包入口重建，实际导入文件与构建产物哈希一致。
-完整 Python 回归正在运行；macOS 验证不替代 Linux 上的大页提示和真实
-UCX 回归。
+完整 Python 回归 **1,105 passed、36 skipped、4 warnings**，841.94 秒。
+macOS 验证不替代 Linux 上的大页提示和真实 UCX 回归。
 
 `fe80cee → 7b9c634` 的六组首轮对照已提交并确认排队。两版产品差异只有
 缓冲池分配时的大页提示，共享相同的前序待验证候选；不能将不同对照的
