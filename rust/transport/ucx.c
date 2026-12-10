@@ -1296,14 +1296,10 @@ int tq_ucx_read_poll(tq_ucx_read_engine *engine) {
     double instant = now();
     for (tq_ucx_read_batch *b = engine->batches; status == UCS_OK && b; b = b->next)
         if (b->status == UCS_INPROGRESS && instant >= b->deadline) status = UCS_ERR_TIMED_OUT;
-    // Let a real Read complete before filling this owner's pipeline. This
-    // limits the initial burst without synthetic traffic or a new byte budget.
-    size_t operation_limit = engine->stats.completed ? engine->max_operations : 1;
     // One bounded refill turn. Round-robin requests, then round-robin peers;
     // all requests share the same slots and byte ledger.
     for (size_t posted = 0; status == UCS_OK && engine->free_slots &&
-                            engine->live && engine->active < operation_limit &&
-                            posted < operation_limit; ++posted) {
+                            engine->live && posted < engine->max_operations; ++posted) {
         tq_ucx_read_batch *batch = NULL;
         rma_lane *lane = NULL;
         size_t index = 0;
