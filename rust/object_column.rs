@@ -408,8 +408,11 @@ fn materialize_pooled<'py>(
     // are only decref'd, never hashed/read/published. The Vec of owners outlives
     // every destination borrow, including the pool's synchronous join.
     let execution = crate::trace::Span::new("strings.decode.execute", total as u64);
+    // The received column already backs the source pages. Read them instead of
+    // acquiring writable page references for each separate string allocation;
+    // target writes still fault normally and retain the full-copy fallback.
     copies
-        .copy(destinations, &plans, true, "strings.decode.copy")
+        .copy(destinations, &plans, false, "strings.decode.copy")
         .map_err(PyRuntimeError::new_err)?;
     execution.finish(0);
     let _publish = crate::trace::Span::new("strings.decode.publish", total as u64);

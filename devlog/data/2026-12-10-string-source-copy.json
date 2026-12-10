@@ -1,0 +1,214 @@
+{
+  "source": "a69608403402639321fb2e3c53f82ba065180788",
+  "results": [
+    {
+      "case": "complex-small",
+      "string_copy_bytes": 100663296,
+      "string_copy_cpu_seconds": 0.048095249,
+      "matched_kernel_samples": 8,
+      "leaf_symbols": {
+        "copy_user_enhanced_fast_string": 2,
+        "_raw_spin_lock": 2,
+        "clear_page_erms": 1,
+        "follow_page_mask": 1,
+        "rmqueue": 1,
+        "mem_cgroup_charge": 1
+      },
+      "inclusive_symbols": {
+        "do_syscall_64": 8,
+        "process_vm_rw_core.constprop.0": 8,
+        "process_vm_rw_single_vec.constprop.0": 8,
+        "__x64_sys_process_vm_writev": 8,
+        "entry_SYSCALL_64_after_hwframe": 8,
+        "process_vm_rw": 8,
+        "__get_user_pages": 6,
+        "__get_user_pages_remote": 6,
+        "handle_mm_fault": 5,
+        "__handle_mm_fault": 5,
+        "do_anonymous_page": 5,
+        "get_page_from_freelist": 2,
+        "__alloc_pages_nodemask": 2,
+        "alloc_pages_vma": 2,
+        "copy_user_enhanced_fast_string": 2,
+        "copyin": 2,
+        "copy_page_from_iter_iovec": 2,
+        "_raw_spin_lock": 2,
+        "kernel_init_free_pages": 1,
+        "prep_new_page": 1,
+        "clear_page_erms": 1,
+        "follow_page_mask": 1,
+        "rmqueue": 1,
+        "mem_cgroup_charge": 1
+      },
+      "sampling_period_ns": [
+        5000000
+      ],
+      "includes_user_cpu": [
+        false
+      ],
+      "execution_wall_seconds": 0.00683355,
+      "first_worker_start_delays_seconds": 0.000224469,
+      "last_worker_to_return_seconds": 0.00010405,
+      "copy_threads_per_column": [
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "case": "complex-medium",
+      "string_copy_bytes": 2684354560,
+      "string_copy_cpu_seconds": 1.172195113,
+      "matched_kernel_samples": 235,
+      "leaf_symbols": {
+        "copy_user_enhanced_fast_string": 60,
+        "_raw_spin_lock": 47,
+        "rmqueue_pcplist": 38,
+        "mem_cgroup_charge": 15,
+        "__lock_text_start": 15,
+        "clear_page_erms": 14,
+        "cgroup_throttle_swaprate": 5,
+        "__handle_mm_fault": 5,
+        "handle_mm_fault": 4,
+        "try_charge": 4,
+        "put_compound_head": 3,
+        "kernel_init_free_pages": 3,
+        "copy_page_from_iter_iovec": 2,
+        "rmqueue": 2,
+        "get_mem_cgroup_from_mm": 2,
+        "tr_add_hugepage": 2,
+        "unlock_page": 2,
+        "get_page_from_freelist": 1,
+        "__mod_memcg_lruvec_state": 1,
+        "alloc_pages_vma": 1
+      },
+      "inclusive_symbols": {
+        "do_syscall_64": 235,
+        "process_vm_rw_core.constprop.0": 235,
+        "process_vm_rw_single_vec.constprop.0": 235,
+        "__x64_sys_process_vm_writev": 235,
+        "entry_SYSCALL_64_after_hwframe": 235,
+        "process_vm_rw": 235,
+        "__get_user_pages": 167,
+        "__get_user_pages_remote": 167,
+        "handle_mm_fault": 161,
+        "__handle_mm_fault": 157,
+        "do_anonymous_page": 151,
+        "copy_page_from_iter_iovec": 62,
+        "alloc_pages_vma": 60,
+        "copy_user_enhanced_fast_string": 60,
+        "copyin": 60,
+        "__alloc_pages_nodemask": 59,
+        "get_page_from_freelist": 58,
+        "_raw_spin_lock": 47,
+        "rmqueue": 40,
+        "rmqueue_pcplist": 38,
+        "mem_cgroup_charge": 25,
+        "kernel_init_free_pages": 17,
+        "prep_new_page": 17,
+        "lru_cache_add": 16,
+        "__lock_text_start": 15,
+        "__pagevec_lru_add": 15,
+        "clear_page_erms": 14,
+        "unpin_user_pages_dirty_lock": 6
+      },
+      "sampling_period_ns": [
+        5000000
+      ],
+      "includes_user_cpu": [
+        false
+      ],
+      "execution_wall_seconds": 0.158382885,
+      "first_worker_start_delays_seconds": 0.001014571,
+      "last_worker_to_return_seconds": 0.001669486,
+      "copy_threads_per_column": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "case": "complex-large",
+      "string_copy_bytes": 19660800000,
+      "string_copy_cpu_seconds": 8.344902876,
+      "matched_kernel_samples": 1674,
+      "leaf_symbols": {
+        "copy_user_enhanced_fast_string": 395,
+        "_raw_spin_lock": 354,
+        "rmqueue_pcplist": 169,
+        "mem_cgroup_charge": 127,
+        "__lock_text_start": 97,
+        "clear_page_erms": 70,
+        "handle_mm_fault": 44,
+        "page_counter_try_charge": 44,
+        "__handle_mm_fault": 32,
+        "try_charge": 23,
+        "get_mem_cgroup_from_mm": 23,
+        "cgroup_throttle_swaprate": 19,
+        "put_compound_head": 18,
+        "follow_page_mask": 16,
+        "follow_page_pte": 16,
+        "rmqueue": 14,
+        "get_page_from_freelist": 14,
+        "try_grab_page.part.0": 11,
+        "__mod_memcg_state.part.0": 11,
+        "__mod_memcg_lruvec_state": 10
+      },
+      "inclusive_symbols": {
+        "do_syscall_64": 1674,
+        "process_vm_rw_core.constprop.0": 1674,
+        "process_vm_rw_single_vec.constprop.0": 1674,
+        "__x64_sys_process_vm_writev": 1674,
+        "entry_SYSCALL_64_after_hwframe": 1674,
+        "process_vm_rw": 1674,
+        "__get_user_pages": 1228,
+        "__get_user_pages_remote": 1228,
+        "handle_mm_fault": 1114,
+        "__handle_mm_fault": 1066,
+        "do_anonymous_page": 1029,
+        "copy_page_from_iter_iovec": 398,
+        "copyin": 396,
+        "copy_user_enhanced_fast_string": 395,
+        "_raw_spin_lock": 354,
+        "alloc_pages_vma": 305,
+        "__alloc_pages_nodemask": 296,
+        "get_page_from_freelist": 276,
+        "mem_cgroup_charge": 224,
+        "rmqueue": 183,
+        "rmqueue_pcplist": 169,
+        "lru_cache_add": 107,
+        "__pagevec_lru_add": 105,
+        "__lock_text_start": 97,
+        "prep_new_page": 79,
+        "kernel_init_free_pages": 77,
+        "follow_page_pte": 74,
+        "try_charge": 70
+      },
+      "sampling_period_ns": [
+        5000000
+      ],
+      "includes_user_cpu": [
+        false
+      ],
+      "execution_wall_seconds": 1.077233981,
+      "first_worker_start_delays_seconds": 0.001743756,
+      "last_worker_to_return_seconds": 0.003010346,
+      "copy_threads_per_column": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    }
+  ],
+  "limits": [
+    "Existing independently verified baseline; no new performance run.",
+    "Kernel CPU samples within strings.decode.copy only; sample counts are not wall time or full CPU fractions.",
+    "5 ms sampling covers the instrumented kernel-copy calls; user CPU and some ordinary copies are not included.",
+    "First/last task boundaries describe submission and join edges; they do not measure all scheduler contention. CPU totals include page handling and are not memory-bus utilization."
+  ]
+}

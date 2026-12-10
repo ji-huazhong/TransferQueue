@@ -11,6 +11,11 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
+[字符串源页复制候选](2026-12-10-string-source-copy.md)复用已有源页读取
+路径，将已接收的列复制为普通 Python 字符串，检验逐个目标页获取的成本。
+没有新增配置或预算，默认 Rust **192 passed、4 ignored**，Python 原生／
+存储专项 **50 passed、14 skipped**；完整回归、Linux/UCX 和六组 E2E
+待完成，尚无性能收益结论。
 [字符串编码缓冲的生命周期核对](2026-12-10-string-buffer-lifetime.md)确认：
 已核验基线中，Complex Medium / Large 的 **2.68 / 19.66 GB** 编码缓冲
 均在各自列组解码结束前释放。仍有编码列到独立 Python 字符串的复制；
