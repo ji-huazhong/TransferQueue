@@ -681,6 +681,9 @@ impl CopyExecutor {
             .iter()
             .try_fold(0usize, |sum, (out, _, _)| sum.checked_add(out.len()))
             .ok_or("copy size overflow")?;
+        if total == 0 {
+            return Ok(());
+        }
         let (_activity, active) = CopyActivity::enter(&self.active);
         let width = task_width(total, self.limit(), active);
         #[cfg(test)]
@@ -733,21 +736,19 @@ impl CopyExecutor {
         {
             return Err("snapshot buffers must have sufficient capacity".into());
         }
-        // Reused buffers retain their backing pages; their copy can gather
-        // sources instead of preparing destination pages again.
-        let cold_output = destinations
-            .iter()
-            .zip(plans)
-            .any(|(out, plan)| out.len() < plan.len());
-        let slices = destinations
-            .iter_mut()
-            .zip(plans)
-            .map(|(out, plan)| {
-                out.clear();
-                (&mut out.spare_capacity_mut()[..plan.len()], 0, plan)
-            })
-            .collect();
-        self.copy_ranges(slices, cold_output, stage)?;
+        // A growing payload does not make the buffer's written prefix cold.
+        // Keep existing pages on the overwrite path; only prepare the tail.
+        let mut initialized = vec![];
+        let mut unwritten = vec![];
+        for (out, plan) in destinations.iter_mut().zip(plans) {
+            let written = out.len().min(plan.len());
+            out.clear();
+            let (prefix, tail) = out.spare_capacity_mut()[..plan.len()].split_at_mut(written);
+            initialized.push((prefix, 0, plan));
+            unwritten.push((tail, written, plan));
+        }
+        self.copy_ranges(initialized, false, stage)?;
+        self.copy_ranges(unwritten, true, stage)?;
         for (out, plan) in destinations.iter_mut().zip(plans) {
             // SAFETY: every byte was initialized above; borrowed tasks are
             // drained before copy returns. Failure leaves Vec lengths at zero.
@@ -1286,17 +1287,24 @@ mod tests {
         let source: Vec<u8> = (0..6 * 1024 * 1024 + 7).map(|i| (i % 251) as u8).collect();
         let plan = CopyPlan::new(vec![&source[19..], &[], &source[..19]]).unwrap();
         let expected: Vec<_> = source[19..].iter().chain(&source[..19]).copied().collect();
-        for initialized in [0, source.len() / 2, source.len(), source.len() + 13] {
+        for initialized in [0, 19, source.len() / 2, source.len(), source.len() + 13] {
             let mut target = Vec::with_capacity(source.len() + 13);
             target.resize(initialized, 255);
             let address = target.as_ptr();
             let mut outputs = [target];
-            for _ in 0..2 {
+            for length in [
+                source.len(),
+                source.len() / 3,
+                source.len() - 11,
+                0,
+                source.len(),
+            ] {
+                let selected = plan.select(std::iter::once(0..length)).unwrap();
                 executor
-                    .copy_owned(&mut outputs, std::slice::from_ref(&plan), "test.copy")
+                    .copy_owned(&mut outputs, &[selected], "test.copy")
                     .unwrap();
                 assert_eq!(outputs[0].as_ptr(), address);
-                assert_eq!(outputs[0], expected);
+                assert_eq!(outputs[0], expected[..length]);
             }
         }
     }
