@@ -40,6 +40,11 @@ int tq_page_fill_register(int fd, uintptr_t start, size_t length) {
     return (registration.ioctls & required) == required ? 0 : -ENOTSUP;
 }
 
+int tq_page_fill_unregister(int fd, uintptr_t start, size_t length) {
+    struct uffdio_range range = { .start = start, .len = length };
+    return ioctl(fd, UFFDIO_UNREGISTER, &range) == 0 ? 0 : -errno;
+}
+
 static int prepare_edge(int fd, uintptr_t address, size_t page,
                         uintptr_t start, uintptr_t end) {
     uintptr_t base = address & ~(page - 1);

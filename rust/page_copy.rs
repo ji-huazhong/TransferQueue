@@ -52,7 +52,7 @@ impl<'a> ColdOutput<'a> {
 
 pub(crate) struct PageFill {
     #[cfg(target_os = "linux")]
-    regions: std::sync::RwLock<Option<linux::Regions>>,
+    regions: std::sync::RwLock<linux::Regions>,
 }
 
 // Keep the explicit teardown boundary on platforms without page filling too.
@@ -70,7 +70,7 @@ impl PageFill {
         let _ = regions;
         Self {
             #[cfg(target_os = "linux")]
-            regions: std::sync::RwLock::new(Some(linux::Regions::new(regions))),
+            regions: std::sync::RwLock::new(linux::Regions::new(regions)),
         }
     }
 
@@ -82,9 +82,6 @@ impl PageFill {
         {
             let filled = {
                 let regions = self.regions.read().unwrap_or_else(|e| e.into_inner());
-                let Some(regions) = regions.as_ref() else {
-                    return false;
-                };
                 let Some(region) = regions.covering(target) else {
                     return false;
                 };
@@ -93,12 +90,12 @@ impl PageFill {
             if filled {
                 return true;
             }
-            // Wait for every in-progress fill before closing descriptors. No
-            // ordinary fallback can fault on a still-managed missing page.
+            // Drain in-progress fills before unmanaging this allocation. A
+            // resident page must not disable filling unrelated allocations.
             self.regions
                 .write()
                 .unwrap_or_else(|e| e.into_inner())
-                .take();
+                .disable(target);
         }
         false
     }
@@ -113,6 +110,7 @@ mod linux {
     unsafe extern "C" {
         fn tq_page_fill_open() -> libc::c_int;
         fn tq_page_fill_register(fd: libc::c_int, start: usize, length: usize) -> libc::c_int;
+        fn tq_page_fill_unregister(fd: libc::c_int, start: usize, length: usize) -> libc::c_int;
         fn tq_page_fill_copy(
             fd: libc::c_int,
             source: *const libc::c_void,
@@ -219,13 +217,41 @@ mod linux {
             }
         }
 
-        pub(super) fn covering(&self, target: &[MaybeUninit<u8>]) -> Option<&Region> {
+        fn covering_index(&self, target: &[MaybeUninit<u8>]) -> Option<usize> {
             let address = target.as_ptr() as usize;
             let index = self
                 .ranges
                 .partition_point(|r| r.allocation.start <= address)
                 .checked_sub(1)?;
-            self.ranges.get(index).filter(|r| r.covers(target))
+            self.ranges[index].covers(target).then_some(index)
+        }
+
+        pub(super) fn covering(&self, target: &[MaybeUninit<u8>]) -> Option<&Region> {
+            self.covering_index(target).map(|index| &self.ranges[index])
+        }
+
+        pub(super) fn disable(&mut self, target: &[MaybeUninit<u8>]) {
+            let Some(index) = self.covering_index(target) else {
+                return; // Another writer may have disabled the allocation.
+            };
+            let region = &self.ranges[index];
+            let bytes = region.end - region.start;
+            let span = trace::Span::new("copy.page_fill_unregister", bytes as u64);
+            // SAFETY: exclusive Regions access has drained all guarded fills;
+            // retained allocation owners keep the registered range live.
+            let status = unsafe {
+                tq_page_fill_unregister(self.fd.as_ref().unwrap().as_raw_fd(), region.start, bytes)
+            };
+            span.finish(status);
+            if status == 0 {
+                self.ranges[index].enabled = false;
+                self.registered_bytes -= bytes;
+            } else {
+                // Closing the shared descriptor is the final safety boundary
+                // if one range cannot be removed before ordinary writes.
+                self.close();
+                self.ranges.clear();
+            }
         }
     }
 
@@ -243,6 +269,7 @@ mod linux {
         huge_span: Option<usize>,
         start: usize,
         end: usize,
+        enabled: bool,
     }
 
     impl Region {
@@ -263,12 +290,14 @@ mod linux {
                 huge_span: advise_hugepages(start, end),
                 start,
                 end,
+                enabled: true,
             })
         }
 
         pub(super) fn covers(&self, target: &[MaybeUninit<u8>]) -> bool {
             let address = target.as_ptr() as usize;
-            address >= self.allocation.start
+            self.enabled
+                && address >= self.allocation.start
                 && address <= self.allocation.end
                 && target.len() <= self.allocation.end - address
         }
@@ -420,6 +449,48 @@ mod tests {
         let actual: Vec<_> = target.iter().map(|v| unsafe { v.assume_init() }).collect();
         assert_eq!(&actual[..split], &source[length - split..]);
         assert_eq!(&actual[split..], &source[..length - split]);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn resident_allocation_keeps_other_private_ranges_managed() {
+        let length = 256 * 1024 + 31;
+        let mut resident = vec![MaybeUninit::new(93); length];
+        let mut other = Vec::<u8>::with_capacity(length);
+        let other = &mut other.spare_capacity_mut()[..length];
+        // SAFETY: both private allocations outlive all guarded writes.
+        let pages = unsafe {
+            PageFill::new(&[
+                (resident.as_mut_ptr() as usize, length),
+                (other.as_mut_ptr() as usize, length),
+            ])
+        };
+        {
+            let regions = pages.regions.read().unwrap();
+            if regions.fd.is_none() {
+                return; // The kernel may deny userfaultfd for this process.
+            }
+            assert!(regions.covering(&resident).is_some());
+            assert!(regions.covering(other).is_some());
+        }
+        let source = vec![42; length];
+        assert!(!pages.try_copy(&source, &mut resident));
+        {
+            let regions = pages.regions.read().unwrap();
+            assert!(regions.covering(&resident).is_none());
+            assert!(regions.covering(other).is_some());
+        }
+        super::super::copy_cold(&source, &mut resident);
+        if !pages.try_copy(&source, other) {
+            super::super::copy_cold(&source, other);
+        }
+        drop(pages);
+        assert!(
+            resident
+                .iter()
+                .chain(other.iter())
+                .all(|byte| unsafe { byte.assume_init() == 42 })
+        );
     }
 
     #[test]
