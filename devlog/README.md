@@ -14,8 +14,8 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [页面准备与复制协调候选](2026-12-10-page-preparation-coordination.md)在
 私有字符串分配和页面登记期间暂停实际复制任务，随后恢复同一个固定池。
 不增加资源或配置，全部等待仍在 API 内；Rust **193 passed、4 ignored**，
-原生与存储专项 **49 passed、14 skipped**。完整 Python 与双节点 E2E
-待完成，尚无该候选吞吐。以下为前一版的实测。
+原生与存储专项 **49 passed、14 skipped**，完整 Python **1,104 passed、
+36 skipped**。双节点 E2E 待完成，尚无该候选吞吐。以下为前一版的实测。
 [按独立分配回退的修复](2026-12-10-scoped-page-fill-fallback.md)已完成双端
 Linux/UCX 与六组首轮核验。`555d87f` 的 PUT / GET / E2E：普通 Small
 **15.72 / 19.24 / 17.30**、Medium **109.59 / 159.28 / 129.85**、Large
