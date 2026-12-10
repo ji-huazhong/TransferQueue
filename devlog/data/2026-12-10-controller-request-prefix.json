@@ -1,0 +1,41 @@
+{
+  "source": "a69608403402639321fb2e3c53f82ba065180788",
+  "profiled": true,
+  "independently_verified_completed_baseline": true,
+  "parent_comparison_succeeded": false,
+  "new_performance_measurement": false,
+  "hardware_per_node": "8 x 200 Gb/s NVIDIA ConnectX-7 PF RoCE v2 HCAs",
+  "rows": [
+    {
+      "case": "normal-small",
+      "metadata_call_seconds": 0.003091626,
+      "before_serialization_seconds": 0.000829345,
+      "serialization_seconds": 5.201e-05,
+      "send_receive_gap_seconds": 0.001132944,
+      "deserialization_seconds": 0.000990937,
+      "after_deserialization_seconds": 8.639e-05,
+      "coroutine_is_actor_thread": false,
+      "coroutine_thread_sampled": false,
+      "interior_wait_samples": 0
+    },
+    {
+      "case": "complex-small",
+      "metadata_call_seconds": 0.089813214,
+      "before_serialization_seconds": 0.087594958,
+      "serialization_seconds": 9.776e-05,
+      "send_receive_gap_seconds": 0.001054986,
+      "deserialization_seconds": 0.00095231,
+      "after_deserialization_seconds": 0.0001132,
+      "coroutine_is_actor_thread": false,
+      "coroutine_thread_sampled": false,
+      "interior_wait_samples": 0
+    }
+  ],
+  "limits": [
+    "All timestamps are within the same process and coroutine thread.",
+    "The send/receive gap includes client and transport work; it is not pure controller execution.",
+    "The long prefix precedes serialization and cannot be assigned to the remote controller.",
+    "The actual coroutine thread was not sampled; actor-thread futex waits do not identify its blocker.",
+    "This is a retained slow sample, not a new E2E result or proof of a specific root cause."
+  ]
+}
