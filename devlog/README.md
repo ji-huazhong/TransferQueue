@@ -11,6 +11,11 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
+[六组首轮诊断与字符串释放归属](2026-12-10-string-ownership.md)已核验。普通 Large
+PUT / GET 为 **176.54 / 187.39 Gb/s**；Complex Medium / Large GET 为
+**65.73 / 80.58 Gb/s**，仍未联合达标。Large 返回后耗时 **0.948 秒**，130 个
+64 MiB 映射释放样本全部与返回字符串内存重叠。原六组首轮 profiling、完整释放计时，
+每端 **8 × 200 Gb/s ConnectX-7 PF RoCE v2 HCAs**；无产品改动，不作无采集验收。
 [完整 GET 释放尾部的映射尺寸证据](2026-12-10-release-regions.md)补充已有采样分析：
 Complex Large 的慢释放包含大量 64 MiB 对齐映射的撤销和页回收，
 尚未把每个映射归属到具体 Python 对象；本项没有新测量或产品改动。

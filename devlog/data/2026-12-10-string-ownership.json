@@ -1,0 +1,376 @@
+{
+  "verification": {
+    "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+    "source_file_counts": [
+      147,
+      147
+    ],
+    "completed": true,
+    "both_archive_checksums_valid": true,
+    "both_trace_integrity_gates_valid": true,
+    "both_registration_integrity_gates_valid": true,
+    "source_hashes_match_git_on_both_nodes": true,
+    "native_binary_hashes_match": true,
+    "original_performance_script_hash_matches": true,
+    "logical_storage_units": 16,
+    "all_payloads_remote": true,
+    "profiling": true,
+    "acceptance_run": false,
+    "workloads": [
+      "normal-small",
+      "normal-medium",
+      "normal-large",
+      "complex-small",
+      "complex-medium",
+      "complex-large"
+    ],
+    "rounds_per_case": 1
+  },
+  "hardware": {
+    "hardware": [
+      {
+        "role": "client",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      },
+      {
+        "role": "storage",
+        "physical_family": "NVIDIA ConnectX-7",
+        "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+        "accessible_active_verbs_interfaces": 8,
+        "interface_type": "mlx5 PF",
+        "reported_port_gbps": 200.0,
+        "roce_v2_gid_available": true,
+        "active_payload_rail_count": null
+      }
+    ],
+    "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+  },
+  "conditions": {
+    "connection_mode": "ready",
+    "get_includes_result_release": true,
+    "transparent_hugepage": "madvise",
+    "observation": "First round with profiling and string ownership observation included in E2E"
+  },
+  "cases": [
+    {
+      "case": "normal-small",
+      "parameters": {
+        "batch": 1024,
+        "fields": 9,
+        "seq": 8192
+      },
+      "payload_bytes": 301989888,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.0952698364853859,
+          "get_seconds": 0.12409294955432415,
+          "put_gbps": 25.35869896628399,
+          "get_gbps": 19.468625032096472,
+          "e2e_gbps": 22.026699675145988
+        }
+      ],
+      "average": {
+        "put_seconds": 0.0952698364853859,
+        "get_seconds": 0.12409294955432415,
+        "put_gbps": 25.35869896628399,
+        "get_gbps": 19.468625032096472,
+        "e2e_gbps": 22.026699675145988
+      }
+    },
+    {
+      "case": "normal-medium",
+      "parameters": {
+        "batch": 4096,
+        "fields": 15,
+        "seq": 32768
+      },
+      "payload_bytes": 8053063680,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.4683177825063467,
+          "get_seconds": 0.3797863554209471,
+          "put_gbps": 137.5657979400492,
+          "get_gbps": 169.63355455093497,
+          "e2e_gbps": 151.92594059840084
+        }
+      ],
+      "average": {
+        "put_seconds": 0.4683177825063467,
+        "get_seconds": 0.3797863554209471,
+        "put_gbps": 137.5657979400492,
+        "get_gbps": 169.63355455093497,
+        "e2e_gbps": 151.92594059840084
+      }
+    },
+    {
+      "case": "normal-large",
+      "parameters": {
+        "batch": 8192,
+        "fields": 18,
+        "seq": 100000
+      },
+      "payload_bytes": 58982400000,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 2.672753008082509,
+          "get_seconds": 2.5180266611278057,
+          "put_gbps": 176.54425926117355,
+          "get_gbps": 187.39245587997775,
+          "e2e_gbps": 181.80667648017703
+        }
+      ],
+      "average": {
+        "put_seconds": 2.672753008082509,
+        "get_seconds": 2.5180266611278057,
+        "put_gbps": 176.54425926117355,
+        "get_gbps": 187.39245587997775,
+        "e2e_gbps": 181.80667648017703
+      }
+    },
+    {
+      "case": "complex-small",
+      "parameters": {
+        "batch": 1024,
+        "fields": 9,
+        "seq": 8192
+      },
+      "payload_bytes": 251664384,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.1069115400314331,
+          "get_seconds": 0.14747858606278896,
+          "put_gbps": 18.83159733185084,
+          "get_gbps": 13.651575633786127,
+          "e2e_gbps": 15.828563025707217
+        }
+      ],
+      "average": {
+        "put_seconds": 0.1069115400314331,
+        "get_seconds": 0.14747858606278896,
+        "put_gbps": 18.83159733185084,
+        "get_gbps": 13.651575633786127,
+        "e2e_gbps": 15.828563025707217
+      }
+    },
+    {
+      "case": "complex-medium",
+      "parameters": {
+        "batch": 4096,
+        "fields": 15,
+        "seq": 32768
+      },
+      "payload_bytes": 6710927360,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 0.6389023456722498,
+          "get_seconds": 0.8167539592832327,
+          "put_gbps": 84.03071180386789,
+          "get_gbps": 65.73267049371273,
+          "e2e_gbps": 73.76386678260826
+        }
+      ],
+      "average": {
+        "put_seconds": 0.6389023456722498,
+        "get_seconds": 0.8167539592832327,
+        "put_gbps": 84.03071180386789,
+        "get_gbps": 65.73267049371273,
+        "e2e_gbps": 73.76386678260826
+      }
+    },
+    {
+      "case": "complex-large",
+      "parameters": {
+        "batch": 8192,
+        "fields": 18,
+        "seq": 100000
+      },
+      "payload_bytes": 49152098304,
+      "rounds": [
+        {
+          "round": 1,
+          "put_seconds": 2.9704748764634132,
+          "get_seconds": 4.879934877157211,
+          "put_gbps": 132.37505879873183,
+          "get_gbps": 80.57828563914505,
+          "e2e_gbps": 100.17739169618443
+        }
+      ],
+      "average": {
+        "put_seconds": 2.9704748764634132,
+        "get_seconds": 4.879934877157211,
+        "put_gbps": 132.37505879873183,
+        "get_gbps": 80.57828563914505,
+        "e2e_gbps": 100.17739169618443
+      }
+    }
+  ],
+  "string_ownership": {
+    "verified": true,
+    "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+    "diagnostic": true,
+    "results": [
+      {
+        "case": "normal-small",
+        "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+        "release_seconds": 0.002596566,
+        "observation_seconds": 0.0,
+        "string_columns": 0,
+        "ascii_nonempty_objects": 0,
+        "distinct_ascii_objects": 0,
+        "ascii_characters": 0,
+        "unique_object_bytes": 0,
+        "allocation_thread_count": 0,
+        "objects_allocated_on_release_thread": 0,
+        "allocation_mapping_kinds": {},
+        "release_syscalls": {}
+      },
+      {
+        "case": "normal-medium",
+        "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+        "release_seconds": 0.023437104,
+        "observation_seconds": 0.0,
+        "string_columns": 0,
+        "ascii_nonempty_objects": 0,
+        "distinct_ascii_objects": 0,
+        "ascii_characters": 0,
+        "unique_object_bytes": 0,
+        "allocation_thread_count": 0,
+        "objects_allocated_on_release_thread": 0,
+        "allocation_mapping_kinds": {},
+        "release_syscalls": {}
+      },
+      {
+        "case": "normal-large",
+        "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+        "release_seconds": 0.150343567,
+        "observation_seconds": 0.0,
+        "string_columns": 0,
+        "ascii_nonempty_objects": 0,
+        "distinct_ascii_objects": 0,
+        "ascii_characters": 0,
+        "unique_object_bytes": 0,
+        "allocation_thread_count": 0,
+        "objects_allocated_on_release_thread": 0,
+        "allocation_mapping_kinds": {},
+        "release_syscalls": {}
+      },
+      {
+        "case": "complex-small",
+        "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+        "release_seconds": 0.002981203,
+        "observation_seconds": 0.004097854,
+        "string_columns": 3,
+        "ascii_nonempty_objects": 3072,
+        "distinct_ascii_objects": 3072,
+        "ascii_characters": 100663296,
+        "unique_object_bytes": 100789248,
+        "allocation_thread_count": 1,
+        "objects_allocated_on_release_thread": 0,
+        "allocation_mapping_kinds": {
+          "anonymous": 3072
+        },
+        "release_syscalls": {}
+      },
+      {
+        "case": "complex-medium",
+        "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+        "release_seconds": 0.032679631,
+        "observation_seconds": 0.014551366,
+        "string_columns": 5,
+        "ascii_nonempty_objects": 20480,
+        "distinct_ascii_objects": 20480,
+        "ascii_characters": 2684354560,
+        "unique_object_bytes": 2685194240,
+        "allocation_thread_count": 1,
+        "objects_allocated_on_release_thread": 0,
+        "allocation_mapping_kinds": {
+          "anonymous": 20480
+        },
+        "release_syscalls": {
+          "madvise": {
+            "samples": 2,
+            "distinct_ranges": 2,
+            "samples_overlapping_returned_strings": 2,
+            "distinct_string_overlap_bytes": 15209876,
+            "strings_intersecting_sampled_ranges": 118,
+            "aligned_64m_samples": 0,
+            "aligned_64m_overlapping_string_samples": 0,
+            "lengths": {
+              "7606272": 2
+            },
+            "advice": {
+              "4": 2
+            }
+          }
+        }
+      },
+      {
+        "case": "complex-large",
+        "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+        "release_seconds": 0.947583512,
+        "observation_seconds": 0.030801511,
+        "string_columns": 6,
+        "ascii_nonempty_objects": 49152,
+        "distinct_ascii_objects": 49152,
+        "ascii_characters": 19660800000,
+        "unique_object_bytes": 19662815232,
+        "allocation_thread_count": 1,
+        "objects_allocated_on_release_thread": 0,
+        "allocation_mapping_kinds": {
+          "anonymous": 49152
+        },
+        "release_syscalls": {
+          "madvise": {
+            "samples": 34,
+            "distinct_ranges": 34,
+            "samples_overlapping_returned_strings": 34,
+            "distinct_string_overlap_bytes": 259764627,
+            "strings_intersecting_sampled_ranges": 680,
+            "aligned_64m_samples": 0,
+            "aligned_64m_overlapping_string_samples": 0,
+            "lengths": {
+              "7602176": 22,
+              "7598080": 7,
+              "7872512": 4,
+              "7868416": 1
+            },
+            "advice": {
+              "4": 34
+            }
+          },
+          "munmap": {
+            "samples": 130,
+            "distinct_ranges": 130,
+            "samples_overlapping_returned_strings": 130,
+            "distinct_string_overlap_bytes": 8684890110,
+            "strings_intersecting_sampled_ranges": 21710,
+            "aligned_64m_samples": 130,
+            "aligned_64m_overlapping_string_samples": 130,
+            "lengths": {
+              "67108864": 130
+            },
+            "advice": {}
+          }
+        }
+      }
+    ],
+    "limits": [
+      "Observed returned strings remain in the complete result until the original actor releases it.",
+      "Mapping overlap attributes address ownership, not every sampled CPU instruction or exact syscall count.",
+      "No user payloads or virtual addresses are exported here; raw observations remain private.",
+      "Recorded observation overhead remains inside diagnostic E2E. No acceptance claim.",
+      "Sampling is incomplete by design; unmatched and unsampled mappings are retained as uncertainty."
+    ]
+  }
+}
