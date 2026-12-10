@@ -409,7 +409,7 @@ fn materialize_pooled<'py>(
     // every destination borrow, including the pool's synchronous join.
     let execution = crate::trace::Span::new("strings.decode.execute", total as u64);
     copies
-        .copy(destinations, &plans, true, "strings.decode.copy")
+        .copy(destinations, &plans, false, "strings.decode.copy")
         .map_err(PyRuntimeError::new_err)?;
     execution.finish(0);
     let _publish = crate::trace::Span::new("strings.decode.publish", total as u64);
