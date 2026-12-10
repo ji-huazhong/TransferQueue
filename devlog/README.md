@@ -14,7 +14,8 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [发送快照的已写前缀](2026-12-10-snapshot-written-prefix.md)候选保留复用
 缓冲中已写部分的覆盖路径，仅为增长尾部准备页面，避免长度稍增就将整批
 视为未初始化。资源与预算不变；默认 Rust **192 passed、4 ignored**，
-尚无候选 E2E 数据，Linux/UCX 与完整 Python 回归待完成。
+完整 Python **1,105 passed、36 skipped**。尚无候选 E2E 数据，
+Linux/UCX 待验证；两版仅改复制执行器的六组对照已准备，尚未提交。
 [限制首次 Read 提交的候选](2026-12-10-initial-read-submission.md)先等待一笔
 真实读取完成，再填充已有流水线，检验首次集中提交与慢完成的关系；不增加
 预热数据或修改资源预算，尚无性能结论。真实 UCX 和六组对照仍待完成。
