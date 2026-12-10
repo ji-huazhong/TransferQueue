@@ -11,6 +11,9 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
+[按请求字节量收缩 Read 分组的候选](2026-12-10-read-group-volume.md)复用既有准入粒度，
+减少字节量较少请求的独立传输分组；默认 Rust **202 passed、11 ignored**，
+重建扩展及 compileall 通过。完整 Python、真实 UCX 与六组 E2E 尚待完成。
 [发送缓冲大页提示六组结果](2026-12-10-snapshot-hugepage-results.md)已完整核验。
 候选 PUT / GET / E2E：普通 Small **24.67 / 22.47 / 23.52**、Medium
 **122.44 / 150.51 / 135.03**、Large **171.60 / 185.33 / 178.20**；Complex

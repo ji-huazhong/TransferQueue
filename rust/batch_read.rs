@@ -59,18 +59,20 @@ impl ColumnGroup {
 /// owner budget. Contiguous groups can coalesce ranges in shared source slabs;
 /// a largest-column-first scatter would destroy that opportunity. The minimax
 /// partition costs O(columns * log(total bytes)), with no payload inspection.
-fn column_groups(sizes: &[usize], owners: usize) -> Result<Vec<Range<usize>>> {
-    if sizes.is_empty() || owners == 0 {
-        return Err("column grouping requires fields and owners".into());
+fn column_groups(sizes: &[usize], owners: usize, window: usize) -> Result<Vec<Range<usize>>> {
+    if sizes.is_empty() || owners == 0 || window == 0 {
+        return Err("column grouping requires fields, owners and a positive window".into());
     }
     // Empty fields still carry validation work and must be covered once.
     let sizes: Vec<_> = sizes.iter().map(|&size| size.max(1)).collect();
-    let count = owners.min(sizes.len());
     let mut low = *sizes.iter().max().unwrap();
     let mut high = sizes
         .iter()
         .try_fold(0usize, |sum, &n| sum.checked_add(n))
         .ok_or("column grouping byte overflow")?;
+    // Avoid scheduling more independent transfers than this request needs at
+    // the existing admission granule. Larger requests retain owner parallelism.
+    let count = owners.min(sizes.len()).min(high.div_ceil(window));
     while low < high {
         let capacity = low + (high - low) / 2;
         let (mut groups, mut used) = (1, 0);
@@ -139,7 +141,11 @@ impl ReadBatch {
             .iter()
             .map(|field| field.validate_rows(keys.len()))
             .collect::<Result<Vec<_>>>()?;
-        let groups = column_groups(&sizes, client.read_parallelism())?;
+        let limit = batches.iter().map(|b| b.limit).min().unwrap();
+        let window = client
+            .read_window_bytes()
+            .map_or(limit, |n| limit.min(n.get()));
+        let groups = column_groups(&sizes, client.read_parallelism(), window)?;
         let sources = batches
             .iter()
             .zip(positions)
@@ -155,10 +161,6 @@ impl ReadBatch {
                 ))
             })
             .collect::<Result<Vec<_>>>()?;
-        let limit = batches.iter().map(|b| b.limit).min().unwrap();
-        let window = client
-            .read_window_bytes()
-            .map_or(limit, |n| limit.min(n.get()));
         Ok(Self {
             pid: std::process::id(),
             request: batches[0].request.clone(),
@@ -399,9 +401,12 @@ impl ReadBatch {
         })?;
         request.op = "get".into();
         request.select_fields = Some(fields.iter().map(|f| f.name.clone()).collect());
+        let window = client
+            .read_window_bytes()
+            .map_or(limit, |n| limit.min(n.get()));
         let (order, ranges, destination) = if client.direct_rma {
             let count = request.keys.len();
-            let groups: Vec<_> = column_groups(&field_bytes, client.read_parallelism())?
+            let groups: Vec<_> = column_groups(&field_bytes, client.read_parallelism(), window)?
                 .into_iter()
                 .map(|fields| ColumnGroup {
                     fields,
@@ -443,16 +448,13 @@ impl ReadBatch {
             // Credit covers the owner Read window, capped by the admission
             // granule. Output columns, including temporary assembly inputs,
             // are owned separately and can be larger than this credit.
-            let limit = client
-                .read_window_bytes()
-                .map_or(limit, |n| limit.min(n.get()));
             groups
                 .iter()
                 .map(|group| {
                     field_bytes[group.fields.clone()]
                         .iter()
                         .sum::<usize>()
-                        .min(limit)
+                        .min(window)
                         .max(1)
                 })
                 .collect()
@@ -1229,7 +1231,7 @@ mod tests {
                 let sizes: Vec<_> = (0..length).map(|i| (pattern >> (i * 2)) & 3).collect();
                 let weights: Vec<_> = sizes.iter().map(|&n| n.max(1)).collect();
                 for owners in 1..=sizes.len() + 1 {
-                    let groups = column_groups(&sizes, owners).unwrap();
+                    let groups = column_groups(&sizes, owners, 1).unwrap();
                     let count = owners.min(sizes.len());
                     assert_eq!(groups.len(), count);
                     assert_eq!(
@@ -1249,13 +1251,40 @@ mod tests {
     }
 
     #[test]
+    fn grouping_coalesces_short_columns_without_losing_order_or_owner_limits() {
+        for owners in [1, 2, 4, 8, 16] {
+            for window in [8, 32, 128] {
+                for sizes in [vec![0; 7], vec![3; 11], vec![1, 90, 0, 2, 8, 7]] {
+                    let groups = column_groups(&sizes, owners, window).unwrap();
+                    assert!(groups.len() <= owners.min(sizes.len()));
+                    assert_eq!(
+                        groups.iter().flat_map(|g| g.clone()).collect::<Vec<_>>(),
+                        (0..sizes.len()).collect::<Vec<_>>()
+                    );
+                    let weights: Vec<_> = sizes.iter().map(|&n| n.max(1)).collect();
+                    let total: usize = weights.iter().sum();
+                    assert!((groups.len() - 1) * window < total);
+                    let peak = groups
+                        .iter()
+                        .map(|g| weights[g.clone()].iter().sum::<usize>())
+                        .max()
+                        .unwrap();
+                    assert_eq!(peak, optimum(&weights, groups.len()));
+                }
+            }
+        }
+        assert_eq!(column_groups(&[3; 11], 8, 64).unwrap(), vec![0..11]);
+    }
+
+    #[test]
     fn grouping_rejects_invalid_budgets_and_checks_large_byte_counts() {
-        assert!(column_groups(&[], 2).is_err());
-        assert!(column_groups(&[1], 0).is_err());
-        assert!(column_groups(&[usize::MAX, 1], 2).is_err());
-        assert_eq!(column_groups(&[usize::MAX], 2).unwrap(), vec![0..1]);
+        assert!(column_groups(&[1], 2, 0).is_err());
+        assert!(column_groups(&[], 2, 1).is_err());
+        assert!(column_groups(&[1], 0, 1).is_err());
+        assert!(column_groups(&[usize::MAX, 1], 2, 1).is_err());
+        assert_eq!(column_groups(&[usize::MAX], 2, 1).unwrap(), vec![0..1]);
         assert_eq!(
-            column_groups(&[usize::MAX - 2, 1, 1], 2).unwrap(),
+            column_groups(&[usize::MAX - 2, 1, 1], 2, 1).unwrap(),
             vec![0..1, 1..3]
         );
     }
