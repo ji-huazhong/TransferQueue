@@ -203,7 +203,7 @@ fn run(config: Config) -> serde_json::Value {
             let start = Instant::now();
             let work = run.advance().unwrap();
             advance_seconds += start.elapsed().as_secs_f64();
-            let Some(work) = work else { break };
+            let Some(mut work) = work else { break };
             let payload: Vec<_> = source
                 .iter()
                 .zip(&work.ranges)
@@ -211,7 +211,7 @@ fn run(config: Config) -> serde_json::Value {
                 .collect();
             let before = usage();
             let start = Instant::now();
-            let prepared = run.snapshot(&work, &payload).unwrap();
+            let prepared = run.snapshot(&mut work, &payload).unwrap();
             snapshot_seconds += start.elapsed().as_secs_f64();
             let after = usage();
             snapshot_cpu_seconds += cpu_seconds(&after) - cpu_seconds(&before);
