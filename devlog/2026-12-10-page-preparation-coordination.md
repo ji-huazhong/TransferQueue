@@ -50,7 +50,8 @@ Small GET 增加 **41 ms**，伴随 Read 区间 **3.3 → 79.0 ms**，实际准�
 
 撤回后已通过 Rust release **192 passed、4 ignored**，使用标准打包入口重建
 Python 扩展后原生与存储专项 **49 passed、14 skipped**，compileall、格式和
-差异检查通过。完整 Python 回归正在运行；远端仍需验证保留的逐组包装组合。
+差异检查通过。完整 Python 回归 **1,104 passed、36 skipped、4 warnings**，
+864.71 秒；远端仍需验证保留的逐组包装组合。
 本地首次 Cargo 使用了其他解释器，测试进程因缺少该版本动态库未能启动；
 显式绑定项目 Python 及对应库目录后完成上述 Rust 测试，不计首次失败为通过。
 
