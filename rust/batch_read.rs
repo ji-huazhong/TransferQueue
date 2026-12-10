@@ -131,7 +131,11 @@ struct PendingChunk {
 impl ReadBatch {
     /// Merge immutable source rows into independent final column groups. The
     /// ordinary completion/decoder path can publish one group while others write.
-    pub fn merge(batches: &[&Self], positions: &[Vec<usize>], client: &Client) -> Result<Self> {
+    pub fn merge(
+        batches: &[&Self],
+        positions: &[Vec<usize>],
+        client: &Client,
+    ) -> std::result::Result<Self, protocol::Rejection> {
         client.check_process()?;
         if batches.is_empty() || !client.direct_rma {
             return Err("merged reads require direct RMA batches".into());
@@ -199,7 +203,7 @@ impl ReadBatch {
     pub fn merged_output(
         batches: &[&Self],
         positions: &[Vec<usize>],
-    ) -> Result<(Arc<BatchOutput>, Vec<u8>)> {
+    ) -> std::result::Result<(Arc<BatchOutput>, Vec<u8>), protocol::Rejection> {
         let (keys, fields, ranges, order) = Self::merged_layout(batches, positions)?;
         let schema = batches[0].export_schema(&fields)?;
         let output = Arc::new(BatchOutput::mapped(keys, fields, ranges, Some(order))?);
@@ -209,7 +213,10 @@ impl ReadBatch {
     fn merged_layout(
         batches: &[&Self],
         positions: &[Vec<usize>],
-    ) -> Result<(Vec<String>, Vec<Field>, Vec<(usize, usize)>, Vec<usize>)> {
+    ) -> std::result::Result<
+        (Vec<String>, Vec<Field>, Vec<(usize, usize)>, Vec<usize>),
+        protocol::Rejection,
+    > {
         if batches.is_empty() || batches.len() != positions.len() {
             return Err("read batches and positions must be nonempty and aligned".into());
         }
@@ -251,7 +258,10 @@ impl ReadBatch {
                     .zip(&fields)
                     .any(|(a, b)| a.name != b.name || a.kind != b.kind || a.dtype != b.dtype)
             {
-                return Err("incompatible read batch fields".into());
+                return Err(protocol::Rejection::new(
+                    protocol::ErrorCode::IncompatibleLayout,
+                    "incompatible read batch fields",
+                ));
             }
             for (local, &row) in rows.iter().enumerate() {
                 keys[row] = batch.keys[local].clone();
@@ -277,7 +287,10 @@ impl ReadBatch {
                     .iter()
                     .any(|shape| shape.get(1..) != field.shapes[0].get(1..))
             {
-                return Err("incompatible read batch fields".into());
+                return Err(protocol::Rejection::new(
+                    protocol::ErrorCode::IncompatibleLayout,
+                    "incompatible read batch fields",
+                ));
             }
         }
         Ok((keys, fields, ranges, order))
@@ -431,7 +444,7 @@ impl ReadBatch {
             )
         } else {
             let plan = read_plan::plan(&fields, request.keys.len(), response.read_groups, limit)
-                .map_err(ReadError::Response)?;
+                .map_err(|error| ReadError::Response(error.into()))?;
             let output = BatchOutput::mapped(
                 request.keys.clone(),
                 fields.clone(),
@@ -1197,7 +1210,7 @@ mod tests {
             .unwrap()
             .unwrap_err();
         assert!(
-            matches!(error, ReadError::Invalid(e) | ReadError::Response(e) if e.contains("injected read failure"))
+            matches!(error, ReadError::Response(e) if e.message.contains("injected read failure"))
         );
         worker.join().unwrap();
         fast_peer.join().unwrap();

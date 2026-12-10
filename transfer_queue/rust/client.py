@@ -30,9 +30,10 @@ def _request_frames(op, partition, keys, payload, metadata):
 def _response(frames, op, parser):
     response = msgpack.unpackb(frames[0], raw=False)
     if response["error"] is not None:
-        if op in ("put", "update", "describe") or parser:
-            raise RuntimeError(response["error"])
-        raise ValueError(response["error"])
+        error_type = RuntimeError if op in ("put", "update", "describe") or parser else ValueError
+        error = error_type(response["error"])
+        error.error_code = response.get("error_code")
+        raise error
     return response, frames[1:]
 
 

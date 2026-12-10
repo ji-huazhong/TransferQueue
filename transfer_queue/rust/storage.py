@@ -286,9 +286,9 @@ class NativePayloadTransfer(PayloadTransfer):
             with tracing.stage("python.decode"):
                 return TensorDict(columns, batch_size=[count])
         except (ValueError, RuntimeError) as error:
-            if "incompatible row types for field" in str(error) or str(error) == "incompatible read batch fields":
+            if getattr(error, "error_code", None) == "incompatible_layout":
                 return None
-            if "does not exist" in str(error):
+            if getattr(error, "error_code", None) == "missing_data":
                 raise StorageRejected(str(error), missing_key=True) from error
             raise TransferError(str(error)) from error
 
@@ -307,7 +307,7 @@ class NativePayloadTransfer(PayloadTransfer):
                         result = client.kv_batch_get(keys, partition, params["fields"])
                         return PayloadReply(payload=_columns(result, params["fields"]))
                     except (ValueError, RuntimeError) as error:
-                        if "incompatible row types for field" not in str(error):
+                        if getattr(error, "error_code", None) != "incompatible_layout":
                             raise
                 # Python parsers may return heterogeneous values; keep their original row contract.
                 _, payload = client._call(
@@ -351,7 +351,7 @@ class NativePayloadTransfer(PayloadTransfer):
             }
             return PayloadReply(meta={"stored_shapes": shapes})
         except (ValueError, RuntimeError) as error:
-            missing = header.operation == Operation.GET and "does not exist" in str(error)
+            missing = header.operation == Operation.GET and getattr(error, "error_code", None) == "missing_data"
             if missing:
                 raise StorageRejected(str(error), missing_key=True) from error
             raise TransferError(str(error)) from error

@@ -150,7 +150,8 @@ impl PendingReply {
         match self.receive() {
             Ok(Reply::Frames(frames)) => Ok(frames),
             Ok(Reply::Written) => Err("unexpected packet completion".into()),
-            Err(ReadError::Invalid(error) | ReadError::Response(error)) => Err(error),
+            Err(ReadError::Invalid(error)) => Err(error),
+            Err(ReadError::Response(error)) => Err(error.message),
         }
     }
 

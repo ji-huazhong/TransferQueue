@@ -30,7 +30,7 @@ mod assembly_probe {
 #[derive(Debug)]
 pub enum ReadError {
     Invalid(String),
-    Response(String),
+    Response(crate::protocol::Rejection),
 }
 impl From<String> for ReadError {
     fn from(error: String) -> Self {
@@ -566,8 +566,8 @@ impl WriteGrant {
         lengths: &[usize],
     ) -> std::result::Result<Vec<usize>, ReadError> {
         let out = &self.chunk.output;
-        if let Some(error) = &response.error {
-            return Err(ReadError::Response(error.clone()));
+        if let Some(error) = response.rejection() {
+            return Err(ReadError::Response(error));
         }
         if positions.len() != response.keys.len()
             || response.fields.len() != self.columns.len()

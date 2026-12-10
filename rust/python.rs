@@ -240,10 +240,19 @@ impl ChunkPermit {
     }
 }
 
+fn response_error(error: crate::protocol::Rejection) -> PyErr {
+    let exception = PyValueError::new_err(error.message);
+    if let Some(code) = error.code {
+        Python::attach(|py| exception.value(py).setattr("error_code", code.as_str()))
+            .expect("built-in exceptions support attributes");
+    }
+    exception
+}
+
 fn read_error(error: crate::output::ReadError) -> PyErr {
     match error {
         crate::output::ReadError::Invalid(error) => PyRuntimeError::new_err(error),
-        crate::output::ReadError::Response(error) => PyValueError::new_err(error),
+        crate::output::ReadError::Response(error) => response_error(error),
     }
 }
 
@@ -977,12 +986,7 @@ impl Client {
     ) -> PyResult<()> {
         let _context = crate::trace::packet_context(header).map(crate::trace::enter);
         let _ffi = crate::trace::Span::new("ffi.get_into", 0);
-        detach_request(py, || self.inner.get_into(header, &output.inner, index)).map_err(
-            |e| match e {
-                crate::output::ReadError::Invalid(error) => PyRuntimeError::new_err(error),
-                crate::output::ReadError::Response(error) => PyValueError::new_err(error),
-            },
-        )
+        detach_request(py, || self.inner.get_into(header, &output.inner, index)).map_err(read_error)
     }
     fn close(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| {
@@ -1025,7 +1029,7 @@ impl ReadBatch {
         let references: Vec<_> = batches.iter().map(|batch| &batch.inner).collect();
         let inner = py
             .detach(|| crate::batch_read::ReadBatch::merge(&references, &positions, client))
-            .map_err(PyValueError::new_err)?;
+            .map_err(response_error)?;
         Ok(Self {
             inner,
             client: Arc::clone(client),
@@ -1175,7 +1179,7 @@ impl BatchOutput {
         let batches: Vec<_> = batches.iter().map(|b| &b.inner).collect();
         let (inner, schema) = py
             .detach(|| crate::batch_read::ReadBatch::merged_output(&batches, &positions))
-            .map_err(PyValueError::new_err)?;
+            .map_err(response_error)?;
         Ok((Self { inner }, PyBytes::new(py, &schema).unbind()))
     }
 

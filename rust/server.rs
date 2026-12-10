@@ -167,7 +167,7 @@ impl Service {
         );
         let result = self
             .prepare_frames(packet)
-            .and_then(|reply| reply.into_frames(buffers));
+            .and_then(|reply| reply.into_frames(buffers).map_err(Into::into));
         request_metrics.finish(&result);
         handling.finish(i32::from(result.is_err()));
         match result {
@@ -176,7 +176,10 @@ impl Service {
         }
     }
 
-    pub(crate) fn prepare_frames(&self, packet: ResponsePacket) -> Result<PreparedReply> {
+    pub(crate) fn prepare_frames(
+        &self,
+        packet: ResponsePacket,
+    ) -> std::result::Result<PreparedReply, protocol::Rejection> {
         self.prepare_transport_frames(packet, false)
     }
 
@@ -184,12 +187,12 @@ impl Service {
         &self,
         mut packet: ResponsePacket,
         rma: bool,
-    ) -> Result<PreparedReply> {
+    ) -> std::result::Result<PreparedReply, protocol::Rejection> {
         let parse = crate::trace::Span::new("server.parse_validate", 0);
         protocol::validate_packet(&packet)?;
         #[cfg(test)]
         if let Some(result) = bounded_column_put_probe::wire::handle(self, &mut packet) {
-            return result;
+            return result.map_err(Into::into);
         }
         let request: Request =
             rmp_serde::from_slice(&packet.remove(0)).map_err(|e| e.to_string())?;
@@ -226,7 +229,11 @@ impl Service {
         self.dispatch(request, packet)
     }
 
-    fn dispatch(&self, mut request: Request, mut payload: ResponsePacket) -> Result<PreparedReply> {
+    fn dispatch(
+        &self,
+        mut request: Request,
+        mut payload: ResponsePacket,
+    ) -> std::result::Result<PreparedReply, protocol::Rejection> {
         match request.op.as_str() {
             "configure" => {
                 let mut partitions = self.partitions.write().map_err(|e| e.to_string())?;
@@ -485,7 +492,10 @@ impl Service {
                     vec![],
                 )
                 .into()),
-                _ => Err("partition does not exist".into()),
+                _ => Err(protocol::Rejection::new(
+                    protocol::ErrorCode::MissingData,
+                    "partition does not exist",
+                )),
             };
         };
         if request.op == "clear" {
@@ -544,13 +554,14 @@ impl Service {
             .keys
             .iter()
             .map(|key| {
-                state
-                    .storage_index
-                    .rows
-                    .get(key)
-                    .ok_or_else(|| format!("key does not exist: {key}"))
+                state.storage_index.rows.get(key).ok_or_else(|| {
+                    protocol::Rejection::new(
+                        protocol::ErrorCode::MissingData,
+                        format!("key does not exist: {key}"),
+                    )
+                })
             })
-            .collect::<Result<Vec<_>>>()?;
+            .collect::<std::result::Result<Vec<_>, _>>()?;
         lookup.finish(0);
         if request.op == "get_rows" {
             let names = request
@@ -562,12 +573,17 @@ impl Service {
             for row in &rows {
                 let mut columns = Vec::with_capacity(names.len());
                 for name in names {
-                    let (kind, dtype) = row
-                        .schema
-                        .get(name)
-                        .ok_or_else(|| format!("field does not exist: {name}"))?;
+                    let (kind, dtype) = row.schema.get(name).ok_or_else(|| {
+                        protocol::Rejection::new(
+                            protocol::ErrorCode::MissingData,
+                            format!("field does not exist: {name}"),
+                        )
+                    })?;
                     if row.unfinalized.contains(name) {
-                        return Err(format!("field does not exist: {name}"));
+                        return Err(protocol::Rejection::new(
+                            protocol::ErrorCode::MissingData,
+                            format!("field does not exist: {name}"),
+                        ));
                     }
                     let column =
                         state
@@ -652,12 +668,18 @@ impl Service {
                             !row.schema.contains_key(&name) || row.unfinalized.contains(&name)
                         })
                     {
-                        return Err(format!("field does not exist: {name}"));
+                        return Err(protocol::Rejection::new(
+                            protocol::ErrorCode::MissingData,
+                            format!("field does not exist: {name}"),
+                        ));
                     }
                     let schema = &rows[0].schema[&name];
                     let (kind, dtype) = schema;
                     if rows.iter().any(|row| row.schema.get(&name) != Some(schema)) {
-                        return Err(format!("incompatible row types for field {name}"));
+                        return Err(protocol::Rejection::new(
+                            protocol::ErrorCode::IncompatibleLayout,
+                            format!("incompatible row types for field {name}"),
+                        ));
                     }
                     if request.op == "layout" {
                         response
@@ -691,7 +713,7 @@ impl Service {
                 protocol::validate_packet(&packet)?;
                 Ok(packet.into())
             }
-            _ => Err(format!("unsupported operation: {}", request.op)),
+            _ => Err(format!("unsupported operation: {}", request.op).into()),
         }
     }
 }

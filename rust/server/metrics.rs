@@ -36,7 +36,7 @@ impl Service {
 }
 
 impl RequestMetrics<'_> {
-    pub(crate) fn finish<T>(self, result: &crate::Result<T>) {
+    pub(crate) fn finish<T, E>(self, result: &std::result::Result<T, E>) {
         if let Some(request) = self.request
             && let Ok(mut metrics) = self.service.metrics.lock()
         {
@@ -146,7 +146,7 @@ mod tests {
             assert_eq!((stats.count, stats.samples, stats.errors), (1, 1, 0));
             assert_eq!(stats.buckets.iter().sum::<u64>(), 0);
         }
-        timer.finish(&Err::<(), _>("parser failed".into()));
+        timer.finish(&Err::<(), String>("parser failed".into()));
         let metrics = service.metrics.lock().unwrap();
         let stats = &metrics.0["unit"]["GET_DATA"];
         assert_eq!((stats.count, stats.errors), (1, 1));

@@ -267,9 +267,57 @@ fn default_finalize() -> bool {
     true
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorCode {
+    MissingData,
+    IncompatibleLayout,
+}
+
+impl ErrorCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::MissingData => "missing_data",
+            Self::IncompatibleLayout => "incompatible_layout",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Rejection {
+    pub code: Option<ErrorCode>,
+    pub message: String,
+}
+
+impl Rejection {
+    pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            code: Some(code),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<String> for Rejection {
+    fn from(message: String) -> Self {
+        Self {
+            code: None,
+            message,
+        }
+    }
+}
+
+impl From<&str> for Rejection {
+    fn from(message: &str) -> Self {
+        message.to_string().into()
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct Response {
     pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<ErrorCode>,
     pub keys: Vec<String>,
     pub fields: Vec<Field>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -284,6 +332,7 @@ impl Default for Response {
     fn default() -> Self {
         Self {
             error: None,
+            error_code: None,
             keys: vec![],
             fields: vec![],
             columns: vec![],
@@ -295,6 +344,12 @@ impl Default for Response {
 }
 
 impl Response {
+    pub fn rejection(&self) -> Option<Rejection> {
+        self.error.as_ref().map(|message| Rejection {
+            code: self.error_code,
+            message: message.clone(),
+        })
+    }
     pub fn compact(&mut self) {
         self.columns = std::mem::take(&mut self.fields)
             .into_iter()
@@ -329,10 +384,12 @@ pub fn reply<T: From<Vec<u8>>>(response: Response, mut payload: Vec<T>) -> Vec<T
     payload
 }
 
-pub fn error<T: From<Vec<u8>>>(message: impl Into<String>) -> Vec<T> {
+pub fn error<T: From<Vec<u8>>>(error: impl Into<Rejection>) -> Vec<T> {
+    let error = error.into();
     reply(
         Response {
-            error: Some(message.into()),
+            error: Some(error.message),
+            error_code: error.code,
             ..Default::default()
         },
         vec![],

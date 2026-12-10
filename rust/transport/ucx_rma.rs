@@ -1006,12 +1006,10 @@ fn read_requests<'scope>(
                 let mut descriptor: Descriptor = match rmp_serde::from_slice(&message.bytes) {
                     Ok(value) => value,
                     Err(error) => {
-                        if let Ok(Response {
-                            error: Some(message),
-                            ..
-                        }) = rmp_serde::from_slice(&message.bytes)
+                        if let Ok(response) = rmp_serde::from_slice::<Response>(&message.bytes)
+                            && let Some(error) = response.rejection()
                         {
-                            return Err(ReadError::Response(message));
+                            return Err(ReadError::Response(error));
                         }
                         return Err(error.to_string().into());
                     }
@@ -1184,14 +1182,18 @@ impl Connection {
         let response = match response {
             Ok(PreparedReply::Ready(packet)) => self
                 .prepare_payload_window(self.send_target, 2)
-                .map(|_| PreparedReply::Packet(packet)),
+                .map(|_| PreparedReply::Packet(packet))
+                .map_err(Into::into),
             Ok(PreparedReply::Read { request, columns })
                 if self.channel.1 && request.op == "get_rma_begin" =>
             {
                 let session = self.read_snapshots.get_or_insert_with(|| {
                     crate::read_snapshot::Session::new(Arc::clone(&service.read_snapshots))
                 });
-                session.begin(request, columns).map(PreparedReply::Packet)
+                session
+                    .begin(request, columns)
+                    .map(PreparedReply::Packet)
+                    .map_err(Into::into)
             }
             Ok(PreparedReply::Read { request, columns })
                 if self.channel.1 && matches!(request.op.as_str(), "get_rma" | "get_rma_batch") =>
@@ -1209,7 +1211,8 @@ impl Connection {
             }
             other => other,
         };
-        let packet = response.and_then(|reply| reply.into_frames(Some(buffers)));
+        let packet =
+            response.and_then(|reply| reply.into_frames(Some(buffers)).map_err(Into::into));
         request_metrics.finish(&packet);
         let packet = packet.unwrap_or_else(protocol::error);
         let result = self.send_frames(&packet);

@@ -1114,7 +1114,7 @@ impl Client {
             match self.pools[shard.endpoint].submit(shard.packet) {
                 Ok(reply) => calls.push((shard.endpoint, shard.positions, reply)),
                 Err(message) => {
-                    error = Some(message);
+                    error = Some(message.into());
                     break;
                 }
             }
@@ -1130,8 +1130,8 @@ impl Client {
                 }
                 let mut response: Response =
                     rmp_serde::from_slice(&packet[0]).map_err(|e| e.to_string())?;
-                if let Some(message) = &response.error {
-                    error.get_or_insert(message.clone());
+                if let Some(rejection) = response.rejection() {
+                    error.get_or_insert(rejection);
                     return Ok(None);
                 }
                 let token = response
@@ -1152,15 +1152,15 @@ impl Client {
                     // A malformed reply may conceal a newly created token.
                     // Closing its session is the only safe recovery path.
                     self.pools[endpoint].close();
-                    error.get_or_insert(message);
+                    error.get_or_insert(message.into());
                 }
             }
         }
         if let Some(error) = error {
             return Err(crate::output::ReadError::Response(error));
         }
-        let (response, _) =
-            merge_parts(request, replies).map_err(crate::output::ReadError::Response)?;
+        let (response, _) = merge_parts(request, replies)
+            .map_err(|error| crate::output::ReadError::Response(error.into()))?;
         Ok((response, lease))
     }
 
@@ -1169,12 +1169,14 @@ impl Client {
         request: &Request,
     ) -> std::result::Result<(Response, Packet), crate::output::ReadError> {
         let replies = self.read_replies(request)?;
+        for (_, response, _) in &replies {
+            if let Some(error) = response.rejection() {
+                return Err(crate::output::ReadError::Response(error));
+            }
+        }
         // Preserve the single-peer ownership handoff, without an extra gather.
         if replies.len() == 1 {
             let (positions, response, payload) = replies.into_iter().next().unwrap();
-            if let Some(error) = &response.error {
-                return Err(crate::output::ReadError::Response(error.clone()));
-            }
             if positions.iter().copied().ne(0..request.keys.len()) || response.keys != request.keys
             {
                 return Err("storage returned unexpected keys".to_string().into());
@@ -1184,7 +1186,8 @@ impl Client {
                 payload.into_iter().map(Frame::into_owned).collect(),
             ));
         }
-        merge_parts(request, replies).map_err(crate::output::ReadError::Response)
+        merge_parts(request, replies)
+            .map_err(|error| crate::output::ReadError::Response(error.into()))
     }
 }
 

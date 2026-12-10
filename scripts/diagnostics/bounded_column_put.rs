@@ -177,7 +177,7 @@ impl Group {
             self.payload.into_iter().map(Option::unwrap).collect(),
         );
         drop(self._permit);
-        result
+        result.map_err(|error| error.message)
     }
 }
 

@@ -241,7 +241,8 @@ fn inputs(
             let write = grant
                 .prepare_write(&mut response, &vec![rows * row_bytes; group.len()])
                 .map_err(|e| match e {
-                    ReadError::Invalid(e) | ReadError::Response(e) => e,
+                    ReadError::Invalid(e) => e,
+                    ReadError::Response(e) => e.message,
                 })?;
             Ok(OwnerInput { allocations, write })
         })

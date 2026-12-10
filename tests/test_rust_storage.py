@@ -497,6 +497,28 @@ async def test_native_batch_get_preserves_simple_storage_columns_and_heterogeneo
 
 
 @pytest.mark.asyncio
+async def test_missing_data_and_callback_failures_have_distinct_error_codes(storage):
+    from transfer_queue.storage.payload_transfer import StorageRejected, TransferError
+
+    owner, transfer = storage
+    await request(storage, Operation.PUT, [0], {"x": torch.tensor([[7]])})
+    for indexes, fields in [([1], ["x"]), ([0], ["absent"])]:
+        with pytest.raises(StorageRejected) as missing:
+            await request(storage, Operation.GET, indexes, fields=fields)
+        assert missing.value.missing_key
+        with pytest.raises(StorageRejected) as batch_missing:
+            await transfer.get_batch([(owner.peer_info, indexes, [0])], fields)
+        assert batch_missing.value.missing_key
+
+    def reject(row):
+        raise ValueError("does not exist: application callback detail")
+
+    with pytest.raises(TransferError) as callback:
+        await request(storage, Operation.GET, [0], fields=["x"], data_parser=reject)
+    assert not isinstance(callback.value, StorageRejected)
+
+
+@pytest.mark.asyncio
 async def test_native_update_uses_catalog_held_flags_and_rolls_back(storage):
     await request(storage, Operation.PUT, [0, 1], {"x": torch.tensor([[10], [20]])})
     plan = {"x": {"dtype": torch.int64, "is_non_tensor": False, "held": [False, True]}}
