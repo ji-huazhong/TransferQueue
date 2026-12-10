@@ -1373,6 +1373,7 @@ fn trace_scope(
         "python.decode.tensor_rows" => "python.decode.tensor_rows",
         "python.decode.nested_assemble" => "python.decode.nested_assemble",
         "python.decode.object_assemble" => "python.decode.object_assemble",
+        "python.decode.storage_tensors" => "python.decode.storage_tensors",
         "python.gc.generation0" => "python.gc.generation0",
         "python.gc.generation1" => "python.gc.generation1",
         "python.gc.generation2" => "python.gc.generation2",

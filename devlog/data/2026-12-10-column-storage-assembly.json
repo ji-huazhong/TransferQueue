@@ -1,0 +1,251 @@
+{
+  "status": "comparison_failed",
+  "diagnostic": true,
+  "profiling": true,
+  "rounds_per_case": 1,
+  "logical_storage_units": 16,
+  "all_payloads_remote": true,
+  "connection_mode": "ready",
+  "full_get_destruction_timed": true,
+  "hardware": {
+    "per_node": "8 x 200 Gb/s NVIDIA ConnectX-7 PF RoCE v2 HCAs",
+    "architecture": "x86_64",
+    "base_page_bytes": 4096,
+    "thp": "madvise",
+    "thp_defrag": "never"
+  },
+  "baseline": {
+    "source": "a69608403402639321fb2e3c53f82ba065180788",
+    "verification": {
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "source_file_counts": [
+        147,
+        147
+      ],
+      "completed": true,
+      "both_archive_checksums_valid": true,
+      "both_trace_integrity_gates_valid": true,
+      "both_registration_integrity_gates_valid": true,
+      "source_hashes_match_git_on_both_nodes": true,
+      "native_binary_hashes_match": true,
+      "original_performance_script_hash_matches": true,
+      "logical_storage_units": 16,
+      "all_payloads_remote": true,
+      "profiling": true,
+      "acceptance_run": false,
+      "workloads": [
+        "normal-small",
+        "normal-medium",
+        "normal-large",
+        "complex-small",
+        "complex-medium",
+        "complex-large"
+      ],
+      "rounds_per_case": 1,
+      "parent_task_succeeded": false,
+      "comparison_completed": false,
+      "verification_scope": "Completed child only; both zero exits proven by checksummed parent archives. Parent comparison failed; no candidate throughput or optimization attribution."
+    },
+    "cases": [
+      {
+        "case": "normal-small",
+        "parameters": {
+          "batch": 1024,
+          "fields": 9,
+          "seq": 8192
+        },
+        "payload_bytes": 301989888,
+        "rounds": [
+          {
+            "round": 1,
+            "put_seconds": 0.16194946505129337,
+            "get_seconds": 0.1272253394126892,
+            "put_gbps": 14.91773438853175,
+            "get_gbps": 18.98929187497252,
+            "e2e_gbps": 16.709056713832126
+          }
+        ],
+        "average": {
+          "put_seconds": 0.16194946505129337,
+          "get_seconds": 0.1272253394126892,
+          "put_gbps": 14.91773438853175,
+          "get_gbps": 18.98929187497252,
+          "e2e_gbps": 16.709056713832126
+        }
+      },
+      {
+        "case": "normal-medium",
+        "parameters": {
+          "batch": 4096,
+          "fields": 15,
+          "seq": 32768
+        },
+        "payload_bytes": 8053063680,
+        "rounds": [
+          {
+            "round": 1,
+            "put_seconds": 0.61263139359653,
+            "get_seconds": 0.4023391231894493,
+            "put_gbps": 105.16031354806645,
+            "get_gbps": 160.12489396827672,
+            "e2e_gbps": 126.94853372491569
+          }
+        ],
+        "average": {
+          "put_seconds": 0.61263139359653,
+          "get_seconds": 0.4023391231894493,
+          "put_gbps": 105.16031354806645,
+          "get_gbps": 160.12489396827672,
+          "e2e_gbps": 126.94853372491569
+        }
+      },
+      {
+        "case": "normal-large",
+        "parameters": {
+          "batch": 8192,
+          "fields": 18,
+          "seq": 100000
+        },
+        "payload_bytes": 58982400000,
+        "rounds": [
+          {
+            "round": 1,
+            "put_seconds": 3.2976990416646004,
+            "get_seconds": 2.397389741614461,
+            "put_gbps": 143.08740550253992,
+            "get_gbps": 196.82206518587938,
+            "e2e_gbps": 165.70740789340869
+          }
+        ],
+        "average": {
+          "put_seconds": 3.2976990416646004,
+          "get_seconds": 2.397389741614461,
+          "put_gbps": 143.08740550253992,
+          "get_gbps": 196.82206518587938,
+          "e2e_gbps": 165.70740789340869
+        }
+      },
+      {
+        "case": "complex-small",
+        "parameters": {
+          "batch": 1024,
+          "fields": 9,
+          "seq": 8192
+        },
+        "payload_bytes": 251664384,
+        "rounds": [
+          {
+            "round": 1,
+            "put_seconds": 0.2649609427899122,
+            "get_seconds": 0.1257481537759304,
+            "put_gbps": 7.59853528146735,
+            "get_gbps": 16.010692893253204,
+            "e2e_gbps": 10.305954428479577
+          }
+        ],
+        "average": {
+          "put_seconds": 0.2649609427899122,
+          "get_seconds": 0.1257481537759304,
+          "put_gbps": 7.59853528146735,
+          "get_gbps": 16.010692893253204,
+          "e2e_gbps": 10.305954428479577
+        }
+      },
+      {
+        "case": "complex-medium",
+        "parameters": {
+          "batch": 4096,
+          "fields": 15,
+          "seq": 32768
+        },
+        "payload_bytes": 6710927360,
+        "rounds": [
+          {
+            "round": 1,
+            "put_seconds": 0.76138124614954,
+            "get_seconds": 0.8221420701593161,
+            "put_gbps": 70.51318790882782,
+            "get_gbps": 65.30187522163459,
+            "e2e_gbps": 67.80755082930351
+          }
+        ],
+        "average": {
+          "put_seconds": 0.76138124614954,
+          "get_seconds": 0.8221420701593161,
+          "put_gbps": 70.51318790882782,
+          "get_gbps": 65.30187522163459,
+          "e2e_gbps": 67.80755082930351
+        }
+      },
+      {
+        "case": "complex-large",
+        "parameters": {
+          "batch": 8192,
+          "fields": 18,
+          "seq": 100000
+        },
+        "payload_bytes": 49152098304,
+        "rounds": [
+          {
+            "round": 1,
+            "put_seconds": 5.56751792691648,
+            "get_seconds": 4.742555845528841,
+            "put_gbps": 70.62694572225286,
+            "get_gbps": 82.9124209054311,
+            "e2e_gbps": 76.27817125478002
+          }
+        ],
+        "average": {
+          "put_seconds": 5.56751792691648,
+          "get_seconds": 4.742555845528841,
+          "put_gbps": 70.62694572225286,
+          "get_gbps": 82.9124209054311,
+          "e2e_gbps": 76.27817125478002
+        }
+      }
+    ]
+  },
+  "candidate": {
+    "source": "7f2edb4ca9e737553e77ecb92c6179a04ea19d8b",
+    "status": "all_preflights_failed",
+    "error": "unknown diagnostic stage: python.decode.storage_tensors",
+    "cases": [
+      {
+        "case": "normal-small",
+        "preflight_returncode": 1,
+        "throughput": null
+      },
+      {
+        "case": "normal-medium",
+        "preflight_returncode": 1,
+        "throughput": null
+      },
+      {
+        "case": "normal-large",
+        "preflight_returncode": 1,
+        "throughput": null
+      },
+      {
+        "case": "complex-small",
+        "preflight_returncode": 1,
+        "throughput": null
+      },
+      {
+        "case": "complex-medium",
+        "preflight_returncode": 1,
+        "throughput": null
+      },
+      {
+        "case": "complex-large",
+        "preflight_returncode": 1,
+        "throughput": null
+      }
+    ]
+  },
+  "limits": [
+    "Only the baseline completed all six workloads; the parent comparison failed.",
+    "No candidate throughput or optimization benefit can be inferred.",
+    "NIC port specifications do not measure payload bandwidth or active rail utilization.",
+    "First-round profiling is not four-round unprofiled acceptance."
+  ]
+}

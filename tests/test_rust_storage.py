@@ -32,6 +32,56 @@ def test_tensor_row_views_retain_distinct_storages_and_shared_slices(dtype):
         np.testing.assert_array_equal(actual, wanted)
 
 
+def test_profiled_batch_get_records_storage_tensor_wrapping(tmp_path):
+    import subprocess
+    import sys
+    import textwrap
+
+    # Tracing initializes once per process; use a fresh process to exercise
+    # the enabled native recorder instead of the disabled context manager.
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            textwrap.dedent("""
+                import asyncio
+                import json
+                from pathlib import Path
+                import torch
+                from transfer_queue import _rust
+                from transfer_queue.rust.storage import NativePayloadTransfer, NativeStorageData
+
+                async def run():
+                    owner = NativeStorageData(8, {"transport": "zmq"})
+                    transfer = NativePayloadTransfer({"unit": owner.peer_info})
+                    try:
+                        owner.put_data({"x": torch.tensor([[1, 2], [3, 4]])}, [0, 1])
+                        result = await transfer.get_batch(
+                            [(owner.peer_info, [1, 0, 1], [0, 1, 2])], ["x"]
+                        )
+                        assert result["x"].is_nested
+                        assert [row.tolist() for row in result["x"].unbind()] == [[3, 4], [1, 2], [3, 4]]
+                        result["x"][0].zero_()
+                        assert result["x"][2].tolist() == [3, 4]
+                    finally:
+                        transfer.shutdown()
+                        owner.close()
+                    records = [json.loads(line) for line in Path(_rust.trace_flush()).read_text().splitlines()]
+                    assert any(row.get("n") == "python.decode.storage_tensors" for row in records)
+                    assert records[-1]["dropped"] == 0 and records[-1]["error"] is None
+
+                assert _rust.trace_enabled()
+                asyncio.run(run())
+            """),
+        ],
+        env={**os.environ, "TQ_TRACE_DIR": str(tmp_path), "TQ_TRACE_START_PAUSED": "0"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
 @pytest.fixture
 def storage():
     data = NativeStorageData(8, {"transport": "zmq"})
