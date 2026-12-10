@@ -13,7 +13,8 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
 [按独立分配回退的修复](2026-12-10-scoped-page-fill-fallback.md)避免一个已存在
 的页使其他字符串的页面填充失效。保留并发排空和解除失败的清理边界；
-本地 Rust **192 passed、4 ignored**，完整 Python 与真实 UCX/E2E 待完成，
+本地 Rust **192 passed、4 ignored**，完整 Python **1,104 passed、36 skipped**；
+真实 UCX/E2E 待完成，
 尚无该修复的吞吐。以下最新实测仍属于前一版。
 [字符串私有页面填充对照](2026-12-10-shared-string-page-fill.md)已完整核验。
 `c4af400` 的 PUT / GET / E2E：普通 Small **15.72 / 18.02 / 16.79**、Medium
