@@ -207,6 +207,7 @@ struct Shared {
     context: crate::transport::OwnerContext,
 }
 
+#[derive(Clone)]
 pub struct Client {
     shared: Arc<Shared>,
     // Workers retain Shared only. The last facade closes and joins the pool;
@@ -224,6 +225,10 @@ impl Drop for PoolLifetime {
 }
 
 impl Client {
+    #[cfg(test)]
+    pub(crate) fn shares_owner(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.shared, &other.shared)
+    }
     pub(crate) fn planned_owners(&self) -> usize {
         self.shared.limit
     }
@@ -264,11 +269,8 @@ impl Client {
         if !(1..=64).contains(&queue_capacity) {
             return Err("queue capacity must be in 1..64".into());
         }
-        if endpoints.is_empty()
-            || endpoints.len() > 64
-            || (endpoints.len() > 1 && backend != "ucx-rma")
-        {
-            return Err("shared peer pools require 1..64 direct RMA endpoints".into());
+        if endpoints.is_empty() {
+            return Err("at least one storage endpoint is required".into());
         }
         let count = endpoints.len();
         let shared = Arc::new(Shared {

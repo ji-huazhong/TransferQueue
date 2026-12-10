@@ -933,6 +933,11 @@ impl Client {
         self.inner.direct_rma
     }
 
+    fn endpoint(&self, index: usize) -> PyResult<Self> {
+        Ok(Self {
+            inner: Arc::new(self.inner.endpoint(index).map_err(PyValueError::new_err)?),
+        })
+    }
     fn prepare_get(
         &self,
         py: Python<'_>,

@@ -52,9 +52,9 @@ pub(crate) struct OutputRequest {
 }
 
 /// Owns every connection used on one fixed RPC thread. Shared-worker peers
-/// never escape separately; ordinary transports keep their single connection.
+/// never escape separately; every transport uses the same bounded owner pool.
 pub(crate) enum RpcOwner {
-    Single(Connection),
+    Connections(Vec<Connection>),
     #[cfg(feature = "ucx")]
     Group(ucx::PeerGroup),
 }
@@ -94,10 +94,11 @@ impl RpcOwner {
             return ucx::PeerGroup::connect_with_context(endpoints, timeout, bytes, &_context.ucx)
                 .map(Self::Group);
         }
-        if endpoints.len() != 1 {
-            return Err("only direct RMA supports a shared peer owner".into());
-        }
-        Connection::connect_with_window(backend, &endpoints[0], timeout, bytes).map(Self::Single)
+        endpoints
+            .iter()
+            .map(|endpoint| Connection::connect_with_window(backend, endpoint, timeout, bytes))
+            .collect::<Result<Vec<_>>>()
+            .map(Self::Connections)
     }
 
     pub fn call(
@@ -107,8 +108,10 @@ impl RpcOwner {
         buffers: Option<&BufferPool>,
     ) -> Result<Vec<Frame>> {
         match self {
-            Self::Single(connection) if endpoint == 0 => connection.call(packet, buffers),
-            Self::Single(_) => Err("invalid peer index".into()),
+            Self::Connections(connections) => connections
+                .get_mut(endpoint)
+                .ok_or_else(|| "invalid peer index".to_string())?
+                .call(packet, buffers),
             #[cfg(feature = "ucx")]
             Self::Group(group) => group.call(endpoint, packet, buffers),
         }
@@ -121,10 +124,10 @@ impl RpcOwner {
         copies: &crate::copy_executor::CopyExecutor,
     ) -> std::result::Result<(), crate::output::ReadError> {
         match self {
-            Self::Single(connection) if request.endpoint == 0 => {
-                connection.call_into(request.packet, buffers, request.grant, copies)
-            }
-            Self::Single(_) => Err("invalid peer index".to_string().into()),
+            Self::Connections(connections) => connections
+                .get_mut(request.endpoint)
+                .ok_or_else(|| "invalid peer index".to_string())?
+                .call_into(request.packet, buffers, request.grant, copies),
             #[cfg(feature = "ucx")]
             Self::Group(group) => group.call_into(vec![request], buffers, copies),
         }

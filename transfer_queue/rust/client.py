@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tensor conversion at the Python boundary; routing, transport and state live in Rust."""
 
+from copy import copy
 from math import prod
 from time import perf_counter
 from typing import NamedTuple
@@ -520,8 +521,8 @@ class Client:
         endpoints = [endpoint] if isinstance(endpoint, str) else list(endpoint)
         if type(concurrency) is not int or not 1 <= concurrency <= 64:
             raise ValueError("concurrency must be an integer in 1..64")
-        if not 1 <= len(endpoints) <= 64:
-            raise ValueError("expected 1..64 distinct storage endpoints")
+        if not endpoints:
+            raise ValueError("expected nonempty distinct storage endpoints")
         if connection_budget is None and backend == "ucx":
             connection_budget = max(len(endpoints), concurrency)
         connections = concurrency
@@ -579,6 +580,12 @@ class Client:
             "seconds": perf_counter() - started,
         }
         self._chunk_budget = ChunkBudget(inflight_bytes, pipeline_depth, timeout) if enabled else None
+
+    def _for_endpoint(self, index):
+        """Bind placement while retaining the owning client's shared lifecycle."""
+        client = copy(self)
+        client._native = self._native.endpoint(index)
+        return client
 
     @property
     def startup_metrics(self):

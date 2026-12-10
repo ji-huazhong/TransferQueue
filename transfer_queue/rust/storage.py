@@ -37,6 +37,7 @@ def _client(endpoint, backend, *, concurrency=8, connection_mode="lazy"):
         endpoint,
         backend=backend,
         concurrency=concurrency,
+        connection_budget=concurrency * (1 if isinstance(endpoint, str) else len(endpoint)),
         timeout=TQ_SIMPLE_STORAGE_SEND_RECV_TIMEOUT,
         connection_mode=connection_mode,
     )
@@ -181,13 +182,18 @@ class NativePayloadTransfer(PayloadTransfer):
     def __init__(self, peers, *, connection_mode="lazy"):
         endpoints = {peer.address["endpoint"]: peer.address["transport"] for peer in peers.values()}
         self._clients = {}
+        self._owners = []
         self._executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tq-native")
         self._closed = False
         try:
+            by_transport = {}
             for endpoint, backend in endpoints.items():
-                client = _client(endpoint, backend, connection_mode=connection_mode)
-                self._clients[endpoint] = client
-                logger.info(f"Native payload connection startup: {client.startup_metrics}")
+                by_transport.setdefault(backend, []).append(endpoint)
+            for backend, addresses in by_transport.items():
+                owner = _client(addresses, backend, connection_mode=connection_mode)
+                self._owners.append(owner)
+                self._clients.update((address, owner._for_endpoint(i)) for i, address in enumerate(addresses))
+                logger.info(f"Native payload connection startup: {owner.startup_metrics}")
         except BaseException:
             self.shutdown()
             raise
@@ -353,5 +359,5 @@ class NativePayloadTransfer(PayloadTransfer):
     def shutdown(self):
         self._closed = True
         self._executor.shutdown(wait=True, cancel_futures=True)
-        for client in self._clients.values():
-            client.close()
+        for owner in self._owners:
+            owner.close()

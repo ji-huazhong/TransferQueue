@@ -91,33 +91,55 @@ def storage():
     data.close()
 
 
-def test_partial_connection_preparation_closes_prepared_clients(monkeypatch):
+def test_partial_endpoint_binding_closes_shared_owner(monkeypatch):
     from transfer_queue.rust import storage as native_storage
-    from transfer_queue.storage.payload_transfer import PayloadPeerInfo
 
-    owner = NativeStorageData(8, {"transport": "zmq"})
+    stores = [NativeStorageData(8, {"transport": "zmq"}) for _ in range(2)]
     created = []
-    original = native_storage._client
+    original = native_storage.Client._for_endpoint
 
-    def create_client(endpoint, backend, **kwargs):
-        if created:
-            raise RuntimeError("connection preparation failed")
-        client = original(endpoint, backend, **kwargs)
+    def bind(client, index):
+        if index:
+            raise RuntimeError("endpoint binding failed")
         created.append(client)
-        return client
+        return original(client, index)
 
-    monkeypatch.setattr(native_storage, "_client", create_client)
-    peers = {
-        "first": owner.peer_info,
-        "second": PayloadPeerInfo("rust", {"endpoint": "unreachable", "transport": "zmq"}),
-    }
+    monkeypatch.setattr(native_storage.Client, "_for_endpoint", bind)
     try:
-        with pytest.raises(RuntimeError, match="connection preparation failed"):
-            NativePayloadTransfer(peers, connection_mode="ready")
+        with pytest.raises(RuntimeError, match="endpoint binding failed"):
+            NativePayloadTransfer({str(i): store.peer_info for i, store in enumerate(stores)}, connection_mode="ready")
         with pytest.raises(RuntimeError, match="closed"):
             created[0].kv_list()
     finally:
-        owner.close()
+        for store in stores:
+            store.close()
+
+
+@pytest.mark.parametrize(
+    "transport",
+    ["zmq", pytest.param("ucx", marks=pytest.mark.skipif(os.environ.get("TQ_TEST_UCX") != "1", reason="requires RDMA"))],
+)
+@pytest.mark.asyncio
+async def test_multiple_endpoints_share_resources_and_keep_explicit_placement(transport):
+    stores = [NativeStorageData(8, {"transport": transport}) for _ in range(2)]
+    transfer = NativePayloadTransfer({str(i): store.peer_info for i, store in enumerate(stores)}, connection_mode="ready")
+    try:
+        assert len(transfer._owners) == 1
+        owner = transfer._owners[0]
+        assert all(client._chunk_budget is owner._chunk_budget for client in transfer._clients.values())
+        for i, store in enumerate(stores):
+            await transfer.request(store.peer_info, RequestHeader(Operation.PUT, {"global_indexes": [0]}),
+                                   send={"x": torch.tensor([[i + 11]])})
+        result = await transfer.get_batch([(store.peer_info, [0, 0], [i, i + 2]) for i, store in enumerate(stores)], ["x"])
+        assert [row.item() for row in result["x"].unbind()] == [11, 12, 11, 12]
+        result["x"][0].fill_(-1)
+        assert result["x"][2].item() == 11
+        for i, store in enumerate(stores):
+            assert store.get_data(["x"], [0])["x"][0].item() == i + 11
+    finally:
+        transfer.shutdown()
+        for store in stores:
+            store.close()
 
 
 async def request(storage, operation, indexes, data=None, **params):

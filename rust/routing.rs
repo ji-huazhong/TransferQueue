@@ -237,10 +237,9 @@ impl Client {
             return Err("copy_concurrency must be in 1..64".into());
         }
         if endpoints.is_empty()
-            || endpoints.len() > 64
             || endpoints.iter().collect::<BTreeSet<_>>().len() != endpoints.len()
         {
-            return Err("expected 1..64 distinct storage endpoints".into());
+            return Err("expected nonempty distinct storage endpoints".into());
         }
         let send_buffers = (backend == "ucx")
             .then(|| Arc::new(BufferPool::new("client.payload_buffer_pool", cache_bytes)));
@@ -265,32 +264,15 @@ impl Client {
         } else {
             backend
         };
-        let pools = if direct_rma {
-            client::Client::new_peers(
-                backend,
-                endpoints,
-                limit,
-                timeout,
-                queue_capacity,
-                send_buffers.clone(),
-                receive_window_bytes,
-            )?
-        } else {
-            endpoints
-                .into_iter()
-                .map(|endpoint| {
-                    client::Client::new(
-                        backend.clone(),
-                        endpoint,
-                        limit,
-                        timeout,
-                        queue_capacity,
-                        send_buffers.clone(),
-                        receive_window_bytes,
-                    )
-                })
-                .collect::<Result<_>>()?
-        };
+        let pools = client::Client::new_peers(
+            backend,
+            endpoints,
+            limit,
+            timeout,
+            queue_capacity,
+            send_buffers.clone(),
+            receive_window_bytes,
+        )?;
         Ok(Self {
             pid: std::process::id(),
             direct_rma,
@@ -299,6 +281,20 @@ impl Client {
             send_buffers,
             read_bytes: direct_rma
                 .then(|| std::num::NonZeroUsize::new(receive_window_bytes).unwrap()),
+        })
+    }
+
+    /// Bind explicit placement without recreating workers, copies or byte pools.
+    pub fn endpoint(&self, index: usize) -> Result<Self> {
+        self.check_process()?;
+        let pool = self.pools.get(index).ok_or("invalid peer index")?;
+        Ok(Self {
+            pid: self.pid,
+            direct_rma: self.direct_rma,
+            pools: vec![pool.clone()],
+            copies: Arc::clone(&self.copies),
+            send_buffers: self.send_buffers.clone(),
+            read_bytes: self.read_bytes,
         })
     }
 
@@ -1532,6 +1528,30 @@ fn merge_map(entries: &mut BTreeMap<String, Value>, value: &Value) -> Result<()>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn endpoint_views_share_resources_and_preserve_the_selected_peer() {
+        let owner = super::Client::new(
+            "ucx".into(),
+            vec!["unused-first".into(), "unused-second".into()],
+            2,
+            std::time::Duration::from_secs(1),
+            2,
+            2,
+            1024,
+        )
+        .unwrap();
+        let first = owner.endpoint(0).unwrap();
+        let second = owner.endpoint(1).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&first.copies, &second.copies));
+        assert!(std::sync::Arc::ptr_eq(
+            first.send_buffers.as_ref().unwrap(),
+            second.send_buffers.as_ref().unwrap()
+        ));
+        assert!(first.pools[0].shares_owner(&second.pools[0]));
+        assert_eq!(first.placements(&["same-key".into()]), vec![0]);
+        assert!(owner.endpoint(2).is_err());
+    }
+
     use super::*;
 
     #[test]
@@ -1849,11 +1869,22 @@ mod tests {
                 .into_iter()
                 .map(|(_, endpoint)| endpoint)
                 .collect();
-            let client =
-                Arc::new(Client::new("zmq".into(), endpoints, 1, timeout, 2, 2, 0).unwrap());
+            let mut client = Client::new("zmq".into(), endpoints, 2, timeout, 2, 2, 0).unwrap();
             if mode == 2 {
+                // Inject a rejected second submission without closing the shared pool.
+                client.pools[1] = client::Client::new(
+                    "zmq".into(),
+                    "tcp://127.0.0.1:1".into(),
+                    1,
+                    timeout,
+                    2,
+                    None,
+                    1,
+                )
+                .unwrap();
                 client.pools[1].close();
             }
+            let client = Arc::new(client);
             let (submitted, submission) = mpsc::channel();
             let (finish, action) = mpsc::channel();
             let (done, completed) = mpsc::channel();
@@ -1948,7 +1979,7 @@ mod tests {
             );
             socket.send_multipart(response, 0).unwrap();
         });
-        let client = Client::new(
+        let mut client = Client::new(
             "zmq".into(),
             vec![
                 address.recv_timeout(timeout).unwrap(),
@@ -1959,6 +1990,17 @@ mod tests {
             2,
             2,
             0,
+        )
+        .unwrap();
+        // Reject the later submission while the earlier shared-pool write remains live.
+        client.pools[1] = client::Client::new(
+            "zmq".into(),
+            "tcp://127.0.0.1:1".into(),
+            1,
+            timeout,
+            2,
+            None,
+            1,
         )
         .unwrap();
         client.pools[1].close();
