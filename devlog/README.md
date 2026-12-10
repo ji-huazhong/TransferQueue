@@ -3,7 +3,7 @@
 记录可公开的实现变更、验证结果、性能数据和未解决问题。使用按日期命名的记录，
 并保留相应源码版本、测试条件及完整轮次；失败和待测项不计为零，也不以最佳轮次代替均值。
 
-最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small GET
+最新验收目标为普通 Large 的 PUT、GET 各 **170 Gb/s**、普通 Small 的 GET
 **超过 40 Gb/s**；Complex Medium 的 PUT、GET 各 **80 Gb/s**，Complex
 Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 **30 Gb/s**。按同源码、同节点和相同轮次比较，
