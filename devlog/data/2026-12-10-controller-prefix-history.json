@@ -1,0 +1,286 @@
+{
+  "scope": "Eight most recently verified six-case first-round profiled source comparisons; each compared pair used the same nodes, original workload and resources. Control client and socket pool source hashes match the retained slow-sample source.",
+  "new_performance_measurement": false,
+  "summary": [
+    {
+      "case": "normal-small",
+      "samples": 16,
+      "minimum_seconds": 0.000688869,
+      "median_seconds": 0.0008329175,
+      "maximum_seconds": 0.000883349,
+      "over_20ms": 0
+    },
+    {
+      "case": "complex-small",
+      "samples": 16,
+      "minimum_seconds": 0.000729179,
+      "median_seconds": 0.000832933,
+      "maximum_seconds": 0.000888561,
+      "over_20ms": 0
+    }
+  ],
+  "samples": [
+    {
+      "pair": 1,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.00078375,
+      "metadata_seconds": 0.003016094
+    },
+    {
+      "pair": 1,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000778962,
+      "metadata_seconds": 0.002747318
+    },
+    {
+      "pair": 1,
+      "label": "after",
+      "source": "1a623a79578b70302818e86c40a9397da37e5543",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000749428,
+      "metadata_seconds": 0.002832128
+    },
+    {
+      "pair": 1,
+      "label": "after",
+      "source": "1a623a79578b70302818e86c40a9397da37e5543",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000833688,
+      "metadata_seconds": 0.002842592
+    },
+    {
+      "pair": 2,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000847395,
+      "metadata_seconds": 0.003049196
+    },
+    {
+      "pair": 2,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000782734,
+      "metadata_seconds": 0.002851791
+    },
+    {
+      "pair": 2,
+      "label": "after",
+      "source": "555d87ffd1242d390feadaed414608b055081057",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000838997,
+      "metadata_seconds": 0.003038437
+    },
+    {
+      "pair": 2,
+      "label": "after",
+      "source": "555d87ffd1242d390feadaed414608b055081057",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000850239,
+      "metadata_seconds": 0.002819387
+    },
+    {
+      "pair": 3,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000786962,
+      "metadata_seconds": 0.003011863
+    },
+    {
+      "pair": 3,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000810535,
+      "metadata_seconds": 0.002988368
+    },
+    {
+      "pair": 3,
+      "label": "after",
+      "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000743074,
+      "metadata_seconds": 0.002876032
+    },
+    {
+      "pair": 3,
+      "label": "after",
+      "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000775204,
+      "metadata_seconds": 0.002695985
+    },
+    {
+      "pair": 4,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000826838,
+      "metadata_seconds": 0.003060079
+    },
+    {
+      "pair": 4,
+      "label": "before",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000729179,
+      "metadata_seconds": 0.002647294
+    },
+    {
+      "pair": 4,
+      "label": "after",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000858326,
+      "metadata_seconds": 0.003077396
+    },
+    {
+      "pair": 4,
+      "label": "after",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000863761,
+      "metadata_seconds": 0.00299692
+    },
+    {
+      "pair": 5,
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000851513,
+      "metadata_seconds": 0.003067457
+    },
+    {
+      "pair": 5,
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000854121,
+      "metadata_seconds": 0.00286396
+    },
+    {
+      "pair": 5,
+      "label": "after",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000843259,
+      "metadata_seconds": 0.003127018
+    },
+    {
+      "pair": 5,
+      "label": "after",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000836725,
+      "metadata_seconds": 0.002875795
+    },
+    {
+      "pair": 6,
+      "label": "before",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000883349,
+      "metadata_seconds": 0.003140282
+    },
+    {
+      "pair": 6,
+      "label": "before",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000832178,
+      "metadata_seconds": 0.002920507
+    },
+    {
+      "pair": 6,
+      "label": "after",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000688869,
+      "metadata_seconds": 0.002706341
+    },
+    {
+      "pair": 6,
+      "label": "after",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000805175,
+      "metadata_seconds": 0.002713257
+    },
+    {
+      "pair": 7,
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000869987,
+      "metadata_seconds": 0.00310261
+    },
+    {
+      "pair": 7,
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000844028,
+      "metadata_seconds": 0.002803282
+    },
+    {
+      "pair": 7,
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000857402,
+      "metadata_seconds": 0.0031335
+    },
+    {
+      "pair": 7,
+      "label": "after",
+      "source": "87eb615343f55fb1fcf3b7e01cc32fad0be0759d",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000888561,
+      "metadata_seconds": 0.002896493
+    },
+    {
+      "pair": 8,
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000750448,
+      "metadata_seconds": 0.00277924
+    },
+    {
+      "pair": 8,
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000873497,
+      "metadata_seconds": 0.002791525
+    },
+    {
+      "pair": 8,
+      "label": "after",
+      "source": "282b9dfe418ee36ff6100f4b4a3bfcba0c2ff485",
+      "case": "normal-small",
+      "before_serialization_seconds": 0.000816841,
+      "metadata_seconds": 0.002960924
+    },
+    {
+      "pair": 8,
+      "label": "after",
+      "source": "282b9dfe418ee36ff6100f4b4a3bfcba0c2ff485",
+      "case": "complex-small",
+      "before_serialization_seconds": 0.000767606,
+      "metadata_seconds": 0.00267686
+    }
+  ],
+  "limits": [
+    "These are historical observations, not a controlled comparison across all physical node pairs.",
+    "The independently verified 87.595 ms baseline sample from the failed parent comparison remains recorded separately.",
+    "No product optimization or completion target is inferred from this distribution.",
+    "Private socket-detail hooks have not yet run in E2E; the two submitted jobs retain their frozen observation code."
+  ]
+}
