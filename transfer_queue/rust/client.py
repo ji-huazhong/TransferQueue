@@ -191,11 +191,18 @@ def _prepare(fields, count, *, compact=False):
                 for row in column
             )
         ):
-            layout = dict(shapes=[list(row.shape) for row in column], sizes=[row.numel() * row.element_size() for row in column])
-            schema.append(dict(
-                name=name, kind="tensor", dtype=str(column[0].dtype).removeprefix("torch."),
-                **({"layout": dict(format="variable", **layout)} if compact else layout),
-            ))
+            layout = dict(
+                shapes=[list(row.shape) for row in column],
+                sizes=[row.numel() * row.element_size() for row in column],
+            )
+            schema.append(
+                dict(
+                    name=name,
+                    kind="tensor",
+                    dtype=str(column[0].dtype).removeprefix("torch."),
+                    **({"layout": dict(format="variable", **layout)} if compact else layout),
+                )
+            )
             columns.append(_RowColumn(_tensor_row_views(column)))
             continue
         if isinstance(fields, dict) and not isinstance(column, (torch.Tensor, NonTensorStack)):
@@ -262,7 +269,11 @@ def _prepare(fields, count, *, compact=False):
                     encoded = _rust._StringColumn(values)
                     sizes = encoded.sizes()
                     scope.set_bytes(sum(sizes))
-                    layout = {"layout": dict(format="object", sizes=sizes)} if compact else dict(shapes=[()] * len(sizes), sizes=sizes)
+                    layout = (
+                        {"layout": dict(format="object", sizes=sizes)}
+                        if compact
+                        else dict(shapes=[()] * len(sizes), sizes=sizes)
+                    )
                     schema.append(dict(name=name, kind=kind, dtype=dtype, **layout))
                     columns.append(encoded)
                     continue
