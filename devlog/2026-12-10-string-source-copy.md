@@ -46,9 +46,15 @@ ready、线程／连接数及所有预算不变；不改变宿主页、NUMA、GC
 
 默认 Rust release **192 passed、4 ignored**，compileall、格式和差异检查
 通过。release 扩展已由标准打包入口重建，实际导入文件与构建产物哈希一致。
-原生与存储 Python 专项 **50 passed、14 skipped**，完整 Python 回归正在
-进行。macOS 不执行这两条 Linux 系统调用，真实 Linux/UCX 正确性与六组
-E2E 对照仍待验证。
+原生与存储 Python 专项 **50 passed、14 skipped**，完整 Python 回归
+**1,105 passed、36 skipped、4 warnings**，807.38 秒。macOS 不执行这两条
+Linux 系统调用，真实 Linux/UCX 正确性与六组 E2E 对照仍待验证。
 已经提交的两个对照继续使用各自冻结源码，不包含本候选。
+
+`1ed8019 → fe80cee` 的同节点六组对照已提交。源码归档、脚本哈希、原六组
+负载、资源与预算已核对；两版均含相同的首次 Read 调度和发送缓冲前缀
+复用，不混用三项对照的独立收益。每组首轮开启 profiling，完整 GET 结果
+释放继续计时，双端真实后端回归完成后才进入性能测量。提交成功尚不能
+证明 Linux 正确性或性能提升；正式验收仍是六组四轮、包含首轮、关闭采集。
 
 [脱敏字符串复制内核样本及证据范围](data/2026-12-10-string-source-copy.json)。
