@@ -1,8 +1,8 @@
 # 当前吞吐目标与联合回归
 
-用户最新目标为普通 Large PUT / GET 各 **170 Gb/s**、普通 Small GET
-**超过 40 Gb/s**，Complex Medium PUT / GET 各 **80 Gb/s**，Complex Large
-PUT / GET 各 **100 Gb/s**，Complex Small PUT / GET 各 **30 Gb/s**。
+用户最新目标为普通 Large PUT / GET 各 **170 Gb/s**、普通 Small PUT / GET
+**均超过 30 Gb/s**，Complex Medium PUT / GET 各 **80 Gb/s**，Complex Large
+PUT / GET 各 **100 Gb/s**，Complex Small PUT / GET 各 **20 Gb/s**。
 逐方向检查，不以 PUT 与 GET 的平均值代替任一方向达标。
 历史目标曾使用普通数据的 0.8 倍；当前独立门槛按最新目标同步，历史测量
 不改写，目标调整不计作实现收益。
