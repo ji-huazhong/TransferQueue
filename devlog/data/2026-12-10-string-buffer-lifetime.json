@@ -1,0 +1,48 @@
+{
+  "source": "a69608403402639321fb2e3c53f82ba065180788",
+  "baseline_independently_verified": true,
+  "parent_comparison_failed": true,
+  "new_e2e_measurement": false,
+  "results": [
+    {
+      "case": "complex-small",
+      "string_columns": 3,
+      "string_encoded_buffer_bytes": 100672512,
+      "final_string_copy_bytes": 100663296,
+      "encoded_buffers_released_inside_api_bytes": 100672512,
+      "native_output_released_after_api_bytes": 151001088,
+      "string_buffers_released_before_group_decode_returns": true,
+      "total_native_release_bytes": 251673600,
+      "complete_put_encoded_bytes": 251673600
+    },
+    {
+      "case": "complex-medium",
+      "string_columns": 5,
+      "string_encoded_buffer_bytes": 2684456960,
+      "final_string_copy_bytes": 2684354560,
+      "encoded_buffers_released_inside_api_bytes": 2684456960,
+      "native_output_released_after_api_bytes": 4026572800,
+      "string_buffers_released_before_group_decode_returns": true,
+      "total_native_release_bytes": 6711029760,
+      "complete_put_encoded_bytes": 6711029760
+    },
+    {
+      "case": "complex-large",
+      "string_columns": 6,
+      "string_encoded_buffer_bytes": 19661045760,
+      "final_string_copy_bytes": 19660800000,
+      "encoded_buffers_released_inside_api_bytes": 19661045760,
+      "native_output_released_after_api_bytes": 29491298304,
+      "string_buffers_released_before_group_decode_returns": true,
+      "total_native_release_bytes": 49152344064,
+      "complete_put_encoded_bytes": 49152344064
+    }
+  ],
+  "limits": [
+    "Byte-count multiset and trace-context matching within the same process and group; traces do not record allocation identities. Source ownership paths support the interpretation.",
+    "The checked workloads have ordinary string object columns. This is not evidence that all possible MessagePack object types use pooled string copies.",
+    "Native release spans cover encoded columns and Tensor storage, not destruction of final Python strings or all allocator work.",
+    "Group-early release does not eliminate window-to-column copying, final Python string construction or full result destruction.",
+    "Stage timings overlap; saved bytes are not a measured E2E speedup."
+  ]
+}
