@@ -1,0 +1,121 @@
+{
+  "verified": true,
+  "results": [
+    {
+      "source": "0d355c66349844449c75150f882fabdd93bf73f1",
+      "label": "before",
+      "case": "complex-medium",
+      "release_seconds": 0.032788567,
+      "syscalls": {
+        "madvise": {
+          "samples": 2,
+          "distinct_argument_pairs": 2,
+          "sampled_lengths": {
+            "7606272": 2
+          },
+          "aligned_64m_samples": 0,
+          "advice_samples": {
+            "4": 2
+          }
+        }
+      }
+    },
+    {
+      "source": "0d355c66349844449c75150f882fabdd93bf73f1",
+      "label": "before",
+      "case": "complex-large",
+      "release_seconds": 1.292067954,
+      "syscalls": {
+        "madvise": {
+          "samples": 98,
+          "distinct_argument_pairs": 98,
+          "sampled_lengths": {
+            "7602176": 65,
+            "7598080": 21,
+            "7872512": 11,
+            "61661184": 1
+          },
+          "aligned_64m_samples": 0,
+          "advice_samples": {
+            "4": 98
+          }
+        },
+        "munmap": {
+          "samples": 133,
+          "distinct_argument_pairs": 133,
+          "sampled_lengths": {
+            "67108864": 133
+          },
+          "aligned_64m_samples": 133
+        }
+      }
+    },
+    {
+      "source": "de6821d74ffd5f4713206a2670f4e5500c1e5ac7",
+      "label": "after",
+      "case": "complex-medium",
+      "release_seconds": 0.093613915,
+      "syscalls": {
+        "madvise": {
+          "samples": 7,
+          "distinct_argument_pairs": 7,
+          "sampled_lengths": {
+            "7606272": 7
+          },
+          "aligned_64m_samples": 0,
+          "advice_samples": {
+            "4": 7
+          }
+        },
+        "munmap": {
+          "samples": 8,
+          "distinct_argument_pairs": 8,
+          "sampled_lengths": {
+            "67108864": 7,
+            "1048576": 1
+          },
+          "aligned_64m_samples": 7
+        }
+      }
+    },
+    {
+      "source": "de6821d74ffd5f4713206a2670f4e5500c1e5ac7",
+      "label": "after",
+      "case": "complex-large",
+      "release_seconds": 1.311022817,
+      "syscalls": {
+        "munmap": {
+          "samples": 164,
+          "distinct_argument_pairs": 164,
+          "sampled_lengths": {
+            "67108864": 163,
+            "1048576": 1
+          },
+          "aligned_64m_samples": 163
+        },
+        "madvise": {
+          "samples": 56,
+          "distinct_argument_pairs": 56,
+          "sampled_lengths": {
+            "7602176": 33,
+            "7598080": 16,
+            "7872512": 4,
+            "7782400": 1,
+            "61661184": 1,
+            "41476096": 1
+          },
+          "aligned_64m_samples": 0,
+          "advice_samples": {
+            "4": 56
+          }
+        }
+      }
+    }
+  ],
+  "limits": [
+    "Read-only analysis of existing verified samples; no new measurement or settings change.",
+    "Samples and distinct argument pairs are not exact syscall invocation counts.",
+    "Addresses are used for private deduplication only and are not exported.",
+    "Syscall sizes identify mapping behavior, not ownership by a particular Python object."
+  ]
+}
