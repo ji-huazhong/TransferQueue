@@ -38,7 +38,9 @@ def test_pooled_string_materialization_owns_ragged_ascii_and_unicode(workers):
 
     server = native.Server("zmq", "tcp://127.0.0.1:*")
     client = Client(server.endpoint, copy_concurrency=workers)
-    rows = ["x" * (8192 + index % 137) for index in range(1105)]
+    # More than a typical descriptor limit; character pages remain private
+    # while one materialization guard owns all missing-page registrations.
+    rows = ["x" * (131_101 + index % 137) for index in range(1105)]
     rows[2] = "a\0b" * 1_398_103
     rows += ["", "a\0b", "é" * 9000, "数据" * 5000, "🌍" * 2500]
     frames = [msgpack.packb(row, use_bin_type=True) for row in rows]

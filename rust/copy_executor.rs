@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! A client-owned CPU pool. Scoped work completes before borrowed input returns.
-#[cfg(any(feature = "ucx", test))]
 #[path = "page_copy.rs"]
 pub(crate) mod page_copy;
 
@@ -137,12 +136,9 @@ fn copy_planned_ranges(
         while !remaining.is_empty() {
             let source = plan.first_piece(offset, remaining.len());
             let (target, rest) = remaining.split_at_mut(source.len());
-            #[cfg(any(feature = "ucx", test))]
             let filled = plan
                 .page_fill
                 .is_some_and(|pages| pages.try_copy(source, target));
-            #[cfg(not(any(feature = "ucx", test)))]
-            let filled = false;
             #[cfg(all(test, target_arch = "aarch64"))]
             let filled = if plan.kernel != kernels::Kernel::Standard {
                 kernels::copy(source, target, plan.kernel);
@@ -331,7 +327,6 @@ pub struct CopyPlan<'a> {
     pieces: Vec<&'a [u8]>,
     offsets: Vec<usize>,
     context: trace::Context,
-    #[cfg(any(feature = "ucx", test))]
     page_fill: Option<&'a page_copy::PageFill>,
     #[cfg(all(test, target_arch = "aarch64"))]
     pub(crate) kernel: kernels::Kernel,
@@ -353,7 +348,6 @@ impl<'a> CopyPlan<'a> {
             pieces,
             offsets,
             context: trace::context(),
-            #[cfg(any(feature = "ucx", test))]
             page_fill: None,
             #[cfg(all(test, target_arch = "aarch64"))]
             kernel: kernels::Kernel::Standard,
@@ -362,6 +356,11 @@ impl<'a> CopyPlan<'a> {
 
     pub fn len(&self) -> usize {
         *self.offsets.last().unwrap()
+    }
+
+    pub(crate) fn with_page_fill(mut self, pages: Option<&'a page_copy::PageFill>) -> Self {
+        self.page_fill = pages;
+        self
     }
 
     pub fn pieces(&self) -> &[&'a [u8]] {
@@ -545,8 +544,7 @@ impl CopyExecutor {
         if total != source.len() {
             return Err("scatter source and destination lengths differ".into());
         }
-        let mut plan = CopyPlan::new(vec![source])?;
-        plan.page_fill = pages;
+        let plan = CopyPlan::new(vec![source])?.with_page_fill(pages);
         let mut offset = 0;
         let ranges = destinations
             .into_iter()
@@ -581,9 +579,7 @@ impl CopyExecutor {
         let total = source.len();
         let (activity, active) = CopyActivity::enter(&self.active);
         let width = task_width(total, self.limit(), active);
-        let mut plan = CopyPlan::new(vec![source]).unwrap();
-        plan.page_fill = pages;
-        let plan = Arc::new(plan);
+        let plan = Arc::new(CopyPlan::new(vec![source]).unwrap().with_page_fill(pages));
         let mut offset = 0;
         let pieces = destinations.len() as u64;
         let ranges = destinations

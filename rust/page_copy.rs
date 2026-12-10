@@ -7,6 +7,7 @@ use std::mem::MaybeUninit;
 
 /// Advise private transport windows before first touch and registration. The
 /// kernel may keep ordinary pages; allocation and byte ownership are unchanged.
+#[cfg(any(feature = "ucx", test))]
 pub(crate) fn zeroed_window(length: usize) -> crate::Result<Vec<u8>> {
     let mut bytes = Vec::<u8>::new();
     bytes.try_reserve_exact(length).map_err(|e| e.to_string())?;
@@ -17,6 +18,7 @@ pub(crate) fn zeroed_window(length: usize) -> crate::Result<Vec<u8>> {
 
 /// Advisory only: never touch payload or install missing-page handlers before
 /// DMA. The exclusive slice limits the hint to complete pages owned by TQ.
+#[cfg(any(feature = "ucx", test))]
 pub(crate) fn advise_hugepages(bytes: &mut [MaybeUninit<u8>]) {
     #[cfg(target_os = "linux")]
     if let Some((start, end)) = linux::page_interior(bytes.as_ptr() as usize, bytes.len()) {
@@ -26,11 +28,13 @@ pub(crate) fn advise_hugepages(bytes: &mut [MaybeUninit<u8>]) {
     let _ = bytes;
 }
 
+#[cfg(any(feature = "ucx", test))]
 pub(crate) struct ColdOutput<'a> {
     bytes: &'a mut [MaybeUninit<u8>],
     pages: PageFill,
 }
 
+#[cfg(any(feature = "ucx", test))]
 impl<'a> ColdOutput<'a> {
     pub(crate) fn new(bytes: &'a mut [MaybeUninit<u8>]) -> Self {
         // SAFETY: the exclusive borrow prevents access until page management ends.
@@ -48,11 +52,11 @@ impl<'a> ColdOutput<'a> {
 
 pub(crate) struct PageFill {
     #[cfg(target_os = "linux")]
-    regions: std::sync::RwLock<Vec<linux::Region>>,
+    regions: std::sync::RwLock<Option<linux::Regions>>,
 }
 
 // Keep the explicit teardown boundary on platforms without page filling too.
-// Linux registrations drop automatically with the guard's fields.
+// Linux registrations drop automatically with the guard's shared descriptor.
 impl Drop for PageFill {
     fn drop(&mut self) {}
 }
@@ -66,12 +70,7 @@ impl PageFill {
         let _ = regions;
         Self {
             #[cfg(target_os = "linux")]
-            regions: std::sync::RwLock::new(
-                regions
-                    .iter()
-                    .filter_map(|&(address, length)| linux::Region::new(address, length))
-                    .collect(),
-            ),
+            regions: std::sync::RwLock::new(Some(linux::Regions::new(regions))),
         }
     }
 
@@ -83,10 +82,13 @@ impl PageFill {
         {
             let filled = {
                 let regions = self.regions.read().unwrap_or_else(|e| e.into_inner());
-                let Some(region) = regions.iter().find(|r| r.covers(target)) else {
+                let Some(regions) = regions.as_ref() else {
                     return false;
                 };
-                region.copy(source, target)
+                let Some(region) = regions.covering(target) else {
+                    return false;
+                };
+                region.copy(source, target, regions.fd.as_ref())
             };
             if filled {
                 return true;
@@ -96,7 +98,7 @@ impl PageFill {
             self.regions
                 .write()
                 .unwrap_or_else(|e| e.into_inner())
-                .clear();
+                .take();
         }
         false
     }
@@ -122,6 +124,7 @@ mod linux {
         ) -> libc::ssize_t;
     }
 
+    #[cfg(any(feature = "ucx", test))]
     pub(super) fn page_interior(address: usize, length: usize) -> Option<(usize, usize)> {
         let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
         if !page.is_power_of_two() {
@@ -154,12 +157,90 @@ mod linux {
         (status == 0).then_some(size)
     }
 
+    pub(super) struct Regions {
+        pub(super) fd: Option<OwnedFd>,
+        ranges: Vec<Region>,
+        registered_bytes: usize,
+    }
+
+    impl Regions {
+        pub(super) fn new(allocations: &[(usize, usize)]) -> Self {
+            let mut ranges: Vec<_> = allocations
+                .iter()
+                .filter_map(|&(address, length)| Region::new(address, length))
+                .collect();
+            ranges.sort_unstable_by_key(|r| r.allocation.start);
+            let bytes: usize = ranges
+                .iter()
+                .filter(|r| r.huge_span.is_none())
+                .map(|r| r.end - r.start)
+                .sum();
+            let mut regions = Self {
+                fd: None,
+                ranges,
+                registered_bytes: 0,
+            };
+            if bytes != 0 {
+                let span = trace::Span::new("copy.page_fill_prepare", bytes as u64);
+                let status = regions.register_missing();
+                span.finish(status);
+                if status != 0 {
+                    // Ordinary copies must never fault on partially registered
+                    // ranges. Keep existing THP advice when userfaultfd is denied.
+                    regions.close();
+                    regions.ranges.retain(|r| r.huge_span.is_some());
+                }
+            }
+            regions
+        }
+
+        fn register_missing(&mut self) -> i32 {
+            let raw = unsafe { tq_page_fill_open() };
+            if raw < 0 {
+                return raw;
+            }
+            self.fd = Some(unsafe { OwnedFd::from_raw_fd(raw) });
+            for region in self.ranges.iter().filter(|r| r.huge_span.is_none()) {
+                let status =
+                    unsafe { tq_page_fill_register(raw, region.start, region.end - region.start) };
+                if status != 0 {
+                    return status;
+                }
+                self.registered_bytes += region.end - region.start;
+            }
+            0
+        }
+
+        fn close(&mut self) {
+            if let Some(fd) = self.fd.take() {
+                let span = trace::Span::new("copy.page_fill_release", self.registered_bytes as u64);
+                drop(fd);
+                span.finish(0);
+            }
+        }
+
+        pub(super) fn covering(&self, target: &[MaybeUninit<u8>]) -> Option<&Region> {
+            let address = target.as_ptr() as usize;
+            let index = self
+                .ranges
+                .partition_point(|r| r.allocation.start <= address)
+                .checked_sub(1)?;
+            self.ranges.get(index).filter(|r| r.covers(target))
+        }
+    }
+
+    impl Drop for Regions {
+        fn drop(&mut self) {
+            self.close();
+        }
+    }
+
     pub(super) struct Region {
         // Without a missing-page registration, ordinary writes follow the
         // advised kernel policy; actual huge-page allocation is best effort.
-        fd: Option<OwnedFd>,
         allocation: std::ops::Range<usize>,
-        page_span: usize,
+        page: usize,
+        huge_span: Option<usize>,
         start: usize,
         end: usize,
     }
@@ -176,32 +257,13 @@ mod linux {
             if end.saturating_sub(start) < 64 * 1024 {
                 return None;
             }
-            let mut region = Self {
-                fd: None,
+            Some(Self {
                 allocation,
-                page_span: page,
+                page,
+                huge_span: advise_hugepages(start, end),
                 start,
                 end,
-            };
-            if let Some(span) = advise_hugepages(start, end) {
-                region.page_span = span;
-                return Some(region);
-            }
-            let span = trace::Span::new("copy.page_fill_prepare", (end - start) as u64);
-            let raw = unsafe { tq_page_fill_open() };
-            if raw < 0 {
-                span.finish(raw);
-                return None;
-            }
-            let fd = unsafe { OwnedFd::from_raw_fd(raw) };
-            let status = unsafe { tq_page_fill_register(fd.as_raw_fd(), start, end - start) };
-            span.finish(status);
-            if status != 0 {
-                // Closing also removes a partially installed registration.
-                return None;
-            }
-            region.fd = Some(fd);
-            Some(region)
+            })
         }
 
         pub(super) fn covers(&self, target: &[MaybeUninit<u8>]) -> bool {
@@ -211,13 +273,18 @@ mod linux {
                 && target.len() <= self.allocation.end - address
         }
 
-        pub(super) fn copy(&self, source: &[u8], target: &mut [MaybeUninit<u8>]) -> bool {
-            let Some(fd) = &self.fd else {
+        pub(super) fn copy(
+            &self,
+            source: &[u8],
+            target: &mut [MaybeUninit<u8>],
+            fd: Option<&OwnedFd>,
+        ) -> bool {
+            if let Some(span) = self.huge_span {
                 // Only the complete aligned interior can use huge pages. Batch
                 // faults in the partial edge pages through the existing copy path.
                 let address = target.as_ptr() as usize;
-                let first = self.start.next_multiple_of(self.page_span);
-                let last = self.end & !(self.page_span - 1);
+                let first = self.start.next_multiple_of(span);
+                let last = self.end & !(span - 1);
                 let before = first.saturating_sub(address).min(target.len());
                 let after = last.saturating_sub(address).min(target.len()).max(before);
                 let (head, rest) = target.split_at_mut(before);
@@ -234,17 +301,17 @@ mod linux {
                 }
                 super::super::copy_cold(&source[after..], tail);
                 return true;
-            };
+            }
             let mut span = trace::Span::new("copy.page_fill", 0);
             // SAFETY: the owner routes every write through PageFill and retains
             // all allocations. The exclusive destination cannot alias the source.
             let status = unsafe {
                 tq_page_fill_copy(
-                    fd.as_raw_fd(),
+                    fd.unwrap().as_raw_fd(),
                     source.as_ptr().cast(),
                     target.as_mut_ptr().cast(),
                     source.len(),
-                    self.page_span,
+                    self.page,
                     self.start,
                     self.end,
                 )
@@ -255,14 +322,53 @@ mod linux {
         }
     }
 
-    impl Drop for Region {
-        fn drop(&mut self) {
-            let Some(fd) = self.fd.take() else {
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn failed_later_registration_removes_earlier_ranges() {
+            let length = 256 * 1024;
+            let mut first = Vec::<u8>::with_capacity(length);
+            let mut second = Vec::<u8>::with_capacity(length);
+            let first = &mut first.spare_capacity_mut()[..length];
+            let second = &mut second.spare_capacity_mut()[..length];
+            let a = (first.as_mut_ptr() as usize, first.len());
+            let b = (second.as_mut_ptr() as usize, second.len());
+            let blocker = Regions::new(&[b]);
+            if blocker.fd.is_none() {
+                return; // The kernel may deny userfaultfd for this process.
+            }
+            // Another descriptor owns the second range. The first registration
+            // must be removed before ordinary writes can proceed after failure.
+            assert!(Regions::new(&[a, b]).fd.is_none());
+            first.fill(MaybeUninit::new(17));
+            drop(blocker);
+            second.fill(MaybeUninit::new(23));
+        }
+
+        #[test]
+        fn many_allocations_share_one_registration_owner() {
+            let length = 128 * 1024;
+            let mut buffers: Vec<Vec<u8>> = (0..1105).map(|_| Vec::with_capacity(length)).collect();
+            let mut ranges: Vec<_> = buffers
+                .iter_mut()
+                .map(|b| (b.as_mut_ptr() as usize, length))
+                .collect();
+            ranges.reverse();
+            let regions = Regions::new(&ranges);
+            if regions.fd.is_none() {
                 return;
-            };
-            let span = trace::Span::new("copy.page_fill_release", (self.end - self.start) as u64);
-            drop(fd);
-            span.finish(0);
+            }
+            assert_eq!(regions.ranges.len(), buffers.len());
+            for buffer in &mut buffers {
+                let target = &mut buffer.spare_capacity_mut()[..length];
+                assert!(regions.covering(target).is_some());
+            }
+            drop(regions);
+            for buffer in &mut buffers {
+                buffer.spare_capacity_mut()[..length].fill(MaybeUninit::new(41));
+            }
         }
     }
 }
