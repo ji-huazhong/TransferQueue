@@ -183,6 +183,16 @@ impl Default for BufferPool {
 }
 
 impl BufferPool {
+    fn allocate(length: usize) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.reserve_exact(length);
+        // Snapshots can register spare capacity as well as payload. Advise the
+        // whole private allocation before either copying or registration faults it.
+        #[cfg(any(feature = "ucx", test))]
+        crate::copy_executor::page_copy::advise_hugepages(bytes.spare_capacity_mut());
+        bytes
+    }
+
     pub fn new(trace_stage: &'static str, max_bytes: usize) -> Self {
         Self {
             pid: std::process::id(),
@@ -233,7 +243,7 @@ impl BufferPool {
     fn take_matching(&self, length: usize, largest: usize) -> Vec<u8> {
         let trace = crate::trace::Span::new(self.trace_stage, length as u64);
         if length == 0 || length > self.max_bytes {
-            let result = Vec::with_capacity(length);
+            let result = Self::allocate(length);
             trace.finish(1);
             return result;
         }
@@ -264,7 +274,7 @@ impl BufferPool {
         };
         drop(idle);
         drop(discarded);
-        let result = Vec::with_capacity(length);
+        let result = Self::allocate(length);
         trace.finish(1); // 0=pool hit, 1=allocation miss (not a request failure)
         result
     }
