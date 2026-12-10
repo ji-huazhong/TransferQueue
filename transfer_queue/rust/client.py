@@ -164,7 +164,7 @@ def _packed_jagged(column, count):
 
 
 @tracing.timed("python.prepare")
-def _prepare(fields, count, *, compact=False, compact_jagged=False):
+def _prepare(fields, count, *, compact=False):
     if fields is None:
         return [], []
     if not isinstance(fields, (TensorDict, dict)) or (
@@ -190,15 +190,11 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                 for row in column
             )
         ):
-            schema.append(
-                dict(
-                    name=name,
-                    kind="tensor",
-                    dtype=str(column[0].dtype).removeprefix("torch."),
-                    shapes=[list(row.shape) for row in column],
-                    sizes=[row.numel() * row.element_size() for row in column],
-                )
-            )
+            layout = dict(shapes=[list(row.shape) for row in column], sizes=[row.numel() * row.element_size() for row in column])
+            schema.append(dict(
+                name=name, kind="tensor", dtype=str(column[0].dtype).removeprefix("torch."),
+                **({"layout": dict(format="variable", **layout)} if compact else layout),
+            ))
             columns.append(_RowColumn(_tensor_row_views(column)))
             continue
         if isinstance(fields, dict) and not isinstance(column, (torch.Tensor, NonTensorStack)):
@@ -214,7 +210,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
             dtype = str(column.dtype).removeprefix("torch.")
             if not column.is_nested:
                 row_bytes = column.numel() * column.element_size() // count
-                if compact:
+                if compact and column[0].is_contiguous():
                     schema.append(
                         dict(
                             name=name,
@@ -223,7 +219,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                             layout=dict(format="dense", shape=list(column.shape[1:]), size=row_bytes),
                         )
                     )
-                    columns.append(_tensor_rows(column))
+                    columns.append(_DenseColumn(_tensor_rows(column), row_bytes))
                     continue
                 schema.append(
                     dict(
@@ -241,7 +237,7 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                 if packed is not None:
                     layout, encoded = packed
                     field = dict(name=name, kind=kind, dtype=dtype)
-                    if compact_jagged:
+                    if compact:
                         # The native plan already validates this representation.
                         # Avoid creating one temporary Python shape list per row.
                         field["layout"] = layout
@@ -265,7 +261,8 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
                     encoded = _rust._StringColumn(values)
                     sizes = encoded.sizes()
                     scope.set_bytes(sum(sizes))
-                    schema.append(dict(name=name, kind=kind, dtype=dtype, shapes=[()] * len(sizes), sizes=sizes))
+                    layout = {"layout": dict(format="object", sizes=sizes)} if compact else dict(shapes=[()] * len(sizes), sizes=sizes)
+                    schema.append(dict(name=name, kind=kind, dtype=dtype, **layout))
                     columns.append(encoded)
                     continue
                 encoded = [msgpack.packb(_plain(value), use_bin_type=True) for value in values]
@@ -279,6 +276,24 @@ def _prepare(fields, count, *, compact=False, compact_jagged=False):
         schema.append(dict(name=name, kind=kind, dtype=dtype, shapes=shapes, sizes=sizes))
         columns.append(encoded)
     return schema, columns
+
+
+def _expanded_schema(schema, count):
+    result = []
+    for field in schema:
+        if "layout" not in field:
+            result.append(field)
+            continue
+        layout = field["layout"]
+        kind = layout["format"]
+        if kind == "dense":
+            shapes, sizes = [layout["shape"]] * count, [layout["size"]] * count
+        elif kind == "jagged":
+            shapes, sizes = [[length, *layout["tail"]] for length in layout["lengths"]], layout["sizes"]
+        else:
+            shapes, sizes = layout.get("shapes", [()] * count), layout["sizes"]
+        result.append(dict(name=field["name"], kind=field["kind"], dtype=field["dtype"], shapes=shapes, sizes=sizes))
+    return result
 
 
 def _slice_schema(schema, start, stop):
@@ -668,71 +683,19 @@ class Client:
             if len(tags) != len(keys) or any(type(tag) is not dict for tag in tags):
                 raise ValueError("one metadata dict is required per key")
             tags = [_plain(tag) for tag in tags]
-        # Dense rows may have gaps after routing. Native snapshots remain chunk
-        # bounded; default ZMQ retains per-call sequential admission.
-        native_batch = (
-            self._chunk_budget is not None
-            and isinstance(partition_id, str)
-            and (
-                fields is None
-                or isinstance(fields, (TensorDict, dict))
-                and (isinstance(fields, dict) or list(fields.batch_size) == [len(keys)])
-                and all(
-                    isinstance(column, torch.Tensor) and not column.is_nested and column[0].is_contiguous()
-                    for column in fields.values()
-                )
-            )
-        )
-        if native_batch:
-            layouts, sources = _prepare(fields, len(keys), compact=True)
-            if not layouts and tags is None:
-                raise ValueError("put requires fields or tags")
-            return self._put_native_batch(keys, partition_id, layouts, sources, tags, data_parser)
-        schema, columns = _prepare(
-            fields, len(keys), compact_jagged=(self._chunk_budget is not None and isinstance(partition_id, str))
-        )
+        native_batch = self._chunk_budget is not None and isinstance(partition_id, str)
+        schema, columns = _prepare(fields, len(keys), compact=native_batch)
         if not schema and tags is None:
             raise ValueError("put requires fields or tags")
-        if (
-            self._chunk_budget is not None
-            and isinstance(partition_id, str)
-            and all(
-                isinstance(column, (_DenseColumn, _VariableColumn, _RowColumn, _rust._StringColumn))
-                for column in columns
-            )
+        if native_batch and all(
+            isinstance(column, (_DenseColumn, _VariableColumn, _RowColumn, _rust._StringColumn))
+            for column in columns
         ):
-            # Packed jagged values and immutable string owners already describe
-            # every row without an eager whole-batch payload copy. Pass one
-            # native plan, then snapshot only admitted rows under the GIL.
-            # Generic objects/strided normalization remain chunk bounded below;
-            # no workload-name dispatch or changed parser semantics.
-            layouts, sources = [], []
-            for field, column in zip(schema, columns, strict=True):
-                layout = {name: field[name] for name in ("name", "kind", "dtype")}
-                if isinstance(column, _DenseColumn):
-                    layout["layout"] = dict(format="dense", shape=field["shapes"][0], size=column.row_bytes)
-                    sources.append(column.values)
-                elif isinstance(column, _VariableColumn):
-                    layout["layout"] = field["layout"]
-                    sources.append(column.values)
-                elif isinstance(column, _RowColumn):
-                    layout["layout"] = dict(format="variable", shapes=field["shapes"], sizes=field["sizes"])
-                    sources.append(column.values)
-                else:
-                    layout["layout"] = dict(format="object", sizes=field["sizes"])
-                    sources.append(column)
-                layouts.append(layout)
-            return self._put_native_batch(keys, partition_id, layouts, sources, tags, data_parser)
-        # A generic object or strided column can force the shared legacy path.
-        # Expand metadata only then, retaining the same chunk/parser boundaries
-        # without preparing any payload twice or normalizing a whole batch.
-        for index, field in enumerate(schema):
-            if "layout" in field:
-                layout = field["layout"]
-                schema[index] = {name: field[name] for name in ("name", "kind", "dtype")}
-                schema[index].update(
-                    shapes=[[length, *layout["tail"]] for length in layout["lengths"]], sizes=layout["sizes"]
-                )
+            sources = [column if isinstance(column, _rust._StringColumn) else column.values for column in columns]
+            return self._put_native_batch(keys, partition_id, schema, sources, tags, data_parser)
+        # Generic objects and strided rows retain chunk-bounded encoding. Expand
+        # only metadata here; column owners and payloads are prepared once.
+        schema = _expanded_schema(schema, len(keys))
         ranges = _chunks(schema, len(keys), self._chunk_bytes)
         callback = cloudpickle.dumps(data_parser) if data_parser is not None and schema else None
         if callback is not None and len(ranges) != 1:

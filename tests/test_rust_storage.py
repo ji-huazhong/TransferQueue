@@ -288,9 +288,9 @@ def test_dense_row_preparation_borrows_strided_source():
 
     source = torch.arange(128, dtype=torch.float32).reshape(16, 8)[1::3, 2:6]
     _, columns = _prepare(TensorDict({"x": source}, batch_size=[5]), 5, compact=True)
-    assert np.shares_memory(columns[0], source.numpy())
-    assert columns[0].shape == (5, 16)
-    assert columns[0].strides == (96, 1)
+    assert np.shares_memory(columns[0].values, source.numpy())
+    assert columns[0].values.shape == (5, 16)
+    assert columns[0].values.strides == (96, 1)
 
 
 @pytest.mark.parametrize("dtype", [torch.uint8, torch.float32, torch.complex64])
@@ -308,9 +308,9 @@ def test_routed_tensor_preparation_keeps_selected_views(monkeypatch, dtype):
         pytest.fail("routed tensor views must not be repacked before chunk admission")
 
     monkeypatch.setattr(native_client, "_pack_tensor_values", forbid_pack)
-    schema, columns = native_client._prepare({"x": rows}, len(rows), compact_jagged=True)
+    schema, columns = native_client._prepare({"x": rows}, len(rows), compact=True)
     sizes = [length * backing.element_size() for length in (9, 2, 0, 9)]
-    assert schema[0]["sizes"] == sizes
+    assert schema[0]["layout"]["sizes"] == sizes
     assert [row.shape for row in columns[0].values] == [(size,) for size in sizes]
     for source, encoded in zip(rows, columns[0].values, strict=True):
         if source.numel():
