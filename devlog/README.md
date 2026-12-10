@@ -9,9 +9,15 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 **20 Gb/s**。按同源码、同节点和相同轮次比较，
 六组共同检查，避免优化一项却让另一项退化；详见
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
+[Rust backend 三项重构及验证](2026-12-11-refactor-validation.md)已完成：
+共享物理端点间的客户端资源、统一 PUT 布局准备、用结构化错误码替代文本判断。
+线上完整 Python **1,113 passed、31 skipped**，默认 Rust **203 passed、11 ignored**；
+原生存储专项 **52 passed、15 skipped**。真实 RDMA 回归和冻结基线的 ZMQ/TCP
+六组四轮测量尚待调度，当前没有新的吞吐结果或重构性能收益结论。
+
 [普通内存复制候选](2026-12-10-ordinary-copy-candidates.md)已冻结。43dcbae
 删除未请求页准备时的源页系统调用，完整线上 Python **1,111 passed**；
-a3ca420 单独让字符串使用普通复制，完整回归进行中。E2E 对照待核验，
+a3ca420 单独让字符串使用普通复制，已包含在上述完整回归中。E2E 对照待核验，
 尚无候选吞吐收益或联合达标结论。
 
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
