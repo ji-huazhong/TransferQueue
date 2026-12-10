@@ -12,8 +12,10 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [Rust backend 三项重构及验证](2026-12-11-refactor-validation.md)已完成：
 共享物理端点间的客户端资源、统一 PUT 布局准备、用结构化错误码替代文本判断。
 线上完整 Python **1,113 passed、31 skipped**，默认 Rust **203 passed、11 ignored**；
-原生存储专项 **52 passed、15 skipped**。真实 RDMA 回归和冻结基线的 ZMQ/TCP
-六组四轮测量尚待调度，当前没有新的吞吐结果或重构性能收益结论。
+原生存储专项 **52 passed、15 skipped**。真实 RDMA 回归和同源码 ZMQ/TCP、UCX/RDMA
+六组四轮测量已完成，见[同节点双传输结果](2026-12-11-dual-transport-results.md)。
+本次环境为 L20Z、ConnectX-7 VF、THP 关闭；未提供相同环境的重构前版本对照，
+因此不能将与历史数据的差异直接归因于重构。
 
 [普通内存复制候选](2026-12-10-ordinary-copy-candidates.md)已冻结。43dcbae
 删除未请求页准备时的源页系统调用，完整线上 Python **1,111 passed**；
