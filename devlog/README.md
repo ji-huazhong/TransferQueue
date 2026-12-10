@@ -18,8 +18,10 @@ Small **19.90 / 14.40 / 16.71**、Medium **82.69 / 58.94 / 68.82**、Large
 **132.42 / 79.06 / 99.01 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF RoCE v2**，
 原六组首轮 profiling，完整结果释放计时；仍未联合达标。
 [字符串源页复制对照](2026-12-10-string-source-results.md)发现 Medium/Large
-复制及完整 GET 回退，正在恢复目标页复制并在线上验证。上述表格对应冻结
-源码，不代表恢复后的组合；正式六组四轮无采集验收仍未完成。
+复制及完整 GET 回退；de6821d 已恢复目标页复制，线上默认 Rust
+**201 passed、11 ignored**，完整 Python **1,111 passed、30 skipped**，
+compileall 通过。上述表格对应恢复前的冻结源码；新组合真实 UCX 验证与
+E2E 待完成，正式六组四轮无采集验收仍未完成。
 
 [发送快照前缀复制对照](2026-12-10-snapshot-prefix-results.md)已完整核验。
 候选 PUT / GET / E2E：普通 Small **16.01 / 21.84 / 18.48**、Medium
