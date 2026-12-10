@@ -11,11 +11,17 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
-[按独立分配回退的修复](2026-12-10-scoped-page-fill-fallback.md)避免一个已存在
-的页使其他字符串的页面填充失效。保留并发排空和解除失败的清理边界；
-本地 Rust **192 passed、4 ignored**，完整 Python **1,104 passed、36 skipped**；
-真实 UCX/E2E 待完成，
-尚无该修复的吞吐。以下最新实测仍属于前一版。
+[按独立分配回退的修复](2026-12-10-scoped-page-fill-fallback.md)已完成双端
+Linux/UCX 与六组首轮核验。`555d87f` 的 PUT / GET / E2E：普通 Small
+**15.72 / 19.24 / 17.30**、Medium **109.59 / 159.28 / 129.85**、Large
+**164.39 / 191.05 / 176.72**；Complex Small **15.07 / 23.71 / 18.43**、
+Medium **64.95 / 65.62 / 65.28**、Large **106.31 / 88.74 / 96.73 Gb/s**。
+每端 **8 × 200 Gb/s ConnectX-7 PF RoCE v2**，16 SU、ready、全远端、
+首轮 profiling，包含完整结果释放。Large 实际填充 **19.45 GB**，字符复制
+**1.021 → 0.935 秒**，但页面准备仍 **0.879 秒**，完整物化增加。
+完整 GET 变快主要伴随更多空闲 arena 保留、释放缩短，尚未证明联合收益；
+普通 Large PUT 与其余未过线方向均保留。本地 Rust **192 passed、4 ignored**，
+完整 Python **1,104 passed、36 skipped**；六组四轮无采集验收仍未完成。
 [字符串私有页面填充对照](2026-12-10-shared-string-page-fill.md)已完整核验。
 `c4af400` 的 PUT / GET / E2E：普通 Small **15.72 / 18.02 / 16.79**、Medium
 **112.60 / 165.72 / 134.09**、Large **170.82 / 181.04 / 175.78**；Complex
