@@ -11,6 +11,10 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
+[按请求字节数分组的六组四轮结果](2026-12-10-read-group-four-rounds.md)已完成双端核验，
+关闭 profiling、包含首轮和完整结果释放。候选普通 Large PUT / GET 均值为
+**170.28 / 193.07 Gb/s**，但第二轮 PUT 只有 **139.43**；Complex Medium / Large
+GET 均值为 **60.51 / 84.60 Gb/s**，仍未联合达标。全部逐轮数据保留。
 [同源码 profiling 开关对照](2026-12-10-profiling-control.md)已完整核验。关闭采集的首轮
 普通 Small PUT / GET 为 **28.19 / 72.32 Gb/s**，Large 为 **179.33 / 188.09 Gb/s**；
 Complex Small 为 **22.47 / 14.18**、Medium 为 **88.25 / 63.92**、Large 为
