@@ -43,7 +43,8 @@ nested Tensor，仍统一放在全部组完成之后。既有六组轨迹中，C
 到 nested 的存储输出、重排行、重复行修改独立性，以及阶段记录和零丢样。
 修复前该回归失败，标准打包入口重建扩展后 **1 passed**，5.15 秒。
 Rust release **192 passed、4 ignored**、compileall、格式、Ruff 和差异检查
-通过；修复后完整 Python 回归及真实 Linux/UCX 重测仍待完成。
+通过；修复后完整 Python 回归为 **1,105 passed、36 skipped、4 warnings**，
+851.59 秒。真实 Linux/UCX 重测及候选性能对照仍待完成。
 发现错误时中断了上一轮完整 Python 检查，该次为 **135 passed、5 skipped**，
 不计作完整通过；使用重建后的扩展重新运行。
 

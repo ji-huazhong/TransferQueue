@@ -23,7 +23,9 @@ WQE 和 doorbell 提交之后，UCX 持续轮询；不能靠减少 Python 包装
 状态和逆序取得结果仍安全。原有未完成销毁、失败排空等回归继续保留。
 本地默认 Rust **192 passed、4 ignored**、格式和 compileall 通过，但本机
 没有 UCX，以上真实 UCX 测试和 C 桥接编译必须由双端环境完成。
-本地完整 Python 回归正在使用重建扩展执行，尚未计作通过。
+标准入口重建扩展后，完整 Python 回归为 **1,105 passed、36 skipped、
+4 warnings**，851.59 秒，包含独立进程开启 tracing 的存储 GET 检查。
+该通过不代替 Linux/UCX 编译、真实传输回归或性能验收。
 
 下一轮保持六组独立首轮、16 SU、双节点全远端、ready、profiling 开启和
 完整 GET 释放。候选同时包含已修复采集登记的
