@@ -7,7 +7,7 @@
 //! Inputs retain immutable Python strings, never a borrowed mutable container.
 //! Encoding owns one requested chunk. Only retained immutable strings may be
 //! read by scoped copy workers while the calling thread is detached.
-use crate::copy_executor::{CopyExecutor, CopyPlan, page_copy::PageFill};
+use crate::copy_executor::{CopyExecutor, CopyPlan};
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
 use pyo3::{
     exceptions::{PyRuntimeError, PyValueError},
@@ -364,11 +364,6 @@ fn materialize_pooled<'py>(
         .map_err(PyRuntimeError::new_err)?;
     classification.finish(0);
 
-    // Allocator growth and page registration need the mapping write lock.
-    // Quiesce leaf copies here, then resume the same pool before filling bytes.
-    let preparation = copies
-        .prepare_output_pages()
-        .map_err(PyRuntimeError::new_err)?;
     let allocation = crate::trace::Span::new("strings.decode.allocate", total as u64);
     let mut owners = Vec::with_capacity(rows.len());
     let mut destinations = Vec::new();
@@ -409,20 +404,6 @@ fn materialize_pooled<'py>(
         owners.push(owner);
     }
     allocation.finish(0);
-    // Only complete pages inside unpublished character storage are managed;
-    // CPython headers, terminators and neighboring allocations remain outside.
-    let regions = destinations
-        .iter_mut()
-        .map(|bytes| (bytes.as_mut_ptr() as usize, bytes.len()))
-        .collect::<Vec<_>>();
-    // SAFETY: owners retain every private string while all scoped writes join.
-    // The page guard is removed before Python can inspect the output.
-    let pages = unsafe { PageFill::new(&regions) };
-    drop(preparation);
-    let plans = plans
-        .into_iter()
-        .map(|plan| plan.with_page_fill(Some(&pages)))
-        .collect::<Vec<_>>();
     // CopyExecutor joins on success/error/unwind. On failure private strings
     // are only decref'd, never hashed/read/published. The Vec of owners outlives
     // every destination borrow, including the pool's synchronous join.
@@ -431,8 +412,6 @@ fn materialize_pooled<'py>(
         .copy(destinations, &plans, true, "strings.decode.copy")
         .map_err(PyRuntimeError::new_err)?;
     execution.finish(0);
-    drop(plans);
-    drop(pages);
     let _publish = crate::trace::Span::new("strings.decode.publish", total as u64);
     PyList::new(py, owners)
 }

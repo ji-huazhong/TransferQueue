@@ -38,8 +38,8 @@ def test_pooled_string_materialization_owns_ragged_ascii_and_unicode(workers):
 
     server = native.Server("zmq", "tcp://127.0.0.1:*")
     client = Client(server.endpoint, copy_concurrency=workers)
-    # More than a typical descriptor limit; character pages remain private
-    # while one materialization guard owns all missing-page registrations.
+    # Many independently owned strings exercise allocation and scoped copies
+    # across worker counts, including long rows and mixed character widths.
     rows = ["x" * (131_101 + index % 137) for index in range(1105)]
     rows[2] = "a\0b" * 1_398_103
     rows += ["", "a\0b", "é" * 9000, "数据" * 5000, "🌍" * 2500]

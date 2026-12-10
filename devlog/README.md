@@ -16,11 +16,16 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 选路分支。存储专项 **44 passed、14 skipped**，完整 Python 回归
 **1,104 passed、36 skipped**；尚无本项
 E2E 数据，不替代下方已冻结源码的页面准备对照。
-[页面准备与复制协调候选](2026-12-10-page-preparation-coordination.md)在
-私有字符串分配和页面登记期间暂停实际复制任务，随后恢复同一个固定池。
-不增加资源或配置，全部等待仍在 API 内；Rust **193 passed、4 ignored**，
-原生与存储专项 **49 passed、14 skipped**，完整 Python **1,104 passed、
-36 skipped**。双节点 E2E 待完成，尚无该候选吞吐。以下为前一版的实测。
+[页面准备与复制协调对照](2026-12-10-page-preparation-coordination.md)已完成
+双端核验。候选 PUT / GET / E2E：普通 Small **16.09 / 18.38 / 17.16**、
+Medium **111.39 / 158.16 / 130.71**、Large **176.86 / 180.11 / 178.47**；
+Complex Small **15.84 / 16.39 / 16.11**、Medium **70.82 / 67.68 / 69.21**、
+Large **105.97 / 82.50 / 92.77 Gb/s**。每节点 **8 × 200 Gb/s ConnectX-7
+PF RoCE v2 HCAs**，16 SU、ready、全远端、首轮 profiling，包含完整释放。
+Large 字符串分配 **348 → 111 ms**，完整 GET 仅减少 **27 ms**；普通 Large
+GET 与 Complex Small GET 更慢，联合目标未完成。撤回字符串页面填充和
+协调锁，保留原有 THP 与输出缓冲页面处理；双端 UCX 专项各 **36 passed**。
+六组四轮、关闭 profiling 的正式验收仍待完成。
 [按独立分配回退的修复](2026-12-10-scoped-page-fill-fallback.md)已完成双端
 Linux/UCX 与六组首轮核验。`555d87f` 的 PUT / GET / E2E：普通 Small
 **15.72 / 19.24 / 17.30**、Medium **109.59 / 159.28 / 129.85**、Large
