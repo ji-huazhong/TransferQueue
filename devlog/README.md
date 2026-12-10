@@ -11,6 +11,15 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
+[发送快照前缀复制对照](2026-12-10-snapshot-prefix-results.md)已完整核验。
+候选 PUT / GET / E2E：普通 Small **16.01 / 21.84 / 18.48**、Medium
+**107.59 / 170.96 / 132.07**、Large **174.27 / 199.52 / 186.04**；Complex
+Small **16.62 / 13.46 / 14.87**、Medium **72.27 / 67.18 / 69.63**、Large
+**131.75 / 78.99 / 98.77 Gb/s**。每端 **8 × 200 Gb/s ConnectX-7 PF RoCE v2**，
+原六组首轮 profiling，完整 GET 释放计时。Complex Large PUT 减少约 0.784 秒，
+快照复制并集 2.678 → 1.761 秒；GET 增加约 0.601 秒，主要伴随返回后更多
+堆空间回收。两个 Small 的慢 GET 仍集中在 Read 等待，联合目标未完成。
+两版冻结源码均保留后来撤回的首次 Read 限流，不能当作当前组合的验收。
 [首次 Read 与逐组包装对照](2026-12-10-initial-read-results.md)已完整核验。
 候选 PUT / GET / E2E：普通 Small **16.19 / 20.07 / 17.92**、Medium
 **110.91 / 152.91 / 128.56**、Large **164.54 / 178.63 / 171.30**；Complex
