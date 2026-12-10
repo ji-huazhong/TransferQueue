@@ -13,7 +13,7 @@ use std::sync::{Arc, atomic::AtomicBool};
 use std::{
     mem::MaybeUninit,
     sync::{
-        Mutex, OnceLock,
+        Mutex, OnceLock, RwLock, RwLockWriteGuard,
         atomic::{AtomicUsize, Ordering},
     },
 };
@@ -225,6 +225,7 @@ fn split_copy_tasks<P: Copy>(
 }
 
 fn execute_copy_task(
+    page_preparation: &RwLock<()>,
     batch: CopyRanges<'_, &CopyPlan<'_>>,
     task_bytes: usize,
     ready: u64,
@@ -232,6 +233,7 @@ fn execute_copy_task(
     cold_output: bool,
     stage: &'static str,
 ) {
+    let _pages = page_preparation.read().unwrap_or_else(|e| e.into_inner());
     let observing = copy_observation::enabled();
     let _task_context = trace::enter(batch[0].2.context);
     let id = if observing { trace::id() } else { 0 };
@@ -449,6 +451,7 @@ impl<F: FnOnce(Result<()>)> ScatterCompletion<'_, F> {
 pub struct CopyExecutor {
     limit: usize,
     active: AtomicUsize,
+    page_preparation: RwLock<()>,
     // Diagnostic replay only; absent from the product layout and API.
     #[cfg(test)]
     probe: performance::Settings,
@@ -466,6 +469,7 @@ impl CopyExecutor {
         Ok(Self {
             limit,
             active: AtomicUsize::new(0),
+            page_preparation: RwLock::new(()),
             #[cfg(test)]
             probe: Default::default(),
             pool: OnceLock::new(),
@@ -477,6 +481,21 @@ impl CopyExecutor {
 
     pub fn limit(&self) -> usize {
         self.limit
+    }
+
+    /// Let active leaf copies finish before changing private output mappings.
+    /// The caller must release this guard before submitting or joining pool work.
+    pub(crate) fn prepare_output_pages(&self) -> Result<RwLockWriteGuard<'_, ()>> {
+        if self.pid != std::process::id() {
+            return Err("copy executor cannot be used after fork".into());
+        }
+        let wait = trace::Span::new("copy.prepare_wait", 0);
+        let guard = self
+            .page_preparation
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        wait.finish(0);
+        Ok(guard)
     }
 
     /// Reclaim owned interior pages before the allocator releases the address.
@@ -615,6 +634,7 @@ impl CopyExecutor {
                         .map(|(out, start, ())| (out, start, plan.as_ref()))
                         .collect();
                     execute_copy_task(
+                        &self.page_preparation,
                         batch,
                         bytes,
                         ready,
@@ -703,6 +723,7 @@ impl CopyExecutor {
             tasks.into_par_iter().with_max_len(1).enumerate().for_each(
                 |(index, (batch, task_bytes))| {
                     execute_copy_task(
+                        &self.page_preparation,
                         batch,
                         task_bytes,
                         ready,
@@ -1086,6 +1107,49 @@ mod tests {
             );
             // SAFETY: initialized canary; rejection must leave it untouched.
             assert!(canary.iter().all(|v| unsafe { v.assume_init() == 71 }));
+        }
+    }
+
+    #[test]
+    fn scoped_copies_resume_after_output_page_preparation() {
+        use std::sync::mpsc::{TryRecvError, channel};
+        use std::time::Duration;
+
+        for workers in [1, 3] {
+            let copies = CopyExecutor::new(workers).unwrap();
+            let source = vec![37u8; 2 * 1024 * 1024 + 19];
+            let mut output = vec![MaybeUninit::new(83u8); source.len()];
+            let (queued, submitted) = channel();
+            let (finished, completed) = channel();
+            std::thread::scope(|threads| {
+                let preparation = copies.prepare_output_pages().unwrap();
+                threads.spawn(|| {
+                    copies
+                        .scope(|scope| {
+                            copies.scatter_scoped(
+                                scope,
+                                &source,
+                                vec![&mut output],
+                                None,
+                                move |result| finished.send(result).unwrap(),
+                            );
+                            queued.send(()).unwrap();
+                        })
+                        .unwrap();
+                });
+                submitted.recv_timeout(Duration::from_secs(5)).unwrap();
+                assert!(matches!(completed.try_recv(), Err(TryRecvError::Empty)));
+                drop(preparation);
+                completed
+                    .recv_timeout(Duration::from_secs(5))
+                    .unwrap()
+                    .unwrap();
+            });
+            assert!(
+                output
+                    .iter()
+                    .all(|byte| unsafe { byte.assume_init() } == 37)
+            );
         }
     }
 
