@@ -1,0 +1,354 @@
+{
+  "same_nodes_verified": true,
+  "same_kernel_and_page_settings": true,
+  "same_runtime_and_resource_settings": true,
+  "original_benchmark_unchanged": true,
+  "rounds_per_case": 1,
+  "workloads": [
+    "normal-small",
+    "normal-medium",
+    "normal-large",
+    "complex-small",
+    "complex-medium",
+    "complex-large"
+  ],
+  "all_payloads_remote": true,
+  "order": [
+    "before",
+    "after"
+  ],
+  "comparison_limit": "Sequential before/after samples; shared background load and run order are not independently controlled.",
+  "observation_comparison": "profiling-off-on",
+  "acceptance_run": false,
+  "profiling_by_variant": {
+    "before": false,
+    "after": true
+  },
+  "network": "8 x 200 Gb/s ConnectX-7 PF RoCE v2 HCAs per node",
+  "results": [
+    {
+      "source": "de6821d74ffd5f4713206a2670f4e5500c1e5ac7",
+      "profiling": false,
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.08568837866187096,
+              "get_seconds": 0.033407251350581646,
+              "put_gbps": 28.19424456066899,
+              "get_gbps": 72.31720678384805,
+              "e2e_gbps": 40.571078951383726
+            }
+          ],
+          "average": {
+            "put_seconds": 0.08568837866187096,
+            "get_seconds": 0.033407251350581646,
+            "put_gbps": 28.19424456066899,
+            "get_gbps": 72.31720678384805,
+            "e2e_gbps": 40.571078951383726
+          }
+        },
+        {
+          "case": "normal-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.443744664080441,
+              "get_seconds": 0.3553423220291734,
+              "put_gbps": 145.18373888169452,
+              "get_gbps": 181.30266350516723,
+              "e2e_gbps": 161.24529759558018
+            }
+          ],
+          "average": {
+            "put_seconds": 0.443744664080441,
+            "get_seconds": 0.3553423220291734,
+            "put_gbps": 145.18373888169452,
+            "get_gbps": 181.30266350516723,
+            "e2e_gbps": 161.24529759558018
+          }
+        },
+        {
+          "case": "normal-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 58982400000,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.6311960397288203,
+              "get_seconds": 2.5086531657725573,
+              "put_gbps": 179.33258977108804,
+              "get_gbps": 188.0926412777701,
+              "e2e_gbps": 183.60818815266057
+            }
+          ],
+          "average": {
+            "put_seconds": 2.6311960397288203,
+            "get_seconds": 2.5086531657725573,
+            "put_gbps": 179.33258977108804,
+            "get_gbps": 188.0926412777701,
+            "e2e_gbps": 183.60818815266057
+          }
+        },
+        {
+          "case": "complex-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 251664384,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.08959900960326195,
+              "get_seconds": 0.14200063794851303,
+              "put_gbps": 22.47028266177066,
+              "get_gbps": 14.178211457965372,
+              "e2e_gbps": 17.38616697635445
+            }
+          ],
+          "average": {
+            "put_seconds": 0.08959900960326195,
+            "get_seconds": 0.14200063794851303,
+            "put_gbps": 22.47028266177066,
+            "get_gbps": 14.178211457965372,
+            "e2e_gbps": 17.38616697635445
+          }
+        },
+        {
+          "case": "complex-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.608385712839663,
+              "get_seconds": 0.8398566739633679,
+              "put_gbps": 88.24569306437519,
+              "get_gbps": 63.9245011016507,
+              "e2e_gbps": 74.14148262641865
+            }
+          ],
+          "average": {
+            "put_seconds": 0.608385712839663,
+            "get_seconds": 0.8398566739633679,
+            "put_gbps": 88.24569306437519,
+            "get_gbps": 63.9245011016507,
+            "e2e_gbps": 74.14148262641865
+          }
+        },
+        {
+          "case": "complex-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 49152098304,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.533112157136202,
+              "get_seconds": 4.519762272015214,
+              "put_gbps": 111.29473646563365,
+              "get_gbps": 86.99943996317256,
+              "e2e_gbps": 97.65874033961208
+            }
+          ],
+          "average": {
+            "put_seconds": 3.533112157136202,
+            "get_seconds": 4.519762272015214,
+            "put_gbps": 111.29473646563365,
+            "get_gbps": 86.99943996317256,
+            "e2e_gbps": 97.65874033961208
+          }
+        }
+      ]
+    },
+    {
+      "source": "de6821d74ffd5f4713206a2670f4e5500c1e5ac7",
+      "profiling": true,
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.10518737323582172,
+              "get_seconds": 0.128922576084733,
+              "put_gbps": 22.967767229852782,
+              "get_gbps": 18.739302125115486,
+              "e2e_gbps": 20.639183520491954
+            }
+          ],
+          "average": {
+            "put_seconds": 0.10518737323582172,
+            "get_seconds": 0.128922576084733,
+            "put_gbps": 22.967767229852782,
+            "get_gbps": 18.739302125115486,
+            "e2e_gbps": 20.639183520491954
+          }
+        },
+        {
+          "case": "normal-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.46490166150033474,
+              "get_seconds": 0.40156009420752525,
+              "put_gbps": 138.57663840582686,
+              "get_gbps": 160.4355372192576,
+              "e2e_gbps": 148.70710453312066
+            }
+          ],
+          "average": {
+            "put_seconds": 0.46490166150033474,
+            "get_seconds": 0.40156009420752525,
+            "put_gbps": 138.57663840582686,
+            "get_gbps": 160.4355372192576,
+            "e2e_gbps": 148.70710453312066
+          }
+        },
+        {
+          "case": "normal-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 58982400000,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.8007372925058007,
+              "get_seconds": 2.5808168314397335,
+              "put_gbps": 168.47677976174296,
+              "get_gbps": 182.83327753127247,
+              "e2e_gbps": 175.3616851683923
+            }
+          ],
+          "average": {
+            "put_seconds": 2.8007372925058007,
+            "get_seconds": 2.5808168314397335,
+            "put_gbps": 168.47677976174296,
+            "get_gbps": 182.83327753127247,
+            "e2e_gbps": 175.3616851683923
+          }
+        },
+        {
+          "case": "complex-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 251664384,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.1031965184956789,
+              "get_seconds": 0.0850956505164504,
+              "put_gbps": 19.509525140465882,
+              "get_gbps": 23.659435703012726,
+              "e2e_gbps": 21.38501120426636
+            }
+          ],
+          "average": {
+            "put_seconds": 0.1031965184956789,
+            "get_seconds": 0.0850956505164504,
+            "put_gbps": 19.509525140465882,
+            "get_gbps": 23.659435703012726,
+            "e2e_gbps": 21.38501120426636
+          }
+        },
+        {
+          "case": "complex-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.6593558853492141,
+              "get_seconds": 0.8045454462990165,
+              "put_gbps": 81.42403832729207,
+              "get_gbps": 66.73012584555303,
+              "e2e_gbps": 73.34841183531468
+            }
+          ],
+          "average": {
+            "put_seconds": 0.6593558853492141,
+            "get_seconds": 0.8045454462990165,
+            "put_gbps": 81.42403832729207,
+            "get_gbps": 66.73012584555303,
+            "e2e_gbps": 73.34841183531468
+          }
+        },
+        {
+          "case": "complex-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 49152098304,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.0064507350325584,
+              "get_seconds": 4.42986233253032,
+              "put_gbps": 130.7910293855993,
+              "get_gbps": 88.76501275094844,
+              "e2e_gbps": 105.75584509673419
+            }
+          ],
+          "average": {
+            "put_seconds": 3.0064507350325584,
+            "get_seconds": 4.42986233253032,
+            "put_gbps": 130.7910293855993,
+            "get_gbps": 88.76501275094844,
+            "e2e_gbps": 105.75584509673419
+          }
+        }
+      ]
+    }
+  ]
+}
