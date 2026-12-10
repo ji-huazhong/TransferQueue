@@ -1,7 +1,8 @@
 # 在完整列解码时完成存储 Tensor 包装
 
 状态：内部流程候选，尚无 E2E 数据。Python 存储专项 **44 passed、
-14 skipped**，compileall 和差异检查通过；完整 Python 回归运行中。
+14 skipped**，完整 Python 回归 **1,104 passed、36 skipped**；compileall
+和差异检查通过。
 本地不覆盖 UCX，不能用上一候选的远端结果代替本项验证。
 
 此前逐组解码已经能与其他组传输重叠，但普通 Tensor 转成存储接口要求的

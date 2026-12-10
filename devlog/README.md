@@ -13,7 +13,8 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
 [逐组完成存储 Tensor 包装](2026-12-10-column-storage-assembly.md)把已有
 转换移到完整列解码时，减少全部传输结束后的串行工作；没有增加数据复制或
-选路分支。存储专项 **44 passed、14 skipped**，完整回归运行中；尚无本项
+选路分支。存储专项 **44 passed、14 skipped**，完整 Python 回归
+**1,104 passed、36 skipped**；尚无本项
 E2E 数据，不替代下方已冻结源码的页面准备对照。
 [页面准备与复制协调候选](2026-12-10-page-preparation-coordination.md)在
 私有字符串分配和页面登记期间暂停实际复制任务，随后恢复同一个固定池。
