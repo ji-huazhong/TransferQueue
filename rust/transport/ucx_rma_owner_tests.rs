@@ -361,7 +361,14 @@ fn moves_and_interleaved_batches_keep_borrows_and_outputs_private() {
     // memory borrowed by C, including the progress and per-frame observations.
     let mut engine = Box::new(engine);
     let second = unsafe { engine.submit(b.job, Duration::from_secs(5)) }.unwrap();
+    assert!(!engine.poll().unwrap());
+    assert_eq!(engine.stats().unwrap().submitted, 1);
+    assert!(a.output.finish().is_err() && b.output.finish().is_err());
     while !engine.poll().unwrap() {}
+    let stats = engine.stats().unwrap();
+    assert_eq!(stats.submitted, stats.completed);
+    assert_eq!(stats.bytes, a.expected.len() + b.expected.len());
+    assert!(stats.peak_operations <= BUDGET.operations && stats.peak_bytes <= BUDGET.bytes);
     let b_done = engine.take(&second).unwrap();
     assert!(engine.take(&second).err().unwrap().contains("consumed"));
     let a_done = engine.take(&first).unwrap();
