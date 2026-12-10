@@ -13781,5 +13781,250 @@
     "Overlapping stage intervals cannot be summed into operation time.",
     "Port count and advertised speed do not prove concurrent payload rail utilization.",
     "All slower samples remain included. Six-case four-round unprofiled acceptance remains outstanding."
-  ]
+  ],
+  "string_page_waits": {
+    "verified": true,
+    "results": [
+      {
+        "label": "before",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-small",
+        "stage": "strings.decode.allocate",
+        "intervals": 3,
+        "wall_seconds": 0.006391034,
+        "cpu_seconds": 0.006347617,
+        "intervals_with_interior_sample": 0,
+        "samples": 0,
+        "states": {},
+        "wait_channels": {},
+        "kernel_symbols": {},
+        "concurrent_stages_at_samples": {}
+      },
+      {
+        "label": "before",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-medium",
+        "stage": "strings.decode.allocate",
+        "intervals": 5,
+        "wall_seconds": 0.130911529,
+        "cpu_seconds": 0.055351827,
+        "intervals_with_interior_sample": 3,
+        "samples": 3,
+        "states": {
+          "R": 3
+        },
+        "wait_channels": {
+          "0": 3
+        },
+        "kernel_symbols": {},
+        "concurrent_stages_at_samples": {}
+      },
+      {
+        "label": "before",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "stage": "strings.decode.allocate",
+        "intervals": 6,
+        "wall_seconds": 0.222975422,
+        "cpu_seconds": 0.133880838,
+        "intervals_with_interior_sample": 5,
+        "samples": 18,
+        "states": {
+          "D": 6,
+          "R": 12
+        },
+        "wait_channels": {
+          "0": 18
+        },
+        "kernel_symbols": {
+          "do_syscall_64": 5,
+          "__x64_sys_mprotect": 5,
+          "do_mprotect_pkey": 5,
+          "entry_SYSCALL_64_after_hwframe": 5,
+          "rwsem_down_write_slowpath": 5
+        },
+        "concurrent_stages_at_samples": {
+          "output.copy_worker": 6
+        }
+      },
+      {
+        "label": "after",
+        "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+        "case": "complex-small",
+        "stage": "strings.decode.allocate",
+        "intervals": 3,
+        "wall_seconds": 0.006395568,
+        "cpu_seconds": 0.006290969,
+        "intervals_with_interior_sample": 0,
+        "samples": 0,
+        "states": {},
+        "wait_channels": {},
+        "kernel_symbols": {},
+        "concurrent_stages_at_samples": {}
+      },
+      {
+        "label": "after",
+        "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+        "case": "complex-medium",
+        "stage": "strings.decode.allocate",
+        "intervals": 5,
+        "wall_seconds": 0.136567762,
+        "cpu_seconds": 0.053658674,
+        "intervals_with_interior_sample": 4,
+        "samples": 14,
+        "states": {
+          "D": 9,
+          "R": 5
+        },
+        "wait_channels": {
+          "0": 14
+        },
+        "kernel_symbols": {
+          "do_syscall_64": 9,
+          "__x64_sys_mprotect": 9,
+          "do_mprotect_pkey": 9,
+          "entry_SYSCALL_64_after_hwframe": 9,
+          "rwsem_down_write_slowpath": 9
+        },
+        "concurrent_stages_at_samples": {
+          "output.copy_worker": 10
+        }
+      },
+      {
+        "label": "after",
+        "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+        "case": "complex-medium",
+        "stage": "copy.page_fill_prepare",
+        "intervals": 5,
+        "wall_seconds": 0.030194105,
+        "cpu_seconds": 0.01990347,
+        "intervals_with_interior_sample": 3,
+        "samples": 4,
+        "states": {
+          "D": 1,
+          "R": 3
+        },
+        "wait_channels": {
+          "0": 4
+        },
+        "kernel_symbols": {
+          "do_syscall_64": 1,
+          "userfaultfd_ioctl": 1,
+          "__x64_sys_ioctl": 1,
+          "userfaultfd_register": 1,
+          "entry_SYSCALL_64_after_hwframe": 1,
+          "rwsem_down_write_slowpath": 1
+        },
+        "concurrent_stages_at_samples": {
+          "output.copy_worker": 1,
+          "copy.page_copy": 1
+        }
+      },
+      {
+        "label": "after",
+        "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+        "case": "complex-medium",
+        "stage": "copy.page_fill_release",
+        "intervals": 5,
+        "wall_seconds": 0.008811474,
+        "cpu_seconds": 0.00876542,
+        "intervals_with_interior_sample": 1,
+        "samples": 1,
+        "states": {
+          "R": 1
+        },
+        "wait_channels": {
+          "0": 1
+        },
+        "kernel_symbols": {},
+        "concurrent_stages_at_samples": {
+          "strings.decode.copy": 1
+        }
+      },
+      {
+        "label": "after",
+        "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+        "case": "complex-large",
+        "stage": "strings.decode.allocate",
+        "intervals": 6,
+        "wall_seconds": 0.314794318,
+        "cpu_seconds": 0.139720774,
+        "intervals_with_interior_sample": 6,
+        "samples": 32,
+        "states": {
+          "D": 17,
+          "R": 15
+        },
+        "wait_channels": {
+          "0": 32
+        },
+        "kernel_symbols": {
+          "do_syscall_64": 16,
+          "__x64_sys_mprotect": 16,
+          "do_mprotect_pkey": 16,
+          "entry_SYSCALL_64_after_hwframe": 16,
+          "rwsem_down_write_slowpath": 16
+        },
+        "concurrent_stages_at_samples": {
+          "output.copy_worker": 20
+        }
+      },
+      {
+        "label": "after",
+        "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+        "case": "complex-large",
+        "stage": "copy.page_fill_prepare",
+        "intervals": 6,
+        "wall_seconds": 0.831080485,
+        "cpu_seconds": 0.093675858,
+        "intervals_with_interior_sample": 5,
+        "samples": 83,
+        "states": {
+          "D": 72,
+          "R": 11
+        },
+        "wait_channels": {
+          "0": 83
+        },
+        "kernel_symbols": {
+          "do_syscall_64": 67,
+          "userfaultfd_ioctl": 67,
+          "__x64_sys_ioctl": 67,
+          "userfaultfd_register": 67,
+          "entry_SYSCALL_64_after_hwframe": 67,
+          "rwsem_down_write_slowpath": 67
+        },
+        "concurrent_stages_at_samples": {
+          "output.copy_worker": 79
+        }
+      },
+      {
+        "label": "after",
+        "source": "c4af400c1d87dc5fc74194ad7115515ca68f3d24",
+        "case": "complex-large",
+        "stage": "copy.page_fill_release",
+        "intervals": 6,
+        "wall_seconds": 0.019846936,
+        "cpu_seconds": 0.019763874,
+        "intervals_with_interior_sample": 1,
+        "samples": 1,
+        "states": {
+          "R": 1
+        },
+        "wait_channels": {
+          "0": 1
+        },
+        "kernel_symbols": {},
+        "concurrent_stages_at_samples": {
+          "strings.decode.copy": 1
+        }
+      }
+    ],
+    "limits": [
+      "Samples share the process, thread, context and complete string-materialization bounds.",
+      "Sampling may omit unchanged states and miss short intervals; counts are not time percentages.",
+      "Overlapping activity does not identify which thread holds a lock or prove causality.",
+      "Read-only offline analysis; no new sampling or changes to the running workload."
+    ]
+  }
 }
