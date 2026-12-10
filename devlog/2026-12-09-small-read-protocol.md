@@ -42,6 +42,12 @@ WQE，总计 **301,989,888 字节**，与原 Small payload 完全一致。记录
 固件和 CQ 观察成本，尚不能独立指认其中某一项。源码确认这些 Read 请求
 要求 CQ 更新，当前证据也不支持简单归因为未请求完成通知。
 
+补充核对同一 UCX 源归档和观测补丁：`TQ_READ_POSTED` 位于
+`uct_rc_mlx5_txqp_dptr_post_iov` 返回后。它经 `uct_rc_mlx5_common_post_send`
+调用 `uct_ib_mlx5_post_send`，后者同步写 doorbell record、执行相应内存屏障
+并通过 MMIO/BlueFlame 通知设备，然后才返回。因此观测不是仅完成 WQE
+内存构造；但 CPU 完成通知设备的写入仍不等于网卡已发出数据包。
+
 8 个 interface 各传输 37,748,736 字节。片段提交至 CQ 的中位数为
 0.108–0.170 ms，30 个片段超过 10 ms。11 个是对应 QP 的首次 Read；
 另外 19 个在同 QP 的前序 Read 尚未完成时提交。没有观察到“前序 Read
