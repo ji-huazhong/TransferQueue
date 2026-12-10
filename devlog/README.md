@@ -11,9 +11,15 @@ Large 的 PUT、GET 各 **100 Gb/s**，Complex Small 的 PUT、GET 各
 [当前目标与联合回归约束](2026-12-09-joint-acceptance.md)。
 历史记录保留当时的目标与测量，调整目标不计作性能提升。下方按时间逆序
 保留各次测量；旧条目的“待验证”等状态描述的是该次记录时点。
+[恢复目标页字符串复制后的六组对照](2026-12-10-string-restore-results.md)已核验。
+首轮 profiling 的 Complex Medium PUT / GET / E2E 为 **83.71 / 61.76 / 71.07**，
+Large 为 **133.19 / 73.97 / 95.12 Gb/s**；每端 **8 × 200 Gb/s ConnectX-7 PF RoCE v2**。
+Large 最后接收复制后仍有 1.612 秒，API 返回后完整释放另有 1.311 秒；
+原生释放仅覆盖其中约 0.096 秒。六组四轮无采集验收继续，不能将阶段变化当作达标。
 [按请求字节量收缩 Read 分组的候选](2026-12-10-read-group-volume.md)复用既有准入粒度，
 减少字节量较少请求的独立传输分组；默认 Rust **202 passed、11 ignored**，
-重建扩展及 compileall 通过。完整 Python、真实 UCX 与六组 E2E 尚待完成。
+重建扩展及 compileall 通过；线上完整 Python **1,111 passed、30 skipped**。
+候选真实 UCX 与六组四轮无采集 E2E 尚待完成。
 [发送缓冲大页提示六组结果](2026-12-10-snapshot-hugepage-results.md)已完整核验。
 候选 PUT / GET / E2E：普通 Small **24.67 / 22.47 / 23.52**、Medium
 **122.44 / 150.51 / 135.03**、Large **171.60 / 185.33 / 178.20**；Complex
