@@ -238,14 +238,24 @@ class NativePayloadTransfer(PayloadTransfer):
                     raise plan
             positions = [positions for _, _, positions in requests]
             count = sum(len(indexes) for _, indexes, _ in requests)
+
+            def decode_group(schema, payload):
+                with tracing.stage("python.decode"):
+                    columns = _decode_fields(msgpack.unpackb(schema, raw=False), payload, count, clients[0]._native)
+                    # Storage returns non-scalar rows as nested tensors. Wrap
+                    # completed columns while other groups can still transfer.
+                    with tracing.stage("python.decode.storage_tensors"):
+                        for name, column in columns.items():
+                            if isinstance(column, torch.Tensor) and not column.is_nested and column.ndim > 1:
+                                columns[name] = torch.nested.nested_tensor_from_jagged(
+                                    column.flatten(0, 1), torch.arange(count + 1) * column.shape[1]
+                                )
+                    return columns
+
             if clients[0]._native.direct_rma and all(client is clients[0] for client in clients):
                 # Reuse independent column completion and decode while other
                 # admitted groups transfer. Each group owns its final row order.
                 batch = _rust.ReadBatch.from_batches(plans, positions)
-
-                def decode_group(schema, payload):
-                    with tracing.stage("python.decode"):
-                        return _decode_fields(msgpack.unpackb(schema, raw=False), payload, count, clients[0]._native)
 
                 groups = await self._run(batch.execute_decoded, clients[0]._chunk_budget._native, decode_group)
                 columns = {name: value for group in groups for name, value in group.items()}
@@ -266,18 +276,8 @@ class NativePayloadTransfer(PayloadTransfer):
                 for result in results:
                     if isinstance(result, BaseException):
                         raise result
-                with tracing.stage("python.decode"):
-                    columns = _decode_fields(
-                        msgpack.unpackb(schema, raw=False), output.finish(), count, clients[0]._native
-                    )
+                columns = decode_group(schema, output.finish())
             with tracing.stage("python.decode"):
-                # SimpleStorage returns non-scalar rows as nested tensors, even
-                # when all row shapes match. Wrap the final allocation without a copy.
-                for name, column in columns.items():
-                    if isinstance(column, torch.Tensor) and not column.is_nested and column.ndim > 1:
-                        columns[name] = torch.nested.nested_tensor_from_jagged(
-                            column.flatten(0, 1), torch.arange(count + 1) * column.shape[1]
-                        )
                 return TensorDict(columns, batch_size=[count])
         except (ValueError, RuntimeError) as error:
             if "incompatible row types for field" in str(error) or str(error) == "incompatible read batch fields":
