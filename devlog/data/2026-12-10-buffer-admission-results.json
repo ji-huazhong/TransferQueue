@@ -1,0 +1,4527 @@
+{
+  "diagnostic": true,
+  "acceptance_run": false,
+  "baseline_source": "4f849073ce63637eb3a13502a3643b17b429a196",
+  "candidate_source": "a69608403402639321fb2e3c53f82ba065180788",
+  "comparison_scope": "Scalar-row routing plus early admitted-buffer ownership versus original baseline; not isolated single-change attribution",
+  "conditions": {
+    "storage_units": 16,
+    "physical_nodes": 2,
+    "all_payloads_remote": true,
+    "connection_mode": "ready",
+    "rounds": 1,
+    "profiling": true,
+    "get_includes_complete_result_release": true,
+    "resources_per_node": {
+      "cpu": 64,
+      "gpu": 8,
+      "memory_mib": 512000
+    }
+  },
+  "verification": {
+    "same_nodes_verified": true,
+    "same_kernel_and_page_settings": true,
+    "same_runtime_and_resource_settings": true,
+    "original_benchmark_unchanged": true
+  },
+  "variants": [
+    {
+      "label": "before",
+      "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+      "verification": {
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "source_file_counts": [
+          147,
+          147
+        ],
+        "completed": true,
+        "both_archive_checksums_valid": true,
+        "both_trace_integrity_gates_valid": true,
+        "both_registration_integrity_gates_valid": true,
+        "source_hashes_match_git_on_both_nodes": true,
+        "native_binary_hashes_match": true,
+        "original_performance_script_hash_matches": true,
+        "logical_storage_units": 16,
+        "all_payloads_remote": true,
+        "profiling": true,
+        "acceptance_run": false,
+        "workloads": [
+          "normal-small",
+          "normal-medium",
+          "normal-large",
+          "complex-small",
+          "complex-medium",
+          "complex-large"
+        ],
+        "rounds_per_case": 1
+      },
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.15104255452752113,
+              "get_seconds": 0.12894058786332607,
+              "put_gbps": 15.994956597213804,
+              "get_gbps": 18.73668442213724,
+              "e2e_gbps": 17.257604035513374
+            }
+          ],
+          "average": {
+            "put_seconds": 0.15104255452752113,
+            "get_seconds": 0.12894058786332607,
+            "put_gbps": 15.994956597213804,
+            "get_gbps": 18.73668442213724,
+            "e2e_gbps": 17.257604035513374
+          }
+        },
+        {
+          "case": "normal-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.7957298867404461,
+              "get_seconds": 0.405987361446023,
+              "put_gbps": 80.9627871386138,
+              "get_gbps": 158.68599754075203,
+              "e2e_gbps": 107.22074520811626
+            }
+          ],
+          "average": {
+            "put_seconds": 0.7957298867404461,
+            "get_seconds": 0.405987361446023,
+            "put_gbps": 80.9627871386138,
+            "get_gbps": 158.68599754075203,
+            "e2e_gbps": 107.22074520811626
+          }
+        },
+        {
+          "case": "normal-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 58982400000,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.8340529836714268,
+              "get_seconds": 2.421658754348755,
+              "put_gbps": 166.49625208796246,
+              "get_gbps": 194.8495836387546,
+              "e2e_gbps": 179.56053281481857
+            }
+          ],
+          "average": {
+            "put_seconds": 2.8340529836714268,
+            "get_seconds": 2.421658754348755,
+            "put_gbps": 166.49625208796246,
+            "get_gbps": 194.8495836387546,
+            "e2e_gbps": 179.56053281481857
+          }
+        },
+        {
+          "case": "complex-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 251664384,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.12373720854520798,
+              "get_seconds": 0.16860660910606384,
+              "put_gbps": 16.270894548784213,
+              "get_gbps": 11.940902451418745,
+              "e2e_gbps": 13.773611415320731
+            }
+          ],
+          "average": {
+            "put_seconds": 0.12373720854520798,
+            "get_seconds": 0.16860660910606384,
+            "put_gbps": 16.270894548784213,
+            "get_gbps": 11.940902451418745,
+            "e2e_gbps": 13.773611415320731
+          }
+        },
+        {
+          "case": "complex-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.7793769966810942,
+              "get_seconds": 0.8178206663578749,
+              "put_gbps": 68.88504421945088,
+              "get_gbps": 65.6469334763749,
+              "e2e_gbps": 67.22701907520899
+            }
+          ],
+          "average": {
+            "put_seconds": 0.7793769966810942,
+            "get_seconds": 0.8178206663578749,
+            "put_gbps": 68.88504421945088,
+            "get_gbps": 65.6469334763749,
+            "e2e_gbps": 67.22701907520899
+          }
+        },
+        {
+          "case": "complex-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 49152098304,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.6286775954067707,
+              "get_seconds": 3.947567541152239,
+              "put_gbps": 108.36366033999249,
+              "get_gbps": 99.60989453196933,
+              "e2e_gbps": 103.8025510907879
+            }
+          ],
+          "average": {
+            "put_seconds": 3.6286775954067707,
+            "get_seconds": 3.947567541152239,
+            "put_gbps": 108.36366033999249,
+            "get_gbps": 99.60989453196933,
+            "e2e_gbps": 103.8025510907879
+          }
+        }
+      ],
+      "hardware": {
+        "hardware": [
+          {
+            "role": "client",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          },
+          {
+            "role": "storage",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          }
+        ],
+        "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+      },
+      "selected_operations": [
+        {
+          "case": "normal-small",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 16,
+                  "seconds": 0.001203825,
+                  "union_seconds": 0.0012038256973028183,
+                  "bytes": 536870912,
+                  "cpu_seconds": 0.000146771,
+                  "status_counts": {
+                    "0": 8,
+                    "1": 8
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 614000,
+                  "thread_system_ns": 961000
+                },
+                "routing.snapshot": {
+                  "count": 16,
+                  "seconds": 0.02739332,
+                  "union_seconds": 0.027393320575356483,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.002835202,
+                  "status_counts": {
+                    "2": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 313,
+                  "major_faults": 0,
+                  "thread_user_ns": 1106000,
+                  "thread_system_ns": 1777000
+                },
+                "ucx.region_map": {
+                  "count": 16,
+                  "seconds": 0.318089772,
+                  "union_seconds": 0.09527138061821461,
+                  "bytes": 536870912,
+                  "cpu_seconds": 0.075746942,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 28672,
+                  "major_faults": 0,
+                  "thread_user_ns": 594000,
+                  "thread_system_ns": 75276000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {}
+            }
+          ]
+        },
+        {
+          "case": "normal-medium",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 128,
+                  "seconds": 0.000334997,
+                  "union_seconds": 0.0003349818289279938,
+                  "bytes": 8589934592,
+                  "cpu_seconds": 0.000221255,
+                  "status_counts": {
+                    "0": 112,
+                    "1": 16
+                  },
+                  "usage_samples": 128,
+                  "minor_faults": 16,
+                  "major_faults": 0,
+                  "thread_user_ns": 4719000,
+                  "thread_system_ns": 3588000
+                },
+                "routing.snapshot": {
+                  "count": 128,
+                  "seconds": 0.395666509,
+                  "union_seconds": 0.3956664800643921,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.016105114,
+                  "status_counts": {
+                    "2": 128
+                  },
+                  "usage_samples": 128,
+                  "minor_faults": 594,
+                  "major_faults": 0,
+                  "thread_user_ns": 9410000,
+                  "thread_system_ns": 7055000
+                },
+                "ucx.region_map": {
+                  "count": 128,
+                  "seconds": 1.248922232,
+                  "union_seconds": 0.37025536224246025,
+                  "bytes": 8589934592,
+                  "cpu_seconds": 0.308202374,
+                  "status_counts": {
+                    "0": 128
+                  },
+                  "usage_samples": 128,
+                  "minor_faults": 24149,
+                  "major_faults": 0,
+                  "thread_user_ns": 2916000,
+                  "thread_system_ns": 306169000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {}
+            }
+          ]
+        },
+        {
+          "case": "normal-large",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 912,
+                  "seconds": 0.001557066,
+                  "union_seconds": 0.0015570875257253647,
+                  "bytes": 61203283968,
+                  "cpu_seconds": 0.000712288,
+                  "status_counts": {
+                    "0": 904,
+                    "1": 8
+                  },
+                  "usage_samples": 912,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 29099000,
+                  "thread_system_ns": 8524000
+                },
+                "routing.snapshot": {
+                  "count": 912,
+                  "seconds": 2.139861563,
+                  "union_seconds": 2.139861546456814,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.08215962,
+                  "status_counts": {
+                    "2": 912
+                  },
+                  "usage_samples": 912,
+                  "minor_faults": 780,
+                  "major_faults": 0,
+                  "thread_user_ns": 65760000,
+                  "thread_system_ns": 18753000
+                },
+                "ucx.region_map": {
+                  "count": 912,
+                  "seconds": 0.462708424,
+                  "union_seconds": 0.19200648553669453,
+                  "bytes": 61203283968,
+                  "cpu_seconds": 0.085179522,
+                  "status_counts": {
+                    "0": 912
+                  },
+                  "usage_samples": 912,
+                  "minor_faults": 4581,
+                  "major_faults": 0,
+                  "thread_user_ns": 4679000,
+                  "thread_system_ns": 85030000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {}
+            }
+          ]
+        },
+        {
+          "case": "complex-small",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 16,
+                  "seconds": 0.00027754,
+                  "union_seconds": 0.0002775471657514572,
+                  "bytes": 268435456,
+                  "cpu_seconds": 7.7907e-05,
+                  "status_counts": {
+                    "0": 8,
+                    "1": 8
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 1723000,
+                  "thread_system_ns": 726000
+                },
+                "routing.snapshot": {
+                  "count": 16,
+                  "seconds": 0.02971058,
+                  "union_seconds": 0.029710572212934494,
+                  "bytes": 251673600,
+                  "cpu_seconds": 0.00381237,
+                  "status_counts": {
+                    "2": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 381,
+                  "major_faults": 0,
+                  "thread_user_ns": 2651000,
+                  "thread_system_ns": 1183000
+                },
+                "ucx.region_map": {
+                  "count": 16,
+                  "seconds": 0.073217096,
+                  "union_seconds": 0.034817786887288094,
+                  "bytes": 268435456,
+                  "cpu_seconds": 0.022574387,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 2085,
+                  "major_faults": 0,
+                  "thread_user_ns": 73000,
+                  "thread_system_ns": 22619000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {
+                "python.decode.object_assemble": {
+                  "count": 3,
+                  "seconds": 0.018837737,
+                  "union_seconds": 0.018837738782167435,
+                  "bytes": 100672512,
+                  "cpu_seconds": 0.018750522,
+                  "status_counts": {
+                    "0": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 377,
+                  "major_faults": 0,
+                  "thread_user_ns": 18183000,
+                  "thread_system_ns": 581000
+                },
+                "strings.decode.allocate": {
+                  "count": 3,
+                  "seconds": 0.006561606,
+                  "union_seconds": 0.006561605259776115,
+                  "bytes": 100663296,
+                  "cpu_seconds": 0.006503048,
+                  "status_counts": {
+                    "0": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 3240,
+                  "major_faults": 0,
+                  "thread_user_ns": 649000,
+                  "thread_system_ns": 5863000
+                },
+                "strings.decode.execute": {
+                  "count": 3,
+                  "seconds": 0.006932298,
+                  "union_seconds": 0.006932297721505165,
+                  "bytes": 100663296,
+                  "cpu_seconds": 0.00016693,
+                  "status_counts": {
+                    "0": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 24,
+                  "major_faults": 0,
+                  "thread_user_ns": 85000,
+                  "thread_system_ns": 94000
+                },
+                "strings.decode.materialize": {
+                  "count": 3,
+                  "seconds": 0.014762761,
+                  "union_seconds": 0.0147627554833889,
+                  "bytes": 100672512,
+                  "cpu_seconds": 0.006895349,
+                  "status_counts": {
+                    "2": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 3264,
+                  "major_faults": 0,
+                  "thread_user_ns": 856000,
+                  "thread_system_ns": 6048000
+                }
+              }
+            }
+          ]
+        },
+        {
+          "case": "complex-medium",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 112,
+                  "seconds": 0.000266433,
+                  "union_seconds": 0.00026643089950084686,
+                  "bytes": 7516192768,
+                  "cpu_seconds": 0.00016598,
+                  "status_counts": {
+                    "0": 103,
+                    "1": 9
+                  },
+                  "usage_samples": 112,
+                  "minor_faults": 9,
+                  "major_faults": 0,
+                  "thread_user_ns": 10910000,
+                  "thread_system_ns": 2561000
+                },
+                "routing.snapshot": {
+                  "count": 112,
+                  "seconds": 0.341354594,
+                  "union_seconds": 0.341354601085186,
+                  "bytes": 6711029760,
+                  "cpu_seconds": 0.023185913,
+                  "status_counts": {
+                    "2": 112
+                  },
+                  "usage_samples": 112,
+                  "minor_faults": 646,
+                  "major_faults": 0,
+                  "thread_user_ns": 18696000,
+                  "thread_system_ns": 4655000
+                },
+                "ucx.region_map": {
+                  "count": 112,
+                  "seconds": 0.365080633,
+                  "union_seconds": 0.14910456910729408,
+                  "bytes": 7516192768,
+                  "cpu_seconds": 0.12989563,
+                  "status_counts": {
+                    "0": 112
+                  },
+                  "usage_samples": 112,
+                  "minor_faults": 1886,
+                  "major_faults": 0,
+                  "thread_user_ns": 559000,
+                  "thread_system_ns": 130085000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {
+                "python.decode.object_assemble": {
+                  "count": 5,
+                  "seconds": 0.235883638,
+                  "union_seconds": 0.23588364012539387,
+                  "bytes": 2684456960,
+                  "cpu_seconds": 0.234699081,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 5866,
+                  "major_faults": 0,
+                  "thread_user_ns": 231517000,
+                  "thread_system_ns": 3223000
+                },
+                "strings.decode.allocate": {
+                  "count": 5,
+                  "seconds": 0.067831928,
+                  "union_seconds": 0.06783192791044712,
+                  "bytes": 2684354560,
+                  "cpu_seconds": 0.048291979,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 21715,
+                  "major_faults": 0,
+                  "thread_user_ns": 11620000,
+                  "thread_system_ns": 36692000
+                },
+                "strings.decode.execute": {
+                  "count": 5,
+                  "seconds": 0.147312371,
+                  "union_seconds": 0.1473123710602522,
+                  "bytes": 2684354560,
+                  "cpu_seconds": 0.000941761,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 160,
+                  "major_faults": 0,
+                  "thread_user_ns": 702000,
+                  "thread_system_ns": 267000
+                },
+                "strings.decode.materialize": {
+                  "count": 5,
+                  "seconds": 0.264901736,
+                  "union_seconds": 0.2649017311632633,
+                  "bytes": 2684456960,
+                  "cpu_seconds": 0.050464772,
+                  "status_counts": {
+                    "2": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 21875,
+                  "major_faults": 0,
+                  "thread_user_ns": 13353000,
+                  "thread_system_ns": 37134000
+                }
+              }
+            }
+          ]
+        },
+        {
+          "case": "complex-large",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 782,
+                  "seconds": 0.004692375,
+                  "union_seconds": 0.004692366346716881,
+                  "bytes": 51657048064,
+                  "cpu_seconds": 0.00369319,
+                  "status_counts": {
+                    "0": 751,
+                    "1": 31
+                  },
+                  "usage_samples": 782,
+                  "minor_faults": 31,
+                  "major_faults": 0,
+                  "thread_user_ns": 37012000,
+                  "thread_system_ns": 13590000
+                },
+                "routing.snapshot": {
+                  "count": 782,
+                  "seconds": 2.563592541,
+                  "union_seconds": 2.5635925736278296,
+                  "bytes": 49152344064,
+                  "cpu_seconds": 0.09411827,
+                  "status_counts": {
+                    "2": 782
+                  },
+                  "usage_samples": 782,
+                  "minor_faults": 240,
+                  "major_faults": 0,
+                  "thread_user_ns": 70977000,
+                  "thread_system_ns": 24148000
+                },
+                "ucx.region_map": {
+                  "count": 782,
+                  "seconds": 0.899345427,
+                  "union_seconds": 0.3853868320584297,
+                  "bytes": 51657048064,
+                  "cpu_seconds": 0.317914747,
+                  "status_counts": {
+                    "0": 782
+                  },
+                  "usage_samples": 782,
+                  "minor_faults": 14591,
+                  "major_faults": 0,
+                  "thread_user_ns": 14682000,
+                  "thread_system_ns": 307335000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {
+                "python.decode.object_assemble": {
+                  "count": 6,
+                  "seconds": 0.433562584,
+                  "union_seconds": 0.4335625860840082,
+                  "bytes": 19661045760,
+                  "cpu_seconds": 0.42995574,
+                  "status_counts": {
+                    "0": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 24631,
+                  "major_faults": 0,
+                  "thread_user_ns": 411712000,
+                  "thread_system_ns": 18300000
+                },
+                "strings.decode.allocate": {
+                  "count": 6,
+                  "seconds": 0.3940987,
+                  "union_seconds": 0.39409869350492954,
+                  "bytes": 19660800000,
+                  "cpu_seconds": 0.144046202,
+                  "status_counts": {
+                    "0": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 52179,
+                  "major_faults": 0,
+                  "thread_user_ns": 22358000,
+                  "thread_system_ns": 121723000
+                },
+                "strings.decode.execute": {
+                  "count": 6,
+                  "seconds": 1.008817285,
+                  "union_seconds": 1.0088172890245914,
+                  "bytes": 19660800000,
+                  "cpu_seconds": 0.001617253,
+                  "status_counts": {
+                    "0": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 0,
+                  "major_faults": 0,
+                  "thread_user_ns": 1185000,
+                  "thread_system_ns": 466000
+                },
+                "strings.decode.materialize": {
+                  "count": 6,
+                  "seconds": 1.645805754,
+                  "union_seconds": 1.6458057537674904,
+                  "bytes": 19661045760,
+                  "cpu_seconds": 0.14873963,
+                  "status_counts": {
+                    "2": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 52179,
+                  "major_faults": 0,
+                  "thread_user_ns": 26071000,
+                  "thread_system_ns": 122696000
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "source": "a69608403402639321fb2e3c53f82ba065180788",
+      "verification": {
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "source_file_counts": [
+          147,
+          147
+        ],
+        "completed": true,
+        "both_archive_checksums_valid": true,
+        "both_trace_integrity_gates_valid": true,
+        "both_registration_integrity_gates_valid": true,
+        "source_hashes_match_git_on_both_nodes": true,
+        "native_binary_hashes_match": true,
+        "original_performance_script_hash_matches": true,
+        "logical_storage_units": 16,
+        "all_payloads_remote": true,
+        "profiling": true,
+        "acceptance_run": false,
+        "workloads": [
+          "normal-small",
+          "normal-medium",
+          "normal-large",
+          "complex-small",
+          "complex-medium",
+          "complex-large"
+        ],
+        "rounds_per_case": 1
+      },
+      "cases": [
+        {
+          "case": "normal-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 301989888,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.1284904945641756,
+              "get_seconds": 0.13190168887376785,
+              "put_gbps": 18.802317729373744,
+              "get_gbps": 18.316058911967954,
+              "e2e_gbps": 18.556003272469667
+            }
+          ],
+          "average": {
+            "put_seconds": 0.1284904945641756,
+            "get_seconds": 0.13190168887376785,
+            "put_gbps": 18.802317729373744,
+            "get_gbps": 18.316058911967954,
+            "e2e_gbps": 18.556003272469667
+          }
+        },
+        {
+          "case": "normal-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 8053063680,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.5795786455273628,
+              "get_seconds": 0.4122979324311018,
+              "put_gbps": 111.15749335688459,
+              "get_gbps": 156.25717320512112,
+              "e2e_gbps": 129.9042862219856
+            }
+          ],
+          "average": {
+            "put_seconds": 0.5795786455273628,
+            "get_seconds": 0.4122979324311018,
+            "put_gbps": 111.15749335688459,
+            "get_gbps": 156.25717320512112,
+            "e2e_gbps": 129.9042862219856
+          }
+        },
+        {
+          "case": "normal-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 58982400000,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 2.7527547795325518,
+              "get_seconds": 2.5206231772899628,
+              "put_gbps": 171.41345226548907,
+              "get_gbps": 187.1994212587212,
+              "e2e_gbps": 178.95899131960562
+            }
+          ],
+          "average": {
+            "put_seconds": 2.7527547795325518,
+            "get_seconds": 2.5206231772899628,
+            "put_gbps": 171.41345226548907,
+            "get_gbps": 187.1994212587212,
+            "e2e_gbps": 178.95899131960562
+          }
+        },
+        {
+          "case": "complex-small",
+          "parameters": {
+            "batch": 1024,
+            "fields": 9,
+            "seq": 8192
+          },
+          "payload_bytes": 251664384,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.12050075456500053,
+              "get_seconds": 0.08151222765445709,
+              "put_gbps": 16.707904272200864,
+              "get_gbps": 24.699546680710938,
+              "e2e_gbps": 19.93253156188573
+            }
+          ],
+          "average": {
+            "put_seconds": 0.12050075456500053,
+            "get_seconds": 0.08151222765445709,
+            "put_gbps": 16.707904272200864,
+            "get_gbps": 24.699546680710938,
+            "e2e_gbps": 19.93253156188573
+          }
+        },
+        {
+          "case": "complex-medium",
+          "parameters": {
+            "batch": 4096,
+            "fields": 15,
+            "seq": 32768
+          },
+          "payload_bytes": 6710927360,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 0.7254364844411612,
+              "get_seconds": 0.8757807593792677,
+              "put_gbps": 74.00705648456325,
+              "get_gbps": 61.302350280054505,
+              "e2e_gbps": 67.05825719426348
+            }
+          ],
+          "average": {
+            "put_seconds": 0.7254364844411612,
+            "get_seconds": 0.8757807593792677,
+            "put_gbps": 74.00705648456325,
+            "get_gbps": 61.302350280054505,
+            "e2e_gbps": 67.05825719426348
+          }
+        },
+        {
+          "case": "complex-large",
+          "parameters": {
+            "batch": 8192,
+            "fields": 18,
+            "seq": 100000
+          },
+          "payload_bytes": 49152098304,
+          "rounds": [
+            {
+              "round": 1,
+              "put_seconds": 3.6682818476110697,
+              "get_seconds": 5.1839351039379835,
+              "put_gbps": 107.19372250201504,
+              "get_gbps": 75.85295312306134,
+              "e2e_gbps": 88.84029584548102
+            }
+          ],
+          "average": {
+            "put_seconds": 3.6682818476110697,
+            "get_seconds": 5.1839351039379835,
+            "put_gbps": 107.19372250201504,
+            "get_gbps": 75.85295312306134,
+            "e2e_gbps": 88.84029584548102
+          }
+        }
+      ],
+      "hardware": {
+        "hardware": [
+          {
+            "role": "client",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          },
+          {
+            "role": "storage",
+            "physical_family": "NVIDIA ConnectX-7",
+            "physical_family_evidence": "Accessible PCI functions report vendor 0x15b3 and ConnectX-7 device 0x1021.",
+            "accessible_active_verbs_interfaces": 8,
+            "interface_type": "mlx5 PF",
+            "reported_port_gbps": 200.0,
+            "roce_v2_gid_available": true,
+            "active_payload_rail_count": null
+          }
+        ],
+        "scope": "Available active verbs ports and advertised rate; not measured payload bandwidth or verified active payload rail count."
+      },
+      "selected_operations": [
+        {
+          "case": "normal-small",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 16,
+                  "seconds": 0.000572399,
+                  "union_seconds": 0.0005723964422941208,
+                  "bytes": 536870912,
+                  "cpu_seconds": 7.8227e-05,
+                  "status_counts": {
+                    "0": 8,
+                    "1": 8
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 372000,
+                  "thread_system_ns": 209000
+                },
+                "routing.snapshot": {
+                  "count": 16,
+                  "seconds": 0.024250154,
+                  "union_seconds": 0.02425016090273857,
+                  "bytes": 301989888,
+                  "cpu_seconds": 0.002505245,
+                  "status_counts": {
+                    "2": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 300,
+                  "major_faults": 0,
+                  "thread_user_ns": 1279000,
+                  "thread_system_ns": 1276000
+                },
+                "ucx.region_map": {
+                  "count": 16,
+                  "seconds": 0.222916579,
+                  "union_seconds": 0.06119360961019993,
+                  "bytes": 536870912,
+                  "cpu_seconds": 0.057925787,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 28672,
+                  "major_faults": 0,
+                  "thread_user_ns": 1021000,
+                  "thread_system_ns": 57005000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {}
+            }
+          ]
+        },
+        {
+          "case": "normal-medium",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 128,
+                  "seconds": 0.000339662,
+                  "union_seconds": 0.0003393832594156265,
+                  "bytes": 8589934592,
+                  "cpu_seconds": 0.00018292,
+                  "status_counts": {
+                    "0": 120,
+                    "1": 8
+                  },
+                  "usage_samples": 128,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 2402000,
+                  "thread_system_ns": 1432000
+                },
+                "routing.snapshot": {
+                  "count": 128,
+                  "seconds": 0.351811264,
+                  "union_seconds": 0.35181127302348614,
+                  "bytes": 8053063680,
+                  "cpu_seconds": 0.016462479,
+                  "status_counts": {
+                    "2": 128
+                  },
+                  "usage_samples": 128,
+                  "minor_faults": 589,
+                  "major_faults": 0,
+                  "thread_user_ns": 10920000,
+                  "thread_system_ns": 5954000
+                },
+                "ucx.region_map": {
+                  "count": 128,
+                  "seconds": 0.327894838,
+                  "union_seconds": 0.11656902357935905,
+                  "bytes": 8589934592,
+                  "cpu_seconds": 0.094810728,
+                  "status_counts": {
+                    "0": 128
+                  },
+                  "usage_samples": 128,
+                  "minor_faults": 583,
+                  "major_faults": 0,
+                  "thread_user_ns": 686000,
+                  "thread_system_ns": 95234000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {}
+            }
+          ]
+        },
+        {
+          "case": "normal-large",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 912,
+                  "seconds": 0.001550823,
+                  "union_seconds": 0.0015508085489273071,
+                  "bytes": 61203283968,
+                  "cpu_seconds": 0.000688931,
+                  "status_counts": {
+                    "0": 904,
+                    "1": 8
+                  },
+                  "usage_samples": 912,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 13917000,
+                  "thread_system_ns": 4107000
+                },
+                "routing.snapshot": {
+                  "count": 912,
+                  "seconds": 1.971699305,
+                  "union_seconds": 1.9716992750763893,
+                  "bytes": 58982400000,
+                  "cpu_seconds": 0.077542536,
+                  "status_counts": {
+                    "2": 912
+                  },
+                  "usage_samples": 912,
+                  "minor_faults": 761,
+                  "major_faults": 0,
+                  "thread_user_ns": 62300000,
+                  "thread_system_ns": 17592000
+                },
+                "ucx.region_map": {
+                  "count": 912,
+                  "seconds": 0.198626879,
+                  "union_seconds": 0.08172102645039558,
+                  "bytes": 61203283968,
+                  "cpu_seconds": 0.064657462,
+                  "status_counts": {
+                    "0": 912
+                  },
+                  "usage_samples": 912,
+                  "minor_faults": 4591,
+                  "major_faults": 0,
+                  "thread_user_ns": 3929000,
+                  "thread_system_ns": 65072000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {}
+            }
+          ]
+        },
+        {
+          "case": "complex-small",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 16,
+                  "seconds": 0.000386413,
+                  "union_seconds": 0.0003864206373691559,
+                  "bytes": 268435456,
+                  "cpu_seconds": 9.9047e-05,
+                  "status_counts": {
+                    "0": 8,
+                    "1": 8
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 403000,
+                  "thread_system_ns": 343000
+                },
+                "routing.snapshot": {
+                  "count": 16,
+                  "seconds": 0.026171098,
+                  "union_seconds": 0.026171095669269562,
+                  "bytes": 251673600,
+                  "cpu_seconds": 0.003693194,
+                  "status_counts": {
+                    "2": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 376,
+                  "major_faults": 0,
+                  "thread_user_ns": 2107000,
+                  "thread_system_ns": 1607000
+                },
+                "ucx.region_map": {
+                  "count": 16,
+                  "seconds": 0.062805406,
+                  "union_seconds": 0.02718297205865383,
+                  "bytes": 268435456,
+                  "cpu_seconds": 0.016753661,
+                  "status_counts": {
+                    "0": 16
+                  },
+                  "usage_samples": 16,
+                  "minor_faults": 2085,
+                  "major_faults": 0,
+                  "thread_user_ns": 479000,
+                  "thread_system_ns": 16384000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {
+                "python.decode.object_assemble": {
+                  "count": 3,
+                  "seconds": 0.018727326,
+                  "union_seconds": 0.018727323040366173,
+                  "bytes": 100672512,
+                  "cpu_seconds": 0.018636611,
+                  "status_counts": {
+                    "0": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 389,
+                  "major_faults": 0,
+                  "thread_user_ns": 17448000,
+                  "thread_system_ns": 1205000
+                },
+                "strings.decode.allocate": {
+                  "count": 3,
+                  "seconds": 0.00614892,
+                  "union_seconds": 0.006148917600512505,
+                  "bytes": 100663296,
+                  "cpu_seconds": 0.006075979,
+                  "status_counts": {
+                    "0": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 3247,
+                  "major_faults": 0,
+                  "thread_user_ns": 224000,
+                  "thread_system_ns": 5859000
+                },
+                "strings.decode.execute": {
+                  "count": 3,
+                  "seconds": 0.006361646,
+                  "union_seconds": 0.006361648440361023,
+                  "bytes": 100663296,
+                  "cpu_seconds": 0.000173101,
+                  "status_counts": {
+                    "0": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 24,
+                  "major_faults": 0,
+                  "thread_user_ns": 105000,
+                  "thread_system_ns": 81000
+                },
+                "strings.decode.materialize": {
+                  "count": 3,
+                  "seconds": 0.013811668,
+                  "union_seconds": 0.013811664655804634,
+                  "bytes": 100672512,
+                  "cpu_seconds": 0.006462876,
+                  "status_counts": {
+                    "2": 3
+                  },
+                  "usage_samples": 3,
+                  "minor_faults": 3271,
+                  "major_faults": 0,
+                  "thread_user_ns": 461000,
+                  "thread_system_ns": 6009000
+                }
+              }
+            }
+          ]
+        },
+        {
+          "case": "complex-medium",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 112,
+                  "seconds": 0.000262483,
+                  "union_seconds": 0.0002624727785587311,
+                  "bytes": 7516192768,
+                  "cpu_seconds": 0.000148586,
+                  "status_counts": {
+                    "0": 104,
+                    "1": 8
+                  },
+                  "usage_samples": 112,
+                  "minor_faults": 8,
+                  "major_faults": 0,
+                  "thread_user_ns": 3385000,
+                  "thread_system_ns": 1013000
+                },
+                "routing.snapshot": {
+                  "count": 112,
+                  "seconds": 0.339806967,
+                  "union_seconds": 0.33980694971978664,
+                  "bytes": 6711029760,
+                  "cpu_seconds": 0.021816295,
+                  "status_counts": {
+                    "2": 112
+                  },
+                  "usage_samples": 112,
+                  "minor_faults": 632,
+                  "major_faults": 0,
+                  "thread_user_ns": 16226000,
+                  "thread_system_ns": 5736000
+                },
+                "ucx.region_map": {
+                  "count": 112,
+                  "seconds": 0.295255341,
+                  "union_seconds": 0.10775386169552803,
+                  "bytes": 7516192768,
+                  "cpu_seconds": 0.089978833,
+                  "status_counts": {
+                    "0": 112
+                  },
+                  "usage_samples": 112,
+                  "minor_faults": 1666,
+                  "major_faults": 0,
+                  "thread_user_ns": 1368000,
+                  "thread_system_ns": 89257000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {
+                "python.decode.object_assemble": {
+                  "count": 5,
+                  "seconds": 0.240585641,
+                  "union_seconds": 0.24058564007282257,
+                  "bytes": 2684456960,
+                  "cpu_seconds": 0.23949108,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 5856,
+                  "major_faults": 0,
+                  "thread_user_ns": 221368000,
+                  "thread_system_ns": 18155000
+                },
+                "strings.decode.allocate": {
+                  "count": 5,
+                  "seconds": 0.136475132,
+                  "union_seconds": 0.13647513091564178,
+                  "bytes": 2684354560,
+                  "cpu_seconds": 0.056643062,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 21737,
+                  "major_faults": 0,
+                  "thread_user_ns": 12562000,
+                  "thread_system_ns": 44100000
+                },
+                "strings.decode.execute": {
+                  "count": 5,
+                  "seconds": 0.160812012,
+                  "union_seconds": 0.16081201285123825,
+                  "bytes": 2684354560,
+                  "cpu_seconds": 0.00095088,
+                  "status_counts": {
+                    "0": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 160,
+                  "major_faults": 0,
+                  "thread_user_ns": 660000,
+                  "thread_system_ns": 319000
+                },
+                "strings.decode.materialize": {
+                  "count": 5,
+                  "seconds": 0.342691562,
+                  "union_seconds": 0.3426915630698204,
+                  "bytes": 2684456960,
+                  "cpu_seconds": 0.059286229,
+                  "status_counts": {
+                    "2": 5
+                  },
+                  "usage_samples": 5,
+                  "minor_faults": 21897,
+                  "major_faults": 0,
+                  "thread_user_ns": 14403000,
+                  "thread_system_ns": 44903000
+                }
+              }
+            }
+          ]
+        },
+        {
+          "case": "complex-large",
+          "operations": [
+            {
+              "operation": "put",
+              "stages": {
+                "client.payload_buffer_pool": {
+                  "count": 782,
+                  "seconds": 0.001739287,
+                  "union_seconds": 0.0017392821609973907,
+                  "bytes": 51657048064,
+                  "cpu_seconds": 0.000730757,
+                  "status_counts": {
+                    "0": 771,
+                    "1": 11
+                  },
+                  "usage_samples": 782,
+                  "minor_faults": 11,
+                  "major_faults": 0,
+                  "thread_user_ns": 15677000,
+                  "thread_system_ns": 5136000
+                },
+                "routing.snapshot": {
+                  "count": 782,
+                  "seconds": 2.75951214,
+                  "union_seconds": 2.7595121525228024,
+                  "bytes": 49152344064,
+                  "cpu_seconds": 0.088693341,
+                  "status_counts": {
+                    "2": 782
+                  },
+                  "usage_samples": 782,
+                  "minor_faults": 200,
+                  "major_faults": 0,
+                  "thread_user_ns": 66805000,
+                  "thread_system_ns": 22911000
+                },
+                "ucx.region_map": {
+                  "count": 782,
+                  "seconds": 0.232056283,
+                  "union_seconds": 0.11807236075401306,
+                  "bytes": 51657048064,
+                  "cpu_seconds": 0.092724592,
+                  "status_counts": {
+                    "0": 782
+                  },
+                  "usage_samples": 782,
+                  "minor_faults": 8637,
+                  "major_faults": 0,
+                  "thread_user_ns": 5452000,
+                  "thread_system_ns": 91377000
+                }
+              }
+            },
+            {
+              "operation": "get",
+              "stages": {
+                "python.decode.object_assemble": {
+                  "count": 6,
+                  "seconds": 0.444609352,
+                  "union_seconds": 0.44460935331881046,
+                  "bytes": 19661045760,
+                  "cpu_seconds": 0.441649899,
+                  "status_counts": {
+                    "0": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 23899,
+                  "major_faults": 0,
+                  "thread_user_ns": 422762000,
+                  "thread_system_ns": 18945000
+                },
+                "strings.decode.allocate": {
+                  "count": 6,
+                  "seconds": 0.181803839,
+                  "union_seconds": 0.18180384300649166,
+                  "bytes": 19660800000,
+                  "cpu_seconds": 0.130207471,
+                  "status_counts": {
+                    "0": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 52179,
+                  "major_faults": 0,
+                  "thread_user_ns": 26251000,
+                  "thread_system_ns": 103978000
+                },
+                "strings.decode.execute": {
+                  "count": 6,
+                  "seconds": 1.078526446,
+                  "union_seconds": 1.078526446595788,
+                  "bytes": 19660800000,
+                  "cpu_seconds": 0.001978156,
+                  "status_counts": {
+                    "0": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 64,
+                  "major_faults": 0,
+                  "thread_user_ns": 1119000,
+                  "thread_system_ns": 885000
+                },
+                "strings.decode.materialize": {
+                  "count": 6,
+                  "seconds": 1.506645227,
+                  "union_seconds": 1.506645230576396,
+                  "bytes": 19661045760,
+                  "cpu_seconds": 0.13530512,
+                  "status_counts": {
+                    "2": 6
+                  },
+                  "usage_samples": 6,
+                  "minor_faults": 52243,
+                  "major_faults": 0,
+                  "thread_user_ns": 30203000,
+                  "thread_system_ns": 105120000
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "global_flow": {
+    "verified": true,
+    "results": [
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-small",
+        "operation": "put",
+        "e2e_seconds": 0.15104255452752113,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.00653212,
+          "preparation_through_native_completion": 0.133872521,
+          "after_native_completion": 0.003115005,
+          "after_api_return": 6.3996e-05,
+          "actor_prefix": 2.4692e-05,
+          "outside_actor": 0.007434220527521129
+        },
+        "gc_total_seconds": 0.003457252,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-small",
+        "operation": "get",
+        "e2e_seconds": 0.12894058786332607,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.011772883,
+          "first_read_through_last_output_copy": 0.102346556,
+          "after_last_output_copy": 0.010629772,
+          "after_api_return": 0.002153948,
+          "actor_prefix": 4.124e-05,
+          "outside_actor": 0.0019961888633260594
+        },
+        "gc_total_seconds": 0.00019867000000000002,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-medium",
+        "operation": "put",
+        "e2e_seconds": 0.7957298867404461,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.019917744,
+          "preparation_through_native_completion": 0.758895922,
+          "after_native_completion": 0.008848045,
+          "after_api_return": 0.000171985,
+          "actor_prefix": 4.5107e-05,
+          "outside_actor": 0.007851083740446074
+        },
+        "gc_total_seconds": 0.004922756000000001,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-medium",
+        "operation": "get",
+        "e2e_seconds": 0.405987361446023,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.031779441,
+          "first_read_through_last_output_copy": 0.334543761,
+          "after_last_output_copy": 0.0142771,
+          "after_api_return": 0.023022819,
+          "actor_prefix": 4.1259e-05,
+          "outside_actor": 0.002322981446022998
+        },
+        "gc_total_seconds": 0.002923706,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-large",
+        "operation": "put",
+        "e2e_seconds": 2.8340529836714268,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.03186698,
+          "preparation_through_native_completion": 2.777256823,
+          "after_native_completion": 0.016720162,
+          "after_api_return": 0.000271414,
+          "actor_prefix": 3.889e-05,
+          "outside_actor": 0.007898714671426887
+        },
+        "gc_total_seconds": 0.005589085999999998,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-large",
+        "operation": "get",
+        "e2e_seconds": 2.421658754348755,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.070749491,
+          "first_read_through_last_output_copy": 2.179176101,
+          "after_last_output_copy": 0.017533626,
+          "after_api_return": 0.150063531,
+          "actor_prefix": 4.2786e-05,
+          "outside_actor": 0.00409321934875484
+        },
+        "gc_total_seconds": 0.001023266,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-small",
+        "operation": "put",
+        "e2e_seconds": 0.12373720854520798,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.024683584,
+          "preparation_through_native_completion": 0.084857627,
+          "after_native_completion": 0.007817924,
+          "after_api_return": 7.8179e-05,
+          "actor_prefix": 2.3596e-05,
+          "outside_actor": 0.006276298545207976
+        },
+        "gc_total_seconds": 0.0019398739999999999,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-small",
+        "operation": "get",
+        "e2e_seconds": 0.16860660910606384,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.016480961,
+          "first_read_through_last_output_copy": 0.10578121,
+          "after_last_output_copy": 0.039647122,
+          "after_api_return": 0.004635327,
+          "actor_prefix": 4.4091e-05,
+          "outside_actor": 0.0020178981060638423
+        },
+        "gc_total_seconds": 0.003611960999999999,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-medium",
+        "operation": "put",
+        "e2e_seconds": 0.7793769966810942,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.137704798,
+          "preparation_through_native_completion": 0.596090001,
+          "after_native_completion": 0.038113368,
+          "after_api_return": 0.000159958,
+          "actor_prefix": 1.7374e-05,
+          "outside_actor": 0.007291497681094161
+        },
+        "gc_total_seconds": 0.010494510999999998,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-medium",
+        "operation": "get",
+        "e2e_seconds": 0.8178206663578749,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.046809277,
+          "first_read_through_last_output_copy": 0.332695806,
+          "after_last_output_copy": 0.402997275,
+          "after_api_return": 0.032737771,
+          "actor_prefix": 4.3706e-05,
+          "outside_actor": 0.002536831357874858
+        },
+        "gc_total_seconds": 0.11839199300000001,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-large",
+        "operation": "put",
+        "e2e_seconds": 3.6286775954067707,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.450737894,
+          "preparation_through_native_completion": 3.080293763,
+          "after_native_completion": 0.090058208,
+          "after_api_return": 0.000317888,
+          "actor_prefix": 2.5048e-05,
+          "outside_actor": 0.007244794406770616
+        },
+        "gc_total_seconds": 0.142206679,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-large",
+        "operation": "get",
+        "e2e_seconds": 3.947567541152239,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.108696373,
+          "first_read_through_last_output_copy": 2.283800326,
+          "after_last_output_copy": 1.36406197,
+          "after_api_return": 0.186997958,
+          "actor_prefix": 3.9778e-05,
+          "outside_actor": 0.003971136152238763
+        },
+        "gc_total_seconds": 0.15067614599999998,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-small",
+        "operation": "put",
+        "e2e_seconds": 0.1284904945641756,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.006572995,
+          "preparation_through_native_completion": 0.111120653,
+          "after_native_completion": 0.003202029,
+          "after_api_return": 7.6945e-05,
+          "actor_prefix": 2.8564e-05,
+          "outside_actor": 0.007489308564175609
+        },
+        "gc_total_seconds": 0.000469763,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-small",
+        "operation": "get",
+        "e2e_seconds": 0.13190168887376785,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.011793472,
+          "first_read_through_last_output_copy": 0.105182728,
+          "after_last_output_copy": 0.010575609,
+          "after_api_return": 0.002548725,
+          "actor_prefix": 5.3472e-05,
+          "outside_actor": 0.001747682873767864
+        },
+        "gc_total_seconds": 0.00019028,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-medium",
+        "operation": "put",
+        "e2e_seconds": 0.5795786455273628,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.020599968,
+          "preparation_through_native_completion": 0.541230708,
+          "after_native_completion": 0.008916186,
+          "after_api_return": 0.000158758,
+          "actor_prefix": 4.7051e-05,
+          "outside_actor": 0.0086259745273628
+        },
+        "gc_total_seconds": 0.004880555,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-medium",
+        "operation": "get",
+        "e2e_seconds": 0.4122979324311018,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.030317307,
+          "first_read_through_last_output_copy": 0.344279392,
+          "after_last_output_copy": 0.012937231,
+          "after_api_return": 0.022216355,
+          "actor_prefix": 5.499e-05,
+          "outside_actor": 0.0024926574311017746
+        },
+        "gc_total_seconds": 0.0028100550000000005,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-large",
+        "operation": "put",
+        "e2e_seconds": 2.7527547795325518,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.032733394,
+          "preparation_through_native_completion": 2.696201792,
+          "after_native_completion": 0.01659673,
+          "after_api_return": 0.000268673,
+          "actor_prefix": 4.2834e-05,
+          "outside_actor": 0.0069113565325515935
+        },
+        "gc_total_seconds": 0.005472326999999999,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-large",
+        "operation": "get",
+        "e2e_seconds": 2.5206231772899628,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.074480164,
+          "first_read_through_last_output_copy": 2.272535047,
+          "after_last_output_copy": 0.018363051,
+          "after_api_return": 0.151204536,
+          "actor_prefix": 5.2938e-05,
+          "outside_actor": 0.0039874412899627565
+        },
+        "gc_total_seconds": 0.0009988689999999999,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-small",
+        "operation": "put",
+        "e2e_seconds": 0.12050075456500053,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.022277066,
+          "preparation_through_native_completion": 0.082867345,
+          "after_native_completion": 0.007752856,
+          "after_api_return": 6.3614e-05,
+          "actor_prefix": 2.8777e-05,
+          "outside_actor": 0.007511096565000527
+        },
+        "gc_total_seconds": 0.001856276,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-small",
+        "operation": "get",
+        "e2e_seconds": 0.08151222765445709,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.017675484,
+          "first_read_through_last_output_copy": 0.011892116,
+          "after_last_output_copy": 0.045446135,
+          "after_api_return": 0.004313916,
+          "actor_prefix": 5.2767e-05,
+          "outside_actor": 0.002131809654457098
+        },
+        "gc_total_seconds": 0.0035496,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-medium",
+        "operation": "put",
+        "e2e_seconds": 0.7254364844411612,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.1179992,
+          "preparation_through_native_completion": 0.560548199,
+          "after_native_completion": 0.038444152,
+          "after_api_return": 0.000158153,
+          "actor_prefix": 2.1739e-05,
+          "outside_actor": 0.008265041441161136
+        },
+        "gc_total_seconds": 0.010345319,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-medium",
+        "operation": "get",
+        "e2e_seconds": 0.8757807593792677,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.048262128,
+          "first_read_through_last_output_copy": 0.28445726,
+          "after_last_output_copy": 0.503939876,
+          "after_api_return": 0.03654697,
+          "actor_prefix": 5.1019e-05,
+          "outside_actor": 0.0025235063792676815
+        },
+        "gc_total_seconds": 0.12518818099999998,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "operation": "put",
+        "e2e_seconds": 3.6682818476110697,
+        "sequential_phases_seconds": {
+          "before_native_preparation": 0.418613256,
+          "preparation_through_native_completion": 3.153529977,
+          "after_native_completion": 0.088522956,
+          "after_api_return": 0.000376408,
+          "actor_prefix": 2.5378e-05,
+          "outside_actor": 0.00721387261106976
+        },
+        "gc_total_seconds": 0.14664895899999994,
+        "gc_after_api_seconds": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "operation": "get",
+        "e2e_seconds": 5.1839351039379835,
+        "sequential_phases_seconds": {
+          "before_first_read": 0.107883094,
+          "first_read_through_last_output_copy": 2.281516807,
+          "after_last_output_copy": 1.604876944,
+          "after_api_return": 1.18593458,
+          "actor_prefix": 4.5391e-05,
+          "outside_actor": 0.0036782879379835265
+        },
+        "gc_total_seconds": 0.16356752500000005,
+        "gc_after_api_seconds": 0
+      }
+    ],
+    "limits": [
+      "Sequential phases partition wall time; their names describe time boundaries, not exclusive CPU attribution.",
+      "The PUT prefix includes controller/metadata/routing work; detailed Python scopes, when enabled, are reported separately.",
+      "GET transfer/copy phases can overlap object decoding; only the tail after the last output copy is serial to all payload receipt.",
+      "Result release includes Python objects and native buffers; natural GC is recorded without changing policy.",
+      "Client/driver monotonic clocks are never subtracted. Outside-actor time is the difference between durations.",
+      "Sequential before/after samples do not isolate shared background load or run-order effects."
+    ]
+  },
+  "release_tail": {
+    "verified": true,
+    "results": [
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-small",
+        "after_api_seconds": 0.002153948,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 9,
+            "union_seconds": 0.001993527,
+            "bytes": 301989888
+          },
+          "output.discard_pages": {
+            "count": 9,
+            "union_seconds": 0.001875211,
+            "bytes": 301953024
+          },
+          "output.discard_worker": {
+            "count": 9,
+            "union_seconds": 0.001699079,
+            "bytes": 301953024
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-medium",
+        "after_api_seconds": 0.023022819,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 15,
+            "union_seconds": 0.022784493,
+            "bytes": 8053063680
+          },
+          "output.discard_pages": {
+            "count": 15,
+            "union_seconds": 0.022543268,
+            "bytes": 8053002240
+          },
+          "output.discard_worker": {
+            "count": 15,
+            "union_seconds": 0.022181946,
+            "bytes": 8053002240
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-large",
+        "after_api_seconds": 0.150063531,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 18,
+            "union_seconds": 0.149721438,
+            "bytes": 58982400000
+          },
+          "output.discard_pages": {
+            "count": 18,
+            "union_seconds": 0.149199127,
+            "bytes": 58982326272
+          },
+          "output.discard_worker": {
+            "count": 18,
+            "union_seconds": 0.148683655,
+            "bytes": 58982326272
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-small",
+        "after_api_seconds": 0.004635327,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 6,
+            "union_seconds": 0.00128596,
+            "bytes": 151001088
+          },
+          "output.discard_pages": {
+            "count": 6,
+            "union_seconds": 0.001203747,
+            "bytes": 150970368
+          },
+          "output.discard_worker": {
+            "count": 6,
+            "union_seconds": 0.001090854,
+            "bytes": 150970368
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-medium",
+        "after_api_seconds": 0.032737771,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 10,
+            "union_seconds": 0.012131602,
+            "bytes": 4026572800
+          },
+          "output.discard_pages": {
+            "count": 10,
+            "union_seconds": 0.011858869,
+            "bytes": 4026531840
+          },
+          "output.discard_worker": {
+            "count": 10,
+            "union_seconds": 0.011575592,
+            "bytes": 4026531840
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-large",
+        "after_api_seconds": 0.186997958,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 12,
+            "union_seconds": 0.075951829,
+            "bytes": 29491298304
+          },
+          "output.discard_pages": {
+            "count": 12,
+            "union_seconds": 0.075619222,
+            "bytes": 29491249152
+          },
+          "output.discard_worker": {
+            "count": 12,
+            "union_seconds": 0.075285073,
+            "bytes": 29491249152
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-small",
+        "after_api_seconds": 0.002548725,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 9,
+            "union_seconds": 0.00235617,
+            "bytes": 301989888
+          },
+          "output.discard_pages": {
+            "count": 9,
+            "union_seconds": 0.002215394,
+            "bytes": 301953024
+          },
+          "output.discard_worker": {
+            "count": 9,
+            "union_seconds": 0.002019176,
+            "bytes": 301953024
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-medium",
+        "after_api_seconds": 0.022216355,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 15,
+            "union_seconds": 0.021967591,
+            "bytes": 8053063680
+          },
+          "output.discard_pages": {
+            "count": 15,
+            "union_seconds": 0.021735959,
+            "bytes": 8053002240
+          },
+          "output.discard_worker": {
+            "count": 15,
+            "union_seconds": 0.021443934,
+            "bytes": 8053002240
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-large",
+        "after_api_seconds": 0.151204536,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 18,
+            "union_seconds": 0.150818255,
+            "bytes": 58982400000
+          },
+          "output.discard_pages": {
+            "count": 18,
+            "union_seconds": 0.150294028,
+            "bytes": 58982326272
+          },
+          "output.discard_worker": {
+            "count": 18,
+            "union_seconds": 0.149840494,
+            "bytes": 58982326272
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-small",
+        "after_api_seconds": 0.004313916,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 6,
+            "union_seconds": 0.001207519,
+            "bytes": 151001088
+          },
+          "output.discard_pages": {
+            "count": 6,
+            "union_seconds": 0.001126281,
+            "bytes": 150970368
+          },
+          "output.discard_worker": {
+            "count": 6,
+            "union_seconds": 0.00101706,
+            "bytes": 150970368
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-medium",
+        "after_api_seconds": 0.03654697,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 10,
+            "union_seconds": 0.013938354,
+            "bytes": 4026572800
+          },
+          "output.discard_pages": {
+            "count": 10,
+            "union_seconds": 0.013753544,
+            "bytes": 4026531840
+          },
+          "output.discard_worker": {
+            "count": 10,
+            "union_seconds": 0.013481726,
+            "bytes": 4026531840
+          }
+        },
+        "tail_gc_events": 0
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "after_api_seconds": 1.18593458,
+        "tail_native_stages": {
+          "ffi.output_release": {
+            "count": 12,
+            "union_seconds": 0.079094773,
+            "bytes": 29491298304
+          },
+          "output.discard_pages": {
+            "count": 12,
+            "union_seconds": 0.078792462,
+            "bytes": 29491249152
+          },
+          "output.discard_worker": {
+            "count": 12,
+            "union_seconds": 0.078510179,
+            "bytes": 29491249152
+          }
+        },
+        "tail_gc_events": 0
+      }
+    ],
+    "limits": [
+      "Native spans do not include every Python object or string allocation.",
+      "Release and discard spans overlap; union times cannot be added.",
+      "Missing native release time does not identify a specific allocator or kernel operation.",
+      "Sequential source comparisons do not control shared background load or ordering effects."
+    ]
+  },
+  "output_release_kernel": {
+    "verified": true,
+    "results": [
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-small",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 9,
+            "bytes": 301953024,
+            "union_seconds": 0.001699079,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 3,
+          "thp": 9
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-medium",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 15,
+            "bytes": 8053002240,
+            "union_seconds": 0.022181946,
+            "samples": 5,
+            "kernel_samples": 5,
+            "leaves": {
+              "free_pcp_prepare": 2,
+              "__mod_memcg_state.part.0": 1,
+              "__lock_text_start": 1,
+              "free_unref_page": 1
+            },
+            "inclusive": {
+              "madvise_vma": 5,
+              "zap_page_range_single": 5,
+              "entry_SYSCALL_64_after_hwframe": 5,
+              "do_syscall_64": 5,
+              "do_madvise.part.0": 5,
+              "__x64_sys_madvise": 5,
+              "tlb_finish_mmu": 4,
+              "release_pages": 4,
+              "free_unref_page": 3,
+              "free_pcp_prepare": 2,
+              "zap_huge_pmd": 1,
+              "zap_pmd_range.isra.0": 1,
+              "__mod_memcg_lruvec_state": 1,
+              "page_remove_anon_compound_rmap": 1,
+              "page_remove_rmap": 1,
+              "unmap_page_range": 1,
+              "__mod_memcg_state.part.0": 1,
+              "__lock_text_start": 1,
+              "__page_cache_release": 1
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 3,
+          "thp": 177
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-large",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 18,
+            "bytes": 58982326272,
+            "union_seconds": 0.148683655,
+            "samples": 30,
+            "kernel_samples": 30,
+            "leaves": {
+              "free_pcp_prepare": 22,
+              "__lock_text_start": 1,
+              "rcu_read_unlock_strict": 1,
+              "zap_present_pte": 1,
+              "zap_huge_pmd": 1,
+              "page_counter_uncharge": 1,
+              "free_unref_page": 1,
+              "lock_page_memcg": 1,
+              "__mod_memcg_state.part.0": 1
+            },
+            "inclusive": {
+              "madvise_vma": 30,
+              "zap_page_range_single": 30,
+              "entry_SYSCALL_64_after_hwframe": 30,
+              "do_syscall_64": 30,
+              "do_madvise.part.0": 30,
+              "__x64_sys_madvise": 30,
+              "tlb_finish_mmu": 26,
+              "release_pages": 26,
+              "free_unref_page": 24,
+              "free_pcp_prepare": 23,
+              "zap_pmd_range.isra.0": 4,
+              "unmap_page_range": 4,
+              "zap_huge_pmd": 3,
+              "page_remove_rmap": 2,
+              "__lock_text_start": 1,
+              "__page_cache_release": 1,
+              "rcu_read_unlock_strict": 1,
+              "zap_present_pte": 1,
+              "zap_pte_range": 1,
+              "mem_cgroup_uncharge": 1,
+              "page_counter_uncharge": 1,
+              "uncharge_batch": 1,
+              "free_compound_page": 1,
+              "lock_page_memcg": 1,
+              "__mod_memcg_lruvec_state": 1,
+              "__mod_memcg_state.part.0": 1
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 3,
+          "thp": 1407
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-small",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 3,
+            "bytes": 100651008,
+            "union_seconds": 0.000592905,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 6,
+            "bytes": 150970368,
+            "union_seconds": 0.001090854,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 3,
+          "thp": 12
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-medium",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 5,
+            "bytes": 2684436480,
+            "union_seconds": 0.007672764,
+            "samples": 3,
+            "kernel_samples": 3,
+            "leaves": {
+              "__lock_text_start": 2,
+              "free_pcp_prepare": 1
+            },
+            "inclusive": {
+              "madvise_vma": 3,
+              "tlb_finish_mmu": 3,
+              "zap_page_range_single": 3,
+              "entry_SYSCALL_64_after_hwframe": 3,
+              "do_syscall_64": 3,
+              "do_madvise.part.0": 3,
+              "release_pages": 3,
+              "__x64_sys_madvise": 3,
+              "__lock_text_start": 2,
+              "__page_cache_release": 1,
+              "mem_cgroup_uncharge": 1,
+              "uncharge_page.part.0": 1,
+              "free_compound_page": 1,
+              "free_unref_page": 1,
+              "free_pcp_prepare": 1
+            }
+          },
+          "after_api": {
+            "calls": 10,
+            "bytes": 4026531840,
+            "union_seconds": 0.011575592,
+            "samples": 2,
+            "kernel_samples": 2,
+            "leaves": {
+              "free_pcp_prepare": 1,
+              "free_unref_page_list": 1
+            },
+            "inclusive": {
+              "madvise_vma": 2,
+              "tlb_finish_mmu": 2,
+              "zap_page_range_single": 2,
+              "entry_SYSCALL_64_after_hwframe": 2,
+              "do_syscall_64": 2,
+              "do_madvise.part.0": 2,
+              "release_pages": 2,
+              "__x64_sys_madvise": 2,
+              "free_unref_page": 1,
+              "free_pcp_prepare": 1,
+              "free_unref_page_list": 1
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 9,
+          "thp": 147
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-large",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 6,
+            "bytes": 19661021184,
+            "union_seconds": 0.051072209,
+            "samples": 10,
+            "kernel_samples": 10,
+            "leaves": {
+              "free_pcp_prepare": 5,
+              "release_pages": 2,
+              "rcu_read_unlock_strict": 1,
+              "__lock_text_start": 1,
+              "free_unref_page": 1
+            },
+            "inclusive": {
+              "madvise_vma": 10,
+              "tlb_finish_mmu": 10,
+              "zap_page_range_single": 10,
+              "entry_SYSCALL_64_after_hwframe": 10,
+              "do_syscall_64": 10,
+              "do_madvise.part.0": 10,
+              "release_pages": 10,
+              "__x64_sys_madvise": 10,
+              "free_unref_page": 7,
+              "free_pcp_prepare": 6,
+              "rcu_read_unlock_strict": 1,
+              "__lock_text_start": 1,
+              "__page_cache_release": 1
+            }
+          },
+          "after_api": {
+            "calls": 12,
+            "bytes": 29491249152,
+            "union_seconds": 0.075285073,
+            "samples": 15,
+            "kernel_samples": 15,
+            "leaves": {
+              "free_pcp_prepare": 10,
+              "_raw_spin_lock": 1,
+              "free_pages_and_swap_cache": 1,
+              "rcu_read_unlock_strict": 1,
+              "page_counter_uncharge": 1,
+              "__mod_memcg_state.part.0": 1
+            },
+            "inclusive": {
+              "madvise_vma": 15,
+              "zap_page_range_single": 15,
+              "entry_SYSCALL_64_after_hwframe": 15,
+              "do_syscall_64": 15,
+              "do_madvise.part.0": 15,
+              "__x64_sys_madvise": 15,
+              "tlb_finish_mmu": 13,
+              "release_pages": 12,
+              "free_unref_page": 11,
+              "free_pcp_prepare": 11,
+              "zap_huge_pmd": 2,
+              "zap_pmd_range.isra.0": 2,
+              "unmap_page_range": 2,
+              "__pmd_trans_huge_lock": 1,
+              "_raw_spin_lock": 1,
+              "free_pages_and_swap_cache": 1,
+              "rcu_read_unlock_strict": 1,
+              "mem_cgroup_uncharge": 1,
+              "page_counter_uncharge": 1,
+              "uncharge_batch": 1,
+              "free_compound_page": 1,
+              "__mod_memcg_lruvec_state": 1,
+              "page_remove_anon_compound_rmap": 1,
+              "page_remove_rmap": 1,
+              "__mod_memcg_state.part.0": 1
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 3,
+          "thp": 1146
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-small",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 9,
+            "bytes": 301953024,
+            "union_seconds": 0.002019176,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 3,
+          "thp": 9
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-medium",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 15,
+            "bytes": 8053002240,
+            "union_seconds": 0.021443934,
+            "samples": 4,
+            "kernel_samples": 4,
+            "leaves": {
+              "free_pcp_prepare": 3,
+              "__lock_text_start": 1
+            },
+            "inclusive": {
+              "madvise_vma": 4,
+              "tlb_finish_mmu": 4,
+              "zap_page_range_single": 4,
+              "entry_SYSCALL_64_after_hwframe": 4,
+              "do_syscall_64": 4,
+              "do_madvise.part.0": 4,
+              "release_pages": 4,
+              "__x64_sys_madvise": 4,
+              "free_unref_page": 3,
+              "free_pcp_prepare": 3,
+              "__lock_text_start": 1
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 4,
+          "thp": 174
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-large",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 0,
+            "bytes": 0,
+            "union_seconds": 0.0,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 18,
+            "bytes": 58982326272,
+            "union_seconds": 0.149840494,
+            "samples": 30,
+            "kernel_samples": 30,
+            "leaves": {
+              "free_pcp_prepare": 22,
+              "rcu_read_unlock_strict": 2,
+              "__mod_node_page_state": 1,
+              "free_unref_page_list": 1,
+              "__lock_text_start": 1,
+              "__mod_memcg_lruvec_state": 1,
+              "_raw_spin_lock": 1,
+              "free_unref_page": 1
+            },
+            "inclusive": {
+              "madvise_vma": 30,
+              "zap_page_range_single": 30,
+              "entry_SYSCALL_64_after_hwframe": 30,
+              "do_syscall_64": 30,
+              "do_madvise.part.0": 30,
+              "__x64_sys_madvise": 30,
+              "tlb_finish_mmu": 27,
+              "release_pages": 27,
+              "free_unref_page": 24,
+              "free_pcp_prepare": 23,
+              "zap_huge_pmd": 3,
+              "zap_pmd_range.isra.0": 3,
+              "unmap_page_range": 3,
+              "page_remove_rmap": 2,
+              "rcu_read_unlock_strict": 2,
+              "__mod_lruvec_state": 1,
+              "page_remove_anon_compound_rmap": 1,
+              "__mod_node_page_state": 1,
+              "mem_cgroup_uncharge": 1,
+              "free_compound_page": 1,
+              "free_unref_page_list": 1,
+              "__lock_text_start": 1,
+              "__page_cache_release": 1,
+              "__mod_memcg_lruvec_state": 1,
+              "__pmd_trans_huge_lock": 1,
+              "_raw_spin_lock": 1
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 3,
+          "thp": 1407
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-small",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 3,
+            "bytes": 100651008,
+            "union_seconds": 0.000597588,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "after_api": {
+            "calls": 6,
+            "bytes": 150970368,
+            "union_seconds": 0.00101706,
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 6,
+          "thp": 9
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-medium",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 5,
+            "bytes": 2684436480,
+            "union_seconds": 0.008917816,
+            "samples": 2,
+            "kernel_samples": 2,
+            "leaves": {
+              "free_pcp_prepare": 1,
+              "__list_del_entry_valid": 1
+            },
+            "inclusive": {
+              "madvise_vma": 2,
+              "zap_page_range_single": 2,
+              "entry_SYSCALL_64_after_hwframe": 2,
+              "do_syscall_64": 2,
+              "do_madvise.part.0": 2,
+              "__x64_sys_madvise": 2,
+              "tlb_finish_mmu": 1,
+              "free_unref_page": 1,
+              "release_pages": 1,
+              "free_pcp_prepare": 1,
+              "zap_huge_pmd": 1,
+              "zap_pmd_range.isra.0": 1,
+              "__list_del_entry_valid": 1,
+              "pgtable_trans_huge_withdraw": 1,
+              "unmap_page_range": 1
+            }
+          },
+          "after_api": {
+            "calls": 10,
+            "bytes": 4026531840,
+            "union_seconds": 0.013481726,
+            "samples": 3,
+            "kernel_samples": 3,
+            "leaves": {
+              "free_pcp_prepare": 3
+            },
+            "inclusive": {
+              "madvise_vma": 3,
+              "tlb_finish_mmu": 3,
+              "zap_page_range_single": 3,
+              "entry_SYSCALL_64_after_hwframe": 3,
+              "free_unref_page": 3,
+              "do_syscall_64": 3,
+              "do_madvise.part.0": 3,
+              "release_pages": 3,
+              "__x64_sys_madvise": 3,
+              "free_pcp_prepare": 3
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 6,
+          "thp": 150
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "output_reclaim": {
+          "inside_api": {
+            "calls": 6,
+            "bytes": 19661021184,
+            "union_seconds": 0.052231015,
+            "samples": 12,
+            "kernel_samples": 12,
+            "leaves": {
+              "__lock_text_start": 5,
+              "free_pcp_prepare": 3,
+              "free_unref_page": 2,
+              "rcu_read_unlock_strict": 1,
+              "__free_pages": 1
+            },
+            "inclusive": {
+              "madvise_vma": 12,
+              "zap_page_range_single": 12,
+              "entry_SYSCALL_64_after_hwframe": 12,
+              "do_syscall_64": 12,
+              "do_madvise.part.0": 12,
+              "__x64_sys_madvise": 12,
+              "tlb_finish_mmu": 11,
+              "release_pages": 11,
+              "free_unref_page": 6,
+              "__lock_text_start": 5,
+              "__page_cache_release": 4,
+              "free_pcp_prepare": 4,
+              "mem_cgroup_uncharge": 1,
+              "uncharge_page.part.0": 1,
+              "free_compound_page": 1,
+              "rcu_read_unlock_strict": 1,
+              "zap_huge_pmd": 1,
+              "zap_pmd_range.isra.0": 1,
+              "__free_pages": 1,
+              "unmap_page_range": 1
+            }
+          },
+          "after_api": {
+            "calls": 12,
+            "bytes": 29491249152,
+            "union_seconds": 0.078510179,
+            "samples": 16,
+            "kernel_samples": 16,
+            "leaves": {
+              "free_pcp_prepare": 11,
+              "zap_huge_pmd": 1,
+              "free_unref_page_list": 1,
+              "__lock_text_start": 1,
+              "uncharge_batch": 1,
+              "release_pages": 1
+            },
+            "inclusive": {
+              "madvise_vma": 16,
+              "zap_page_range_single": 16,
+              "entry_SYSCALL_64_after_hwframe": 16,
+              "do_syscall_64": 16,
+              "do_madvise.part.0": 16,
+              "__x64_sys_madvise": 16,
+              "tlb_finish_mmu": 15,
+              "release_pages": 15,
+              "free_unref_page": 11,
+              "free_pcp_prepare": 11,
+              "mem_cgroup_uncharge": 2,
+              "free_compound_page": 2,
+              "zap_huge_pmd": 1,
+              "zap_pmd_range.isra.0": 1,
+              "unmap_page_range": 1,
+              "free_unref_page_list": 1,
+              "__lock_text_start": 1,
+              "uncharge_page.part.0": 1,
+              "uncharge_batch": 1
+            }
+          }
+        },
+        "copied_destination_page_samples": {
+          "base": 9,
+          "thp": 1140
+        }
+      }
+    ],
+    "limits": [
+      "Uses existing diagnostic observations only; does not change product or experiment settings.",
+      "Samples estimate kernel CPU attribution, not exact wall durations; inclusive stacks overlap.",
+      "Page samples cover selected copy destinations, not every output page or Python allocation.",
+      "Sequential comparisons do not isolate order or shared background activity."
+    ]
+  },
+  "request_kernel": {
+    "verified": true,
+    "equally_observed_sources": true,
+    "diagnostic_libraries_match": true,
+    "results": [
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-small",
+        "actor_get_seconds": 0.126944399,
+        "after_api_seconds": 0.002153948,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-medium",
+        "actor_get_seconds": 0.40366438,
+        "after_api_seconds": 0.023022819,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "normal-large",
+        "actor_get_seconds": 2.417565535,
+        "after_api_seconds": 0.150063531,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-small",
+        "actor_get_seconds": 0.166588711,
+        "after_api_seconds": 0.004635327,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 1,
+            "kernel_samples": 1,
+            "leaves": {
+              "vma_adjust_trans_huge": 1
+            },
+            "inclusive": {
+              "mprotect_fixup": 1,
+              "vma_adjust_trans_huge": 1,
+              "do_syscall_64": 1,
+              "do_mprotect_pkey": 1,
+              "vma_merge": 1,
+              "__x64_sys_mprotect": 1,
+              "__vma_adjust": 1,
+              "entry_SYSCALL_64_after_hwframe": 1
+            }
+          },
+          "strings.decode.allocate": {
+            "samples": 1,
+            "kernel_samples": 1,
+            "leaves": {
+              "vma_adjust_trans_huge": 1
+            },
+            "inclusive": {
+              "mprotect_fixup": 1,
+              "vma_adjust_trans_huge": 1,
+              "do_syscall_64": 1,
+              "do_mprotect_pkey": 1,
+              "vma_merge": 1,
+              "__x64_sys_mprotect": 1,
+              "__vma_adjust": 1,
+              "entry_SYSCALL_64_after_hwframe": 1
+            }
+          },
+          "python.decode.object_assemble": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-medium",
+        "actor_get_seconds": 0.815283835,
+        "after_api_seconds": 0.032737771,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 3,
+            "kernel_samples": 3,
+            "leaves": {
+              "free_unref_page_list": 2,
+              "page_remove_rmap": 1
+            },
+            "inclusive": {
+              "do_madvise.part.0": 3,
+              "do_syscall_64": 3,
+              "madvise_vma": 3,
+              "__x64_sys_madvise": 3,
+              "zap_page_range_single": 3,
+              "entry_SYSCALL_64_after_hwframe": 3,
+              "release_pages": 2,
+              "free_unref_page_list": 2,
+              "tlb_finish_mmu": 2,
+              "page_remove_rmap": 1,
+              "zap_pmd_range.isra.0": 1,
+              "zap_pte_range": 1,
+              "zap_present_pte": 1,
+              "unmap_page_range": 1
+            }
+          },
+          "decode_fields": {
+            "samples": 11,
+            "kernel_samples": 11,
+            "leaves": {
+              "do_user_addr_fault": 3,
+              "_raw_spin_lock": 2,
+              "change_protection_range": 1,
+              "try_charge": 1,
+              "cgroup_throttle_swaprate": 1,
+              "__vma_adjust": 1,
+              "up_write": 1,
+              "do_numa_page": 1
+            },
+            "inclusive": {
+              "do_user_addr_fault": 8,
+              "exc_page_fault": 8,
+              "asm_exc_page_fault": 8,
+              "__handle_mm_fault": 5,
+              "handle_mm_fault": 5,
+              "do_anonymous_page": 4,
+              "do_syscall_64": 3,
+              "do_mprotect_pkey": 3,
+              "__x64_sys_mprotect": 3,
+              "entry_SYSCALL_64_after_hwframe": 3,
+              "mprotect_fixup": 2,
+              "_raw_spin_lock": 2,
+              "change_protection_range": 1,
+              "mem_cgroup_charge": 1,
+              "try_charge": 1,
+              "cgroup_throttle_swaprate": 1,
+              "vma_merge": 1,
+              "__vma_adjust": 1,
+              "up_write": 1,
+              "do_numa_page": 1
+            }
+          },
+          "strings.decode.allocate": {
+            "samples": 9,
+            "kernel_samples": 9,
+            "leaves": {
+              "do_user_addr_fault": 3,
+              "_raw_spin_lock": 2,
+              "change_protection_range": 1,
+              "try_charge": 1,
+              "__vma_adjust": 1,
+              "up_write": 1
+            },
+            "inclusive": {
+              "do_user_addr_fault": 6,
+              "exc_page_fault": 6,
+              "asm_exc_page_fault": 6,
+              "do_syscall_64": 3,
+              "do_mprotect_pkey": 3,
+              "__x64_sys_mprotect": 3,
+              "entry_SYSCALL_64_after_hwframe": 3,
+              "__handle_mm_fault": 3,
+              "handle_mm_fault": 3,
+              "do_anonymous_page": 3,
+              "mprotect_fixup": 2,
+              "_raw_spin_lock": 2,
+              "change_protection_range": 1,
+              "mem_cgroup_charge": 1,
+              "try_charge": 1,
+              "vma_merge": 1,
+              "__vma_adjust": 1,
+              "up_write": 1
+            }
+          },
+          "python.decode.object_assemble": {
+            "samples": 2,
+            "kernel_samples": 2,
+            "leaves": {
+              "cgroup_throttle_swaprate": 1,
+              "do_numa_page": 1
+            },
+            "inclusive": {
+              "__handle_mm_fault": 2,
+              "exc_page_fault": 2,
+              "asm_exc_page_fault": 2,
+              "do_user_addr_fault": 2,
+              "handle_mm_fault": 2,
+              "do_anonymous_page": 1,
+              "cgroup_throttle_swaprate": 1,
+              "do_numa_page": 1
+            }
+          }
+        }
+      },
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-large",
+        "actor_get_seconds": 3.943596405,
+        "after_api_seconds": 0.186997958,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 18,
+            "kernel_samples": 18,
+            "leaves": {
+              "zap_present_pte": 7,
+              "__lock_text_start": 5,
+              "page_remove_rmap": 2,
+              "free_unref_page_list": 2,
+              "flush_tlb_mm_range": 1,
+              "mem_cgroup_uncharge_list": 1
+            },
+            "inclusive": {
+              "do_syscall_64": 18,
+              "entry_SYSCALL_64_after_hwframe": 18,
+              "do_madvise.part.0": 15,
+              "madvise_vma": 15,
+              "__x64_sys_madvise": 15,
+              "zap_page_range_single": 15,
+              "tlb_finish_mmu": 9,
+              "zap_pmd_range.isra.0": 9,
+              "zap_pte_range": 9,
+              "zap_present_pte": 9,
+              "unmap_page_range": 9,
+              "release_pages": 8,
+              "__lock_text_start": 5,
+              "__vm_munmap": 3,
+              "__do_munmap": 3,
+              "__x64_sys_munmap": 3,
+              "unmap_region": 3,
+              "page_remove_rmap": 2,
+              "free_unref_page_list": 2,
+              "flush_tlb_mm_range": 1,
+              "mem_cgroup_uncharge_list": 1
+            }
+          },
+          "decode_fields": {
+            "samples": 28,
+            "kernel_samples": 28,
+            "leaves": {
+              "_raw_spin_lock": 7,
+              "up_read": 2,
+              "rmqueue_pcplist": 2,
+              "__lock_text_start": 2,
+              "do_user_addr_fault": 2,
+              "syscall_enter_from_user_mode": 2,
+              "down_write": 1,
+              "schedule": 1,
+              "do_mprotect_pkey": 1,
+              "rcu_all_qs": 1,
+              "rwsem_optimistic_spin": 1,
+              "native_sched_clock": 1,
+              "ttwu_stat": 1,
+              "cgroup_throttle_swaprate": 1,
+              "get_mem_cgroup_from_mm": 1,
+              "handle_mm_fault": 1,
+              "mem_cgroup_charge": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 18,
+              "asm_exc_page_fault": 18,
+              "do_user_addr_fault": 18,
+              "handle_mm_fault": 14,
+              "__handle_mm_fault": 13,
+              "do_anonymous_page": 13,
+              "do_syscall_64": 10,
+              "entry_SYSCALL_64_after_hwframe": 10,
+              "do_mprotect_pkey": 7,
+              "__x64_sys_mprotect": 7,
+              "_raw_spin_lock": 7,
+              "down_write_killable": 3,
+              "rwsem_down_write_slowpath": 3,
+              "__pte_alloc": 3,
+              "mprotect_fixup": 2,
+              "up_read": 2,
+              "rwsem_optimistic_spin": 2,
+              "get_page_from_freelist": 2,
+              "rmqueue": 2,
+              "rmqueue_pcplist": 2,
+              "__alloc_pages_nodemask": 2,
+              "try_to_wake_up": 2,
+              "__lock_text_start": 2,
+              "wake_up_q": 2,
+              "syscall_enter_from_user_mode": 2,
+              "mem_cgroup_charge": 2,
+              "down_write": 1,
+              "vma_merge": 1,
+              "__vma_adjust": 1,
+              "schedule": 1
+            }
+          },
+          "strings.decode.allocate": {
+            "samples": 25,
+            "kernel_samples": 25,
+            "leaves": {
+              "_raw_spin_lock": 6,
+              "rmqueue_pcplist": 2,
+              "__lock_text_start": 2,
+              "syscall_enter_from_user_mode": 2,
+              "down_write": 1,
+              "schedule": 1,
+              "do_mprotect_pkey": 1,
+              "up_read": 1,
+              "rcu_all_qs": 1,
+              "rwsem_optimistic_spin": 1,
+              "native_sched_clock": 1,
+              "ttwu_stat": 1,
+              "cgroup_throttle_swaprate": 1,
+              "do_user_addr_fault": 1,
+              "get_mem_cgroup_from_mm": 1,
+              "handle_mm_fault": 1,
+              "mem_cgroup_charge": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 15,
+              "asm_exc_page_fault": 15,
+              "do_user_addr_fault": 15,
+              "handle_mm_fault": 13,
+              "__handle_mm_fault": 12,
+              "do_anonymous_page": 12,
+              "do_syscall_64": 10,
+              "entry_SYSCALL_64_after_hwframe": 10,
+              "do_mprotect_pkey": 7,
+              "__x64_sys_mprotect": 7,
+              "_raw_spin_lock": 6,
+              "down_write_killable": 3,
+              "rwsem_down_write_slowpath": 3,
+              "__pte_alloc": 3,
+              "mprotect_fixup": 2,
+              "rwsem_optimistic_spin": 2,
+              "get_page_from_freelist": 2,
+              "rmqueue": 2,
+              "rmqueue_pcplist": 2,
+              "__alloc_pages_nodemask": 2,
+              "try_to_wake_up": 2,
+              "__lock_text_start": 2,
+              "wake_up_q": 2,
+              "syscall_enter_from_user_mode": 2,
+              "mem_cgroup_charge": 2,
+              "down_write": 1,
+              "vma_merge": 1,
+              "__vma_adjust": 1,
+              "schedule": 1,
+              "up_read": 1
+            }
+          },
+          "python.decode.object_assemble": {
+            "samples": 3,
+            "kernel_samples": 3,
+            "leaves": {
+              "up_read": 1,
+              "do_user_addr_fault": 1,
+              "_raw_spin_lock": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 3,
+              "do_user_addr_fault": 3,
+              "asm_exc_page_fault": 3,
+              "up_read": 1,
+              "_raw_spin_lock": 1,
+              "__handle_mm_fault": 1,
+              "handle_mm_fault": 1,
+              "do_anonymous_page": 1
+            }
+          }
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-small",
+        "actor_get_seconds": 0.130154006,
+        "after_api_seconds": 0.002548725,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-medium",
+        "actor_get_seconds": 0.409805275,
+        "after_api_seconds": 0.022216355,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "normal-large",
+        "actor_get_seconds": 2.516635736,
+        "after_api_seconds": 0.151204536,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-small",
+        "actor_get_seconds": 0.079380418,
+        "after_api_seconds": 0.004313916,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "decode_fields": {
+            "samples": 1,
+            "kernel_samples": 1,
+            "leaves": {
+              "rmqueue_pcplist": 1
+            },
+            "inclusive": {
+              "get_page_from_freelist": 1,
+              "rmqueue": 1,
+              "do_user_addr_fault": 1,
+              "__handle_mm_fault": 1,
+              "exc_page_fault": 1,
+              "asm_exc_page_fault": 1,
+              "rmqueue_pcplist": 1,
+              "handle_mm_fault": 1,
+              "alloc_pages_vma": 1,
+              "__alloc_pages_nodemask": 1,
+              "do_anonymous_page": 1
+            }
+          },
+          "strings.decode.allocate": {
+            "samples": 1,
+            "kernel_samples": 1,
+            "leaves": {
+              "rmqueue_pcplist": 1
+            },
+            "inclusive": {
+              "get_page_from_freelist": 1,
+              "rmqueue": 1,
+              "do_user_addr_fault": 1,
+              "__handle_mm_fault": 1,
+              "exc_page_fault": 1,
+              "asm_exc_page_fault": 1,
+              "rmqueue_pcplist": 1,
+              "handle_mm_fault": 1,
+              "alloc_pages_vma": 1,
+              "__alloc_pages_nodemask": 1,
+              "do_anonymous_page": 1
+            }
+          },
+          "python.decode.object_assemble": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          }
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-medium",
+        "actor_get_seconds": 0.873257253,
+        "after_api_seconds": 0.03654697,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 3,
+            "kernel_samples": 3,
+            "leaves": {
+              "__lock_text_start": 2,
+              "zap_present_pte": 1
+            },
+            "inclusive": {
+              "do_madvise.part.0": 3,
+              "do_syscall_64": 3,
+              "madvise_vma": 3,
+              "__x64_sys_madvise": 3,
+              "zap_page_range_single": 3,
+              "entry_SYSCALL_64_after_hwframe": 3,
+              "release_pages": 2,
+              "tlb_finish_mmu": 2,
+              "__lock_text_start": 2,
+              "zap_pmd_range.isra.0": 1,
+              "zap_pte_range": 1,
+              "zap_present_pte": 1,
+              "unmap_page_range": 1
+            }
+          },
+          "decode_fields": {
+            "samples": 14,
+            "kernel_samples": 14,
+            "leaves": {
+              "_raw_spin_lock": 2,
+              "rmqueue_pcplist": 2,
+              "__lock_text_start": 1,
+              "rwsem_down_write_slowpath": 1,
+              "rwsem_optimistic_spin": 1,
+              "change_protection": 1,
+              "syscall_enter_from_user_mode": 1,
+              "mem_cgroup_charge": 1,
+              "cgroup_throttle_swaprate": 1,
+              "handle_mm_fault": 1,
+              "isolate_lru_page": 1,
+              "do_user_addr_fault": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 9,
+              "asm_exc_page_fault": 9,
+              "do_user_addr_fault": 9,
+              "handle_mm_fault": 8,
+              "__handle_mm_fault": 7,
+              "do_anonymous_page": 6,
+              "do_syscall_64": 5,
+              "entry_SYSCALL_64_after_hwframe": 5,
+              "do_mprotect_pkey": 4,
+              "__x64_sys_mprotect": 4,
+              "down_write_killable": 2,
+              "rwsem_down_write_slowpath": 2,
+              "_raw_spin_lock": 2,
+              "get_page_from_freelist": 2,
+              "rmqueue": 2,
+              "rmqueue_pcplist": 2,
+              "alloc_pages_vma": 2,
+              "__alloc_pages_nodemask": 2,
+              "try_to_wake_up": 1,
+              "__lock_text_start": 1,
+              "up_write": 1,
+              "wake_up_q": 1,
+              "rwsem_optimistic_spin": 1,
+              "change_protection": 1,
+              "mprotect_fixup": 1,
+              "__pte_alloc": 1,
+              "syscall_enter_from_user_mode": 1,
+              "mem_cgroup_charge": 1,
+              "cgroup_throttle_swaprate": 1,
+              "migrate_misplaced_page": 1
+            }
+          },
+          "strings.decode.allocate": {
+            "samples": 11,
+            "kernel_samples": 11,
+            "leaves": {
+              "rmqueue_pcplist": 2,
+              "__lock_text_start": 1,
+              "rwsem_down_write_slowpath": 1,
+              "rwsem_optimistic_spin": 1,
+              "change_protection": 1,
+              "_raw_spin_lock": 1,
+              "syscall_enter_from_user_mode": 1,
+              "mem_cgroup_charge": 1,
+              "cgroup_throttle_swaprate": 1,
+              "handle_mm_fault": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 6,
+              "asm_exc_page_fault": 6,
+              "do_user_addr_fault": 6,
+              "handle_mm_fault": 6,
+              "do_syscall_64": 5,
+              "entry_SYSCALL_64_after_hwframe": 5,
+              "__handle_mm_fault": 5,
+              "do_anonymous_page": 5,
+              "do_mprotect_pkey": 4,
+              "__x64_sys_mprotect": 4,
+              "down_write_killable": 2,
+              "rwsem_down_write_slowpath": 2,
+              "get_page_from_freelist": 2,
+              "rmqueue": 2,
+              "rmqueue_pcplist": 2,
+              "alloc_pages_vma": 2,
+              "__alloc_pages_nodemask": 2,
+              "try_to_wake_up": 1,
+              "__lock_text_start": 1,
+              "up_write": 1,
+              "wake_up_q": 1,
+              "rwsem_optimistic_spin": 1,
+              "change_protection": 1,
+              "mprotect_fixup": 1,
+              "_raw_spin_lock": 1,
+              "__pte_alloc": 1,
+              "syscall_enter_from_user_mode": 1,
+              "mem_cgroup_charge": 1,
+              "cgroup_throttle_swaprate": 1
+            }
+          },
+          "python.decode.object_assemble": {
+            "samples": 3,
+            "kernel_samples": 3,
+            "leaves": {
+              "_raw_spin_lock": 1,
+              "isolate_lru_page": 1,
+              "do_user_addr_fault": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 3,
+              "asm_exc_page_fault": 3,
+              "do_user_addr_fault": 3,
+              "__handle_mm_fault": 2,
+              "handle_mm_fault": 2,
+              "_raw_spin_lock": 1,
+              "do_anonymous_page": 1,
+              "migrate_misplaced_page": 1,
+              "isolate_lru_page": 1,
+              "do_numa_page": 1,
+              "numamigrate_isolate_page": 1
+            }
+          }
+        }
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "actor_get_seconds": 5.180256816,
+        "after_api_seconds": 1.18593458,
+        "cpu_sample_period_ns": 5000000,
+        "kernel": {
+          "api_caller": {
+            "samples": 0,
+            "kernel_samples": 0,
+            "leaves": {},
+            "inclusive": {}
+          },
+          "result_release": {
+            "samples": 214,
+            "kernel_samples": 214,
+            "leaves": {
+              "free_unref_page_list": 79,
+              "zap_present_pte": 46,
+              "__lock_text_start": 30,
+              "page_remove_rmap": 29,
+              "free_pages_and_swap_cache": 6,
+              "tr_del_hugepage": 5,
+              "mem_cgroup_uncharge_list": 3,
+              "zap_pte_range": 3,
+              "free_pcp_prepare": 3,
+              "__mod_memcg_state.part.0": 2,
+              "lock_page_memcg": 1,
+              "release_pages": 1,
+              "__run_timers.part.0": 1,
+              "change_pte_range": 1,
+              "__mod_lruvec_page_state": 1,
+              "unlock_page_memcg": 1,
+              "__mod_node_page_state": 1,
+              "vm_normal_page": 1
+            },
+            "inclusive": {
+              "entry_SYSCALL_64_after_hwframe": 214,
+              "do_syscall_64": 213,
+              "__vm_munmap": 168,
+              "__do_munmap": 168,
+              "__x64_sys_munmap": 168,
+              "unmap_region": 168,
+              "zap_pmd_range.isra.0": 142,
+              "zap_pte_range": 142,
+              "unmap_page_range": 142,
+              "release_pages": 122,
+              "unmap_vmas": 122,
+              "free_unref_page_list": 83,
+              "zap_present_pte": 82,
+              "tlb_finish_mmu": 71,
+              "tlb_flush_mmu": 57,
+              "do_madvise.part.0": 45,
+              "madvise_vma": 45,
+              "__x64_sys_madvise": 45,
+              "zap_page_range_single": 45,
+              "page_remove_rmap": 34,
+              "__lock_text_start": 30,
+              "mem_cgroup_uncharge_list": 8,
+              "free_pages_and_swap_cache": 6,
+              "uncharge_page.part.0": 5,
+              "tr_del_hugepage": 5,
+              "free_pcp_prepare": 3,
+              "__mod_memcg_lruvec_state": 2,
+              "__mod_memcg_state.part.0": 2,
+              "lock_page_memcg": 1,
+              "irq_exit_rcu": 1
+            }
+          },
+          "decode_fields": {
+            "samples": 26,
+            "kernel_samples": 26,
+            "leaves": {
+              "_raw_spin_lock": 8,
+              "cgroup_throttle_swaprate": 4,
+              "do_user_addr_fault": 2,
+              "mem_cgroup_charge": 2,
+              "change_pte_range": 1,
+              "try_charge": 1,
+              "futex_wait": 1,
+              "down_write_killable": 1,
+              "migrate_page_states": 1,
+              "rmqueue_pcplist": 1,
+              "change_protection_range": 1,
+              "rcu_read_unlock_strict": 1,
+              "prep_new_page": 1,
+              "find_vma": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 20,
+              "asm_exc_page_fault": 20,
+              "do_user_addr_fault": 20,
+              "handle_mm_fault": 18,
+              "__handle_mm_fault": 17,
+              "do_anonymous_page": 16,
+              "_raw_spin_lock": 8,
+              "do_syscall_64": 6,
+              "entry_SYSCALL_64_after_hwframe": 6,
+              "do_mprotect_pkey": 5,
+              "__x64_sys_mprotect": 5,
+              "cgroup_throttle_swaprate": 4,
+              "mprotect_fixup": 3,
+              "change_protection_range": 3,
+              "mem_cgroup_charge": 3,
+              "change_p4d_range": 2,
+              "change_pmd_range.isra.0": 2,
+              "change_pte_range": 2,
+              "__pte_alloc": 2,
+              "get_page_from_freelist": 2,
+              "alloc_pages_vma": 2,
+              "__alloc_pages_nodemask": 2,
+              "try_charge": 1,
+              "futex_wait": 1,
+              "__x64_sys_futex": 1,
+              "do_futex": 1,
+              "down_write_killable": 1,
+              "migrate_misplaced_page": 1,
+              "migrate_pages_batch": 1,
+              "migrate_page_move": 1
+            }
+          },
+          "strings.decode.allocate": {
+            "samples": 22,
+            "kernel_samples": 22,
+            "leaves": {
+              "_raw_spin_lock": 7,
+              "cgroup_throttle_swaprate": 3,
+              "mem_cgroup_charge": 2,
+              "change_pte_range": 1,
+              "try_charge": 1,
+              "futex_wait": 1,
+              "down_write_killable": 1,
+              "rmqueue_pcplist": 1,
+              "change_protection_range": 1,
+              "rcu_read_unlock_strict": 1,
+              "do_user_addr_fault": 1,
+              "prep_new_page": 1,
+              "find_vma": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 16,
+              "asm_exc_page_fault": 16,
+              "do_user_addr_fault": 16,
+              "handle_mm_fault": 15,
+              "__handle_mm_fault": 14,
+              "do_anonymous_page": 14,
+              "_raw_spin_lock": 7,
+              "do_syscall_64": 6,
+              "entry_SYSCALL_64_after_hwframe": 6,
+              "do_mprotect_pkey": 5,
+              "__x64_sys_mprotect": 5,
+              "mprotect_fixup": 3,
+              "change_protection_range": 3,
+              "mem_cgroup_charge": 3,
+              "cgroup_throttle_swaprate": 3,
+              "change_p4d_range": 2,
+              "change_pmd_range.isra.0": 2,
+              "change_pte_range": 2,
+              "__pte_alloc": 2,
+              "get_page_from_freelist": 2,
+              "alloc_pages_vma": 2,
+              "__alloc_pages_nodemask": 2,
+              "try_charge": 1,
+              "futex_wait": 1,
+              "__x64_sys_futex": 1,
+              "do_futex": 1,
+              "down_write_killable": 1,
+              "rmqueue": 1,
+              "rmqueue_pcplist": 1,
+              "rcu_read_unlock_strict": 1
+            }
+          },
+          "python.decode.object_assemble": {
+            "samples": 4,
+            "kernel_samples": 4,
+            "leaves": {
+              "_raw_spin_lock": 1,
+              "migrate_page_states": 1,
+              "do_user_addr_fault": 1,
+              "cgroup_throttle_swaprate": 1
+            },
+            "inclusive": {
+              "exc_page_fault": 4,
+              "asm_exc_page_fault": 4,
+              "do_user_addr_fault": 4,
+              "__handle_mm_fault": 3,
+              "handle_mm_fault": 3,
+              "do_anonymous_page": 2,
+              "_raw_spin_lock": 1,
+              "migrate_misplaced_page": 1,
+              "migrate_pages_batch": 1,
+              "migrate_page_move": 1,
+              "migrate_page_states": 1,
+              "migrate_pages": 1,
+              "migrate_page": 1,
+              "move_to_new_page": 1,
+              "do_numa_page": 1,
+              "cgroup_throttle_swaprate": 1
+            }
+          }
+        }
+      }
+    ],
+    "limits": [
+      "Both sources include the same added CPU observation; not unprofiled acceptance timing.",
+      "CPU samples estimate attribution; counts are not exact wall durations and inclusive stacks overlap.",
+      "Empty resolved stacks do not prove absence of kernel work.",
+      "Source versions run sequentially and do not isolate ordering or shared background activity."
+    ]
+  },
+  "put_registration_locations": {
+    "scope": "Top-level interposed verbs calls in the client PUT process, fully contained within the measured actor interval. Stage classification also requires the same thread. Other-client-stages is unclassified, not a particular operation. CPU sums and overlapping stage unions must not be added to wall time.",
+    "results": [
+      {
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "label": "before",
+        "case": "normal-small",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.078121615,
+              "cpu_seconds": 0.074853032,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "label": "before",
+        "case": "normal-medium",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 128,
+              "union_seconds": 0.212228629,
+              "cpu_seconds": 0.197765876,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 72,
+              "union_seconds": 0.107404871,
+              "cpu_seconds": 0.106452666,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "label": "before",
+        "case": "normal-large",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.171563901,
+              "cpu_seconds": 0.081322169,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "label": "before",
+        "case": "complex-small",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.02367427,
+              "cpu_seconds": 0.021915541,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "label": "before",
+        "case": "complex-medium",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 72,
+              "union_seconds": 0.109427066,
+              "cpu_seconds": 0.103101416,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 16,
+              "union_seconds": 0.025086877,
+              "cpu_seconds": 0.024826558,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "label": "before",
+        "case": "complex-large",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 248,
+              "union_seconds": 0.209105387,
+              "cpu_seconds": 0.195100708,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 120,
+              "union_seconds": 0.115038732,
+              "cpu_seconds": 0.113688454,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 1,
+              "union_seconds": 0.001723389,
+              "cpu_seconds": 0.001697536,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "label": "after",
+        "case": "normal-small",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.060516763,
+              "cpu_seconds": 0.057288688,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "label": "after",
+        "case": "normal-medium",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.098746613,
+              "cpu_seconds": 0.093091999,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "label": "after",
+        "case": "normal-large",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.066073756,
+              "cpu_seconds": 0.06067316,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 1,
+              "union_seconds": 0.001308255,
+              "cpu_seconds": 0.001299745,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "label": "after",
+        "case": "complex-small",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.017875525,
+              "cpu_seconds": 0.016133527,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 1,
+              "union_seconds": 0.001334845,
+              "cpu_seconds": 0.001316874,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "label": "after",
+        "case": "complex-medium",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 64,
+              "union_seconds": 0.094326167,
+              "cpu_seconds": 0.08873595,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      },
+      {
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "label": "after",
+        "case": "complex-large",
+        "locations": {
+          "client.payload_buffer_pool": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          },
+          "ucx.region_map": {
+            "register": {
+              "calls": 88,
+              "union_seconds": 0.094025671,
+              "cpu_seconds": 0.087949669,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 8,
+              "union_seconds": 0.001357894,
+              "cpu_seconds": 0.001246119,
+              "failures": 0
+            }
+          },
+          "other_client_stages": {
+            "register": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            },
+            "deregister": {
+              "calls": 0,
+              "union_seconds": 0.0,
+              "cpu_seconds": 0.0,
+              "failures": 0
+            }
+          }
+        }
+      }
+    ]
+  },
+  "put_map_cache_large": {
+    "scope": "PUT pool events matched by request/chunk context, then same-thread verbs events fully contained within native map spans. Address summaries count observed registration base addresses, not independent allocation lifetimes.",
+    "results": [
+      {
+        "label": "before",
+        "source": "4f849073ce63637eb3a13502a3643b17b429a196",
+        "case": "complex-large",
+        "counts": {
+          "allocation_maps": 31,
+          "allocation_maps_with_registration": 31,
+          "cache_hit_maps": 751
+        },
+        "registrations": {
+          "allocation": 248,
+          "cache_hit": 0
+        },
+        "registered_base_addresses": 17,
+        "addresses_with_multiple_registered_lengths": 3
+      },
+      {
+        "label": "after",
+        "source": "a69608403402639321fb2e3c53f82ba065180788",
+        "case": "complex-large",
+        "counts": {
+          "allocation_maps": 11,
+          "allocation_maps_with_registration": 11,
+          "cache_hit_maps": 771
+        },
+        "registrations": {
+          "allocation": 88,
+          "cache_hit": 0
+        },
+        "registered_base_addresses": 11,
+        "addresses_with_multiple_registered_lengths": 0
+      }
+    ]
+  },
+  "limits": [
+    "Sequential before/after samples; shared background load and run order are not independently controlled.",
+    "Overlapping stage unions and sampled inclusive CPU stacks are not additive.",
+    "Available NIC rates do not prove all ports carry payload concurrently.",
+    "Registration locations and cache correlation are derived from verified archives and traces; reducing counts does not prove E2E benefit.",
+    "Six-case four-round profiling-off acceptance is still incomplete."
+  ]
+}

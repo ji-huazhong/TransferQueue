@@ -224,5 +224,307 @@
     "candidate_benchmark_started": false
   },
   "comparison_completed": false,
-  "formal_acceptance_completed": false
+  "formal_acceptance_completed": false,
+  "baseline_get_stages": {
+    "scope": "Verified completed baseline child of failed comparison; overlapping unions, not additive",
+    "results": [
+      {
+        "case": "normal-large",
+        "api_s": 3.381823209,
+        "after_api_s": 1.351317551,
+        "stages": {
+          "ucx.rma.read": {
+            "union_s": 0.761478016,
+            "after_api_s": 0.0
+          },
+          "output.copy_worker": {
+            "union_s": 3.276386628,
+            "after_api_s": 0.0
+          },
+          "strings.decode.materialize": {
+            "union_s": 0.0,
+            "after_api_s": 0.0
+          },
+          "strings.decode.allocate": {
+            "union_s": 0.0,
+            "after_api_s": 0.0
+          },
+          "strings.decode.execute": {
+            "union_s": 0.0,
+            "after_api_s": 0.0
+          },
+          "python.decode.object_assemble": {
+            "union_s": 0.0,
+            "after_api_s": 0.0
+          },
+          "ffi.output_release": {
+            "union_s": 1.350531147,
+            "after_api_s": 1.350531147
+          },
+          "output.discard_worker": {
+            "union_s": 1.349398563,
+            "after_api_s": 1.349398563
+          }
+        },
+        "pages": {
+          "base": 669,
+          "thp": 741
+        }
+      },
+      {
+        "case": "complex-medium",
+        "api_s": 0.781001512,
+        "after_api_s": 0.038644434,
+        "stages": {
+          "ucx.rma.read": {
+            "union_s": 0.224772035,
+            "after_api_s": 0.0
+          },
+          "output.copy_worker": {
+            "union_s": 0.26390947,
+            "after_api_s": 0.0
+          },
+          "strings.decode.materialize": {
+            "union_s": 0.289987595,
+            "after_api_s": 0.0
+          },
+          "strings.decode.allocate": {
+            "union_s": 0.089299099,
+            "after_api_s": 0.0
+          },
+          "strings.decode.execute": {
+            "union_s": 0.148156393,
+            "after_api_s": 0.0
+          },
+          "python.decode.object_assemble": {
+            "union_s": 0.239286457,
+            "after_api_s": 0.0
+          },
+          "ffi.output_release": {
+            "union_s": 0.021612741,
+            "after_api_s": 0.012253832
+          },
+          "output.discard_worker": {
+            "union_s": 0.01990944,
+            "after_api_s": 0.011863814
+          }
+        },
+        "pages": {
+          "base": 9,
+          "thp": 147
+        }
+      },
+      {
+        "case": "complex-large",
+        "api_s": 4.513298733,
+        "after_api_s": 0.715810932,
+        "stages": {
+          "ucx.rma.read": {
+            "union_s": 0.819300675,
+            "after_api_s": 0.0
+          },
+          "output.copy_worker": {
+            "union_s": 2.284364164,
+            "after_api_s": 0.0
+          },
+          "strings.decode.materialize": {
+            "union_s": 1.66747336,
+            "after_api_s": 0.0
+          },
+          "strings.decode.allocate": {
+            "union_s": 0.298597174,
+            "after_api_s": 0.0
+          },
+          "strings.decode.execute": {
+            "union_s": 1.111058597,
+            "after_api_s": 0.0
+          },
+          "python.decode.object_assemble": {
+            "union_s": 0.444792672,
+            "after_api_s": 0.0
+          },
+          "ffi.output_release": {
+            "union_s": 0.608573281,
+            "after_api_s": 0.397834412
+          },
+          "output.discard_worker": {
+            "union_s": 0.599977867,
+            "after_api_s": 0.397062322
+          }
+        },
+        "pages": {
+          "base": 151,
+          "thp": 998
+        }
+      }
+    ]
+  },
+  "baseline_release_kernel": {
+    "scope": "Completed baseline child only; CPU samples, not exact wall-time attribution; overlapping stacks",
+    "results": [
+      {
+        "case": "normal-large",
+        "after_api_s": 1.351317551,
+        "kernel": {
+          "caller": {
+            "samples": 0,
+            "leaf": {},
+            "inclusive": {}
+          },
+          "native_discard": {
+            "samples": 270,
+            "leaf": {
+              "free_unref_page_list": 89,
+              "__lock_text_start": 51,
+              "zap_present_pte": 47,
+              "page_remove_rmap": 31,
+              "free_pcp_prepare": 10,
+              "free_pages_and_swap_cache": 8,
+              "lock_page_memcg": 5,
+              "vm_normal_page": 3
+            },
+            "inclusive": {
+              "zap_page_range_single": 270,
+              "do_syscall_64": 270,
+              "do_madvise.part.0": 270,
+              "__x64_sys_madvise": 270,
+              "madvise_vma": 270,
+              "entry_SYSCALL_64_after_hwframe": 270,
+              "zap_pmd_range.isra.0": 264,
+              "unmap_page_range": 264,
+              "zap_pte_range": 260,
+              "tlb_flush_mmu": 161,
+              "release_pages": 159,
+              "zap_present_pte": 97,
+              "free_unref_page_list": 90,
+              "__lock_text_start": 51,
+              "page_remove_rmap": 47,
+              "free_pcp_prepare": 10
+            }
+          }
+        }
+      },
+      {
+        "case": "complex-medium",
+        "after_api_s": 0.038644434,
+        "kernel": {
+          "caller": {
+            "samples": 4,
+            "leaf": {
+              "__lock_text_start": 3,
+              "page_remove_rmap": 1
+            },
+            "inclusive": {
+              "zap_page_range_single": 4,
+              "do_syscall_64": 4,
+              "do_madvise.part.0": 4,
+              "__x64_sys_madvise": 4,
+              "entry_SYSCALL_64_after_hwframe": 4,
+              "madvise_vma": 4,
+              "tlb_finish_mmu": 3,
+              "__lock_text_start": 3,
+              "release_pages": 3,
+              "zap_pte_range": 1,
+              "zap_pmd_range.isra.0": 1,
+              "page_remove_rmap": 1,
+              "zap_present_pte": 1,
+              "unmap_page_range": 1
+            }
+          },
+          "native_discard": {
+            "samples": 3,
+            "leaf": {
+              "__lock_text_start": 2,
+              "free_pcp_prepare": 1
+            },
+            "inclusive": {
+              "zap_page_range_single": 3,
+              "do_syscall_64": 3,
+              "tlb_finish_mmu": 3,
+              "do_madvise.part.0": 3,
+              "__x64_sys_madvise": 3,
+              "madvise_vma": 3,
+              "entry_SYSCALL_64_after_hwframe": 3,
+              "release_pages": 3,
+              "__lock_text_start": 2,
+              "free_pcp_prepare": 1,
+              "free_unref_page": 1,
+              "__page_cache_release": 1,
+              "mem_cgroup_uncharge": 1,
+              "free_compound_page": 1,
+              "uncharge_page.part.0": 1
+            }
+          }
+        }
+      },
+      {
+        "case": "complex-large",
+        "after_api_s": 0.715810932,
+        "kernel": {
+          "caller": {
+            "samples": 58,
+            "leaf": {
+              "free_unref_page_list": 23,
+              "zap_present_pte": 12,
+              "__lock_text_start": 8,
+              "page_remove_rmap": 7,
+              "__mod_memcg_lruvec_state": 2,
+              "zap_pte_range": 2,
+              "free_pcp_prepare": 1,
+              "__tlb_remove_page_size": 1
+            },
+            "inclusive": {
+              "entry_SYSCALL_64_after_hwframe": 58,
+              "do_syscall_64": 57,
+              "zap_page_range_single": 36,
+              "do_madvise.part.0": 36,
+              "__x64_sys_madvise": 36,
+              "madvise_vma": 36,
+              "release_pages": 32,
+              "zap_pte_range": 29,
+              "zap_pmd_range.isra.0": 29,
+              "unmap_page_range": 29,
+              "tlb_finish_mmu": 28,
+              "free_unref_page_list": 24,
+              "zap_present_pte": 22,
+              "__x64_sys_munmap": 21,
+              "__do_munmap": 21,
+              "unmap_region": 21
+            }
+          },
+          "native_discard": {
+            "samples": 79,
+            "leaf": {
+              "zap_present_pte": 26,
+              "free_unref_page_list": 23,
+              "free_pcp_prepare": 11,
+              "page_remove_rmap": 5,
+              "__lock_text_start": 5,
+              "free_pages_and_swap_cache": 4,
+              "change_pte_range": 1,
+              "page_counter_uncharge": 1
+            },
+            "inclusive": {
+              "entry_SYSCALL_64_after_hwframe": 79,
+              "zap_pte_range": 78,
+              "zap_page_range_single": 78,
+              "do_syscall_64": 78,
+              "do_madvise.part.0": 78,
+              "__x64_sys_madvise": 78,
+              "zap_pmd_range.isra.0": 78,
+              "madvise_vma": 78,
+              "unmap_page_range": 78,
+              "tlb_flush_mmu": 45,
+              "release_pages": 41,
+              "zap_present_pte": 33,
+              "free_unref_page_list": 23,
+              "free_pcp_prepare": 11,
+              "free_unref_page": 11,
+              "page_remove_rmap": 6
+            }
+          }
+        }
+      }
+    ]
+  }
 }
