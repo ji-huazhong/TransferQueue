@@ -61,7 +61,7 @@ pub(crate) fn copy_scatter(
         #[cfg(target_os = "linux")]
         {
             let bytes = parts.iter().map(|(source, _)| source.len()).sum::<usize>();
-            if bytes >= 64 * 1024 {
+            if prepare_destination_pages && bytes >= 64 * 1024 {
                 let sources: Vec<_> = parts
                     .iter()
                     .map(|(source, _)| libc::iovec {
@@ -76,36 +76,20 @@ pub(crate) fn copy_scatter(
                         iov_len: target.len(),
                     })
                     .collect();
-                // Select which side the kernel walks and references. Reading
-                // source pages still faults missing destination pages on write.
-                let stage = if prepare_destination_pages {
-                    "copy.page_copy"
-                } else {
-                    "copy.page_read"
-                };
-                let span = trace::Span::new(stage, bytes as u64);
+                // Use the kernel only when destination-page preparation is
+                // requested. Ordinary copies need no source-page pinning.
+                let span = trace::Span::new("copy.page_copy", bytes as u64);
                 // SAFETY: matched lengths and exclusive, disjoint output slices.
                 // All borrows remain live until this synchronous self-copy ends.
                 let copied = unsafe {
-                    if prepare_destination_pages {
-                        libc::process_vm_writev(
-                            libc::getpid(),
-                            sources.as_ptr(),
-                            sources.len() as _,
-                            targets.as_ptr(),
-                            targets.len() as _,
-                            0,
-                        )
-                    } else {
-                        libc::process_vm_readv(
-                            libc::getpid(),
-                            targets.as_ptr(),
-                            targets.len() as _,
-                            sources.as_ptr(),
-                            sources.len() as _,
-                            0,
-                        )
-                    }
+                    libc::process_vm_writev(
+                        libc::getpid(),
+                        sources.as_ptr(),
+                        sources.len() as _,
+                        targets.as_ptr(),
+                        targets.len() as _,
+                        0,
+                    )
                 };
                 let complete = copied >= 0 && copied as usize == bytes;
                 span.finish(i32::from(!complete));
