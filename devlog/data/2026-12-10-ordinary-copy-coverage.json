@@ -1,0 +1,53 @@
+{
+  "kind": "Reanalysis of previously verified first-round profiling; no new measurement",
+  "results": [
+    {
+      "case": "normal-small",
+      "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+      "snapshot_bytes": 301989888,
+      "source_page_copy_bytes": 150994944,
+      "snapshot_union_seconds": 0.020401306450366974,
+      "source_page_copy_union_seconds": 0.005664223805069923
+    },
+    {
+      "case": "normal-medium",
+      "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+      "snapshot_bytes": 8053063680,
+      "source_page_copy_bytes": 7140802560,
+      "snapshot_union_seconds": 0.3062423802912235,
+      "source_page_copy_union_seconds": 0.2387759368866682
+    },
+    {
+      "case": "normal-large",
+      "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+      "snapshot_bytes": 58982400000,
+      "source_page_copy_bytes": 58384800000,
+      "snapshot_union_seconds": 1.9947258364409208,
+      "source_page_copy_union_seconds": 1.9431119114160538
+    },
+    {
+      "case": "complex-small",
+      "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+      "snapshot_bytes": 251673600,
+      "source_page_copy_bytes": 172862652,
+      "snapshot_union_seconds": 0.027121901512145996,
+      "source_page_copy_union_seconds": 0.011047620326280594
+    },
+    {
+      "case": "complex-medium",
+      "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+      "snapshot_bytes": 6711029760,
+      "source_page_copy_bytes": 5564082070,
+      "snapshot_union_seconds": 0.289975319057703,
+      "source_page_copy_union_seconds": 0.1989463046193123
+    },
+    {
+      "case": "complex-large",
+      "source": "2a89415191ad731818eb58e148f80fc485d8183b",
+      "snapshot_bytes": 49152344064,
+      "source_page_copy_bytes": 48035320770,
+      "snapshot_union_seconds": 1.6588087603449821,
+      "source_page_copy_union_seconds": 1.5112652853131294
+    }
+  ]
+}
